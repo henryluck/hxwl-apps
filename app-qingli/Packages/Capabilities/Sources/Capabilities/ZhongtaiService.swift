@@ -62,10 +62,13 @@ public enum DeviceID {
 }
 
 /// 中台服务协议（对接 ios-server 全部业务接口）。插件/壳只面向此协议编程。
-public protocol ZhongtaiService: AnyObject {
+public protocol QingliZhongtaiService: AnyObject {
     var isConfigured: Bool { get }
     var userId: Int64? { get }
     var activityChannel: Int { get }
+    /// 归因返回的投放平台（渠道低价墙分流用，如「广点通」/「自投广点通」）。
+    /// nil = 尚未归因成功或未匹配；移植文档 §4。
+    var marketingPlatform: String? { get }
 
     // 1. 账号（文档 8.2 登录 / 8.3 数盟 / 8.4 归因）
     /// 登录（隐私同意后调用；失败在网络恢复时重试）。成功后 userId 写入 adhead。
@@ -113,12 +116,19 @@ public protocol ZhongtaiService: AnyObject {
     func healthCheck() async throws -> Bool
 }
 
+/// 归因结果更新通知（移植文档 §4 第 3 条）：每次归因接口调用完成后发出
+///（后台线程），壳层订阅时 `.receive(on: RunLoop.main)` —— 归因门的解除信号之一。
+public extension Notification.Name {
+    static let zhongtaiAttributionDidUpdate = Notification.Name("zhongtaiAttributionDidUpdate")
+}
+
 /// 空实现（未配置 edge 时注入）。
-public final class NullZhongtaiService: ZhongtaiService {
+public final class QingliNullZhongtaiService: QingliZhongtaiService {
     public init() {}
     public var isConfigured: Bool { false }
     public var userId: Int64? { nil }
     public var activityChannel: Int { 0 }
+    public var marketingPlatform: String? { nil }
     public func login() async throws {}
     public func reportAttribution() async throws {}
     public func reportDigitalUnion() async throws {}
@@ -144,9 +154,21 @@ public final class NullZhongtaiService: ZhongtaiService {
 }
 
 /// 中台客户端：经 ios-server AES 代理调用全部业务接口。
-public final class ZhongtaiClient: ZhongtaiService {
+public final class QingliZhongtaiClient: QingliZhongtaiService {
     public private(set) var userId: Int64?
     public private(set) var activityChannel: Int = 0
+
+    // MARK: - 归因平台（移植文档 §4 + §6.1 修复1：落盘）
+    //
+    // ⚠️ 必须落盘不能只放内存：归因链路本身耗时（数盟等待 + CAID 探针 + HTTP），
+    // 弹墙经常早于归因；只存内存则每次冷启从 nil 开始，复访用户/「我的→去解锁」
+    // 入口全部裸奔。线上复盘约 10% 广点通用户错买 ¥8 即此竞态。
+    // 「仅非空覆盖」：归因未匹配时天枢返 null，不得把已匹配值冲掉（回前台重新
+    // 归因第二次返 null 会把「广点通」抹成自然量）。
+    private static let platformDefaultsKey = "zhongtai.marketingPlatform"
+    private let platformLock = NSLock()
+    private var _marketingPlatform: String?
+    public private(set) var marketingPlatform: String?
 
     private let config: ZhongtaiConfig
     private let appVersion: String
@@ -158,15 +180,22 @@ public final class ZhongtaiClient: ZhongtaiService {
     public static var attributionExtrasProviderAsync: () async -> [String: Any] = { [:] }
 
     public init(config: ZhongtaiConfig, appVersion: String, appVersionCode: Int,
-                digitalUnionProvider: (() async -> String?)? = nil) {
+                digitalUnionProvider: (() async -> String?)? = nil,
+                digitalUnionIdfaProvider: (() async -> String?)? = nil) {
         self.config = config
         self.appVersion = appVersion
         self.appVersionCode = appVersionCode
         self.digitalUnionProvider = digitalUnionProvider
+        self.digitalUnionIdfaProvider = digitalUnionIdfaProvider
+        // §6.1 修复1：启动时恢复落盘的平台值（复访/插件入口/慢网不再依赖归因时序）
+        self._marketingPlatform = UserDefaults.standard.string(forKey: Self.platformDefaultsKey)
+        self.marketingPlatform = _marketingPlatform
     }
 
     /// 数盟 CDID 提供闭包（壳层注入 DigitalUnionService；nil=无数盟 SDK，报占位 none）。
     public let digitalUnionProvider: (() async -> String?)?
+    /// 数盟侧 IDFA 补位闭包（文档 §5 phoneId：ATT 拒绝/拿到全 0 时取数盟返回的 IDFA）。
+    public let digitalUnionIdfaProvider: (() async -> String?)?
 
     public var isConfigured: Bool {
         !config.prdId.isEmpty && !config.baseURL.isEmpty && !config.aesKey.isEmpty
@@ -182,7 +211,7 @@ public final class ZhongtaiClient: ZhongtaiService {
     private func makeAdhead(forceNoUserId: Bool) async -> [String: Any] {
         let sysVersion = await UIDevice.current.systemVersion
         let machine = Self.machineIdentifier()
-        let idfa = await Self.currentIDFA()
+        let idfa = await Self.currentIDFA(duFallback: digitalUnionIdfaProvider)
         // 数盟 CDID（文档第 5 节：获取成功赋值，默认 none）。provider 未注入或
         // 取号未就绪时用 "none"；一旦取到（含数盟 IDFA 补位）后续请求自动携带。
         let cdid = (await digitalUnionProvider?()) ?? "none"
@@ -215,11 +244,18 @@ public final class ZhongtaiClient: ZhongtaiService {
 
     /// 当前 IDFA（文档第 5 节：ATT 授权且拿到非 0 idfa 才赋值；拒绝/全 0 返回空串）。
     /// 每次构请求头现取——ATT 授权是异步的，授权后后续请求自动带上。
-    private static func currentIDFA() async -> String {
-        guard ATTrackingManager.trackingAuthorizationStatus == .authorized else { return "" }
+    /// 数盟补位（2026-11-28 文档核对）：拒绝/全 0 且数盟拿到非 0 IDFA 时取数盟的——
+    /// 补位闭包由壳层注入（digitalUnionIdfaProvider）。
+    private static func currentIDFA(duFallback: (() async -> String?)?) async -> String {
+        guard ATTrackingManager.trackingAuthorizationStatus == .authorized else {
+            return (await duFallback?()) ?? ""
+        }
         let idfa = await ASIdentifierManager.shared().advertisingIdentifier.uuidString
         let zero = "00000000-0000-0000-0000-000000000000"
-        return (idfa == zero || idfa.isEmpty) ? "" : idfa
+        if idfa == zero || idfa.isEmpty {
+            return (await duFallback?()) ?? ""
+        }
+        return idfa
     }
 
     /// 加密 POST：返回原始响应 Data（业务成败由调用方解包络判断）。
@@ -273,7 +309,88 @@ public final class ZhongtaiClient: ZhongtaiService {
         Log.info("[Zhongtai] 登录成功 userId=\(userId.map(String.init) ?? "-")")
     }
 
+    /// DEBUG 取证钩子（移植文档 §8 / §6.2 验证）：
+    /// - `-attribution gdt|organic`：直接覆盖平台值并发通知（本地不依赖天枢真实返回
+    ///   验证分流；gdt=「广点通」命中 sale 墙，organic 置 nil 强制不命中）；
+    /// - `-attributionLate gdt`：启动延迟（默认 8s，`-attributionLateMs` 可调）后置值
+    ///   并发归因通知——验证订阅页加载态 → 原地变 ¥1.8（不能与 `-attribution` 同用：
+    ///   覆盖钩子即时发通知会让 pendingGate 立即解除，验证加载态必须用晚到钩子）。
+    /// DEBUG/UI 测试：清运行时已恢复的平台值（配合 -uitest-clear-platform；
+    /// 清内存实例 + 落盘，不发通知——调用时机在壳层 onAppear，此后的归因流程重新走）
+    public static func clearPersistedMarketingPlatformForTesting() {
+        #if DEBUG
+        UserDefaults.standard.removeObject(forKey: QingliZhongtaiClient.platformDefaultsKey)
+        #endif
+    }
+
+    /// 实例版：清本实例内存中的平台值（onAppear 时 init 已恢复过落盘值，须一并清）
+    public func clearInMemoryMarketingPlatformForTesting() {
+        #if DEBUG
+        platformLock.lock()
+        _marketingPlatform = nil
+        platformLock.unlock()
+        marketingPlatform = nil
+        #endif
+    }
+
+    public func applyDebugAttributionOverrideIfNeeded() {
+        let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
+        // gdt 是命令行简写，落盘/内存值必须用天枢真实返回的「广点通」——
+        // isSaleAttributed 按 sale_platforms（["广点通","自投广点通"]）+ contains("广点通")
+        // 匹配，存 "gdt" 永远不命中（12-03 实测踩坑：T3 一直显示 ¥8 常规墙）
+        func resolvePlatform(_ key: String) -> String? {
+            key == "organic" ? nil : (key == "gdt" ? "广点通" : key)
+        }
+        func install(_ platform: String?) {
+            platformLock.lock()
+            _marketingPlatform = platform
+            platformLock.unlock()
+            marketingPlatform = platform
+            if let platform {
+                UserDefaults.standard.set(platform, forKey: Self.platformDefaultsKey)
+            }
+            NotificationCenter.default.post(name: .zhongtaiAttributionDidUpdate,
+                                            object: nil,
+                                            userInfo: ["platform": platform as Any])
+        }
+        if let idx = args.firstIndex(of: "-attribution"), args.indices.contains(idx + 1) {
+            let platform = resolvePlatform(args[idx + 1])
+            NSLog("[Zhongtai] DEBUG 归因覆盖 platform=%@", platform ?? "nil")
+            // 延迟到主循环下一拍：QingliFactoryApp.init 里同步调用时壳层 .onReceive
+            // 尚未挂上，即时发通知会被错过（organic 路径无落盘兜底 → 永远加载态，
+            // 12-04 实测踩坑）。asyncAfter 0.05s 保证订阅先就位。
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                install(platform)
+            }
+            return
+        }
+        if let idx = args.firstIndex(of: "-attributionLate"), args.indices.contains(idx + 1) {
+            let key = args[idx + 1]
+            var delay: TimeInterval = 8
+            if let mIdx = args.firstIndex(of: "-attributionLateMs"),
+               args.indices.contains(mIdx + 1), let ms = Double(args[mIdx + 1]) {
+                delay = ms / 1000
+            }
+            NSLog("[Zhongtai] DEBUG 归因晚到钩子 %.1fs 后置 platform=%@", delay, resolvePlatform(key) ?? "nil")
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                install(resolvePlatform(key))
+            }
+            return
+        }
+        #endif
+    }
+
     public func reportAttribution() async throws {
+        // DEBUG：钩子接管时跳过真实归因（避免真实响应晚到把覆盖值冲掉、
+        // 或提前解除 pendingGate 使加载态验证失真）
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-attribution") || args.contains("-attributionLate") {
+            NSLog("[Zhongtai] DEBUG 归因钩子接管，跳过真实归因请求")
+            return
+        }
+        #endif
         // 归因请求体：以天枢 appStartNew 契约为准。
         // iOS 无真实安装时间，用首次启动时间近似；newAttribution/oceanengineAttr 按文档惯例。
         // 文档 361-645 §2.8 / 361-815 §3：归因接口加 idfv（与 idfa 同层级）与
@@ -290,7 +407,10 @@ public final class ZhongtaiClient: ZhongtaiService {
         }
         let raw = try await post("/api/v1/install/attribute", data: data)
         let resp = try decode(TianxuResponse<TianxuAttributionData>.self, from: raw)
-        guard resp.ok else { throw TianxuError(code: resp.code, msg: resp.message) }
+        guard resp.ok else {
+            notifyAttributionUpdate(platform: nil)
+            throw TianxuError(code: resp.code, msg: resp.message)
+        }
         // 归因成功：activityChannel 写入请求头，后续所有接口自动带上。
         if let ch = resp.result?.activityChannel, ch != 0 {
             activityChannel = ch
@@ -298,6 +418,25 @@ public final class ZhongtaiClient: ZhongtaiService {
         } else {
             Log.info("[Zhongtai] 归因返回无渠道号（自然量或未匹配）")
         }
+        // 移植文档 §4：marketingPlatform 仅响应非 nil 才覆盖（null 不得冲掉已匹配值）；
+        // 非空值落盘（§6.1 修复1）。每次归因调用完成后发通知（§4 第 3 条）。
+        let platform = resp.result?.marketingPlatform
+        if let platform, !platform.isEmpty {
+            platformLock.lock()
+            _marketingPlatform = platform
+            platformLock.unlock()
+            marketingPlatform = platform
+            UserDefaults.standard.set(platform, forKey: Self.platformDefaultsKey)
+        }
+        Log.info("[Zhongtai] 归因结果 platform=\(platform ?? "nil")")
+        notifyAttributionUpdate(platform: platform)
+    }
+
+    /// 归因完成后广播（后台线程发出；壳层 `.receive(on: RunLoop.main)` 消费）。
+    private func notifyAttributionUpdate(platform: String?) {
+        NotificationCenter.default.post(name: .zhongtaiAttributionDidUpdate,
+                                        object: nil,
+                                        userInfo: ["platform": platform as Any])
     }
 
     public func reportDigitalUnion() async throws {
@@ -451,18 +590,28 @@ public final class ZhongtaiClient: ZhongtaiService {
     /// 与 wxdh 同口径：device_id/$device_id、sdk_version（名+数）、xm_os/$os、
     /// xm_os_version/$os_version、xm_model/$model、s_channel/cur_channel、
     /// b_channel/prd_id、$manufacturer/xm_manufacturer、app_version_name/$app_version。
+    /// 2026-11-28 对照文档补齐：xm_lib、屏幕宽高（xm_screen_*/$screen_*）、
+    /// $is_first_day（安装当天 23:59:59 前，与锚点首日窗口同口径）。
     /// 16.0+ 取不到网络类型（文档允许不传）。user_location/idfa/idfv 属动态归因字段，
     /// 由调用方在拿到归因结果后自行并入业务 params。
     public static func sensorsCommonParams(deviceId: String, sysVersion: String,
                                            machine: String, prdId: String, channel: Int,
                                            appVersion: String, appVersionCode: Int) -> [String: Any] {
         let channelStr = String(channel)
+        // 首日窗口：安装当天 23:59:59 前（与 QingliAnchorReporter code=10 同口径）
+        let install = Date(timeIntervalSince1970: TimeInterval(installTimeMillis) / 1000)
+        let isFirstDay: Bool = {
+            guard let dayEnd = Calendar.current.date(bySettingHour: 23, minute: 59,
+                                                     second: 59, of: install) else { return false }
+            return Date() <= dayEnd
+        }()
         return [
             "device_id": deviceId,
             "$device_id": deviceId,
             "sdk_version_name": sdkVersion,
             "sdk_version": sdkVersionCode,
             "xm_lib_version": sdkVersion,
+            "xm_lib": "iOS",
             "xm_os": "iOS",
             "$os": "iOS",
             "xm_os_version": sysVersion,
@@ -478,17 +627,25 @@ public final class ZhongtaiClient: ZhongtaiService {
             "app_version_name": appVersion,
             "$app_version": appVersion,
             "app_version": appVersionCode,
+            "$is_first_day": isFirstDay,
         ]
     }
 
     /// 实例便捷入口：业务 params 并入公共属性（公共属性只补缺失键，不覆盖业务值）。
-    /// sysVersion 经主线程取（UIDevice），machine/prdId 等本类已有。
+    /// sysVersion/屏幕尺寸经主线程取（UIDevice/UIScreen），machine/prdId 等本类已有。
     func paramsMergedWithCommon(_ params: [String: Any]) async -> [String: Any] {
         let sysVersion = await UIDevice.current.systemVersion
-        let common = Self.sensorsCommonParams(
+        let screen = await MainActor.run { UIScreen.main.bounds.size }
+        var common = Self.sensorsCommonParams(
             deviceId: DeviceID.current, sysVersion: sysVersion,
             machine: Self.machineIdentifier(), prdId: config.prdId,
             channel: config.channel, appVersion: appVersion, appVersionCode: appVersionCode)
+        // 屏幕尺寸（文档 §6：xm_screen_*/$screen_*，逻辑点单位）——UIScreen 须主线程取，
+        // 故在 async 侧并入而非塞进纯函数 sensorsCommonParams
+        common["xm_screen_width"] = Int(screen.width)
+        common["$screen_width"] = Int(screen.width)
+        common["xm_screen_height"] = Int(screen.height)
+        common["$screen_height"] = Int(screen.height)
         var merged = common
         for (k, v) in params where merged[k] == nil { merged[k] = v }
         return merged
@@ -498,8 +655,9 @@ public final class ZhongtaiClient: ZhongtaiService {
     static let sdkVersion = "3.0.6.5"
     static let sdkVersionCode = 3065
 
-    /// 首次启动时间（毫秒）：iOS 不暴露真实安装时间，用首次启动近似（归因 installTime 用）。
-    private static let installTimeMillis: Int64 = {
+    /// 首次启动时间（毫秒）：iOS 不暴露真实安装时间，用首次启动近似（归因 installTime /
+    /// 锚点首日窗口 / $is_first_day 共用基准；public 供壳层 QingliAnchorReporter 取窗口起点）。
+    public static let installTimeMillis: Int64 = {
         let key = "zhongtai.installTime"
         if let existing = UserDefaults.standard.object(forKey: key) as? Int64 { return existing }
         let fresh = Int64(Date().timeIntervalSince1970 * 1000)

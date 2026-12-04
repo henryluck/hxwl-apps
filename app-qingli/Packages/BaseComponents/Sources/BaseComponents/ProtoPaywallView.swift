@@ -11,47 +11,66 @@ import SwiftUI
 //   底部协议/合规小字。左上 ✕、右上「恢复购买」常驻。
 // 审核 3.1.2：价格说明（首期价、续期价、自动续费、可取消）+ 协议链接全部保留。
 
-public struct ProtoPaywallView: View {
+public struct QingliProtoPaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    let config: PaywallConfig
+    // ⚠️ 必须 @State 不能 let（移植文档 §6.1 修复2）：归因晚到时 configRefresher
+    // 原地重算——let 快照会让错价停留到用户付款。
+    @State private var config: QingliPaywallConfig
+    /// 归因通知到达时重算配置（nil = 不监听）；引导页路径无归因门，靠它兜住
+    private let configRefresher: (() -> QingliPaywallConfig)?
+    /// 归因未决加载态（移植文档 §6.2）：true = 价格卡不渲染任何金额（转圈占位）、
+    /// 合规小字隐藏、主按钮禁用半透明——杜绝「先闪 ¥8 再变 ¥1.8」。
+    /// Binding 而非 let：宿主解除未决时视图要重渲染。默认 .constant(false)，其他宿主零影响。
+    @Binding var pricePending: Bool
     let theme: any ThemeService
-    let pay: any PayService
+    let pay: any QingliPayService
     let onClose: (() -> Void)?
 
     @State private var purchasing = false
     @State private var purchaseError: String?
     @State private var restoreMessage: String?
-    @State private var legalDoc: LegalKind?
+    @State private var legalDoc: QingliLegalKind?
 
-    public init(config: PaywallConfig, theme: any ThemeService, pay: any PayService,
-                onClose: (() -> Void)? = nil) {
-        self.config = config
+    public init(config: QingliPaywallConfig, theme: any ThemeService, pay: any QingliPayService,
+                onClose: (() -> Void)? = nil,
+                configRefresher: (() -> QingliPaywallConfig)? = nil,
+                pricePending: Binding<Bool> = .constant(false)) {
+        _config = State(initialValue: config)
+        self.configRefresher = configRefresher
+        _pricePending = pricePending
         self.theme = theme
         self.pay = pay
         self.onClose = onClose
     }
+
+    /// 当前墙是否为渠道低价墙（购买目标是否 sale 商品，移植文档 §7）
+    private var isSaleWall: Bool { config.purchaseProductID != nil }
 
     // 原型取色
     private let accent = Color(hex: "5BC265")
     private let cardFill = Color(hex: "ECFFF3")
     private let titleBlack = Color(hex: "1A1A1A")
     private let subGray = Color(hex: "737C7F")
-    /// 首期价数字（大字）：StoreKit 真实价优先
+    /// 首期价数字（大字）：StoreKit 真实价优先（sale 墙取 sale 商品首期价，§7）
     private var introAmount: String {
-        let raw = pay.introDisplayPrice ?? config.introPrice
+        let raw = isSaleWall ? (pay.saleIntroDisplayPrice ?? config.introPrice)
+                             : (pay.introDisplayPrice ?? config.introPrice)
         var amt = raw.replacingOccurrences(of: "¥", with: "").trimmingCharacters(in: .whitespaces)
         if amt.hasSuffix(".00") { amt = String(amt.dropLast(3)) }
         return amt.isEmpty ? "8" : amt
     }
     private var renewAmount: String {
-        let raw = pay.renewDisplayPrice ?? config.renewPrice
+        let raw = isSaleWall ? (pay.saleRenewDisplayPrice ?? config.renewPrice)
+                             : (pay.renewDisplayPrice ?? config.renewPrice)
         var amt = raw.replacingOccurrences(of: "¥", with: "").trimmingCharacters(in: .whitespaces)
         if amt.hasSuffix(".00") { amt = String(amt.dropLast(3)) }
         return amt.isEmpty ? "48" : amt
     }
-    /// 首购（有首期资格）/ 复购 双态
-    private var isFirstPurchase: Bool { pay.isIntroEligible }
+    /// 首购（有首期资格）/ 复购 双态（sale 墙读 sale 商品资格，§7）
+    private var isFirstPurchase: Bool {
+        isSaleWall ? pay.isSaleIntroEligible : pay.isIntroEligible
+    }
 
     /// 权益列表：原型固定 4 行文案 + 配套图标（assets/proto/feature_*.png）
     private var benefitItems: [(icon: String, text: String)] {
@@ -123,6 +142,17 @@ public struct ProtoPaywallView: View {
         .background(pageBackground.ignoresSafeArea())
         .overlay(alignment: .topLeading) { closeButton }
         .overlay(alignment: .topTrailing) { restoreButton }
+        // 移植文档 §6.1 修复2：归因晚到时原地重算（墙型或首期价变化才替换）
+        .onReceive(NotificationCenter.default.publisher(for: .zhongtaiAttributionDidUpdate)
+            .receive(on: RunLoop.main)) { _ in
+            guard let refresh = configRefresher else { return }
+            let fresh = refresh()
+            let wallChanged = (fresh.purchaseProductID != nil) != (config.purchaseProductID != nil)
+            guard wallChanged || fresh.introPrice != config.introPrice else { return }
+            NSLog("[Paywall] 归因到达 → 价格态切换：%@ → %@",
+                  config.purchaseProductID ?? "常规墙", fresh.purchaseProductID ?? "常规墙")
+            config = fresh
+        }
         .alert("购买失败",
                isPresented: Binding(get: { purchaseError != nil },
                                     set: { if !$0 { purchaseError = nil } })) {
@@ -191,7 +221,13 @@ public struct ProtoPaywallView: View {
     private var planCard: some View {
         ZStack(alignment: .topTrailing) {
             VStack(spacing: 8) {
-                if isFirstPurchase {
+                if pricePending {
+                    // §6.2 未决加载态：归因落地前不渲染任何金额（审核 3.1.2 价格说明
+                    // 一并隐藏，此时页面整体处于「价格确认中」语义）
+                    ProgressView()
+                        .controlSize(.large)
+                        .frame(height: 54)   // 与价格行同高，避免卡片高度跳动
+                } else if isFirstPurchase {
                     (Text("首周").font(.system(size: 24, weight: .medium))
                         + Text(" ¥").font(.system(size: 24, weight: .medium))
                         + Text(introAmount).font(.system(size: 44, weight: .bold)))
@@ -202,11 +238,13 @@ public struct ProtoPaywallView: View {
                         + Text("/周").font(.system(size: 24, weight: .medium)))
                         .foregroundStyle(titleBlack)
                 }
-                Text(isFirstPurchase
-                     ? "新人首周特惠¥\(introAmount)，之后¥\(renewAmount)/周，支持随时取消"
-                     : "续期¥\(renewAmount)/周，自动续费，支持随时取消")
-                    .font(.system(size: 14))
-                    .foregroundStyle(subGray)
+                if !pricePending {
+                    Text(isFirstPurchase
+                         ? "新人首周特惠¥\(introAmount)，之后¥\(renewAmount)/周，支持随时取消"
+                         : "续期¥\(renewAmount)/周，自动续费，支持随时取消")
+                        .font(.system(size: 14))
+                        .foregroundStyle(subGray)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 13)
@@ -217,7 +255,7 @@ public struct ProtoPaywallView: View {
                     .stroke(accent, lineWidth: 1.5)
             )
 
-            if isFirstPurchase {
+            if isFirstPurchase && !pricePending {
                 // 「新人特惠」缎带标签（Bug表R2-1：原实现图片素材燕尾朝向反了）。
                 // 原型精确样式（像素级测量 402 宽基准）：
                 //   主体 66x28 圆角矩形，贴卡片右上角（右边缘与卡片右边框平齐）；
@@ -241,14 +279,19 @@ public struct ProtoPaywallView: View {
             purchasing = true
             Task {
                 do {
-                    try await pay.purchase()
+                    // 移植文档 §7：sale 墙买独立商品（¥1.8 首周），常规墙买主商品
+                    if let saleID = config.purchaseProductID {
+                        try await pay.purchase(productID: saleID)
+                    } else {
+                        try await pay.purchase()
+                    }
                     if pay.isPro {
                         // 购买成功 → 先收起订阅墙（fullScreenCover dismiss 动画约 0.3s），
                         // 再发通知让壳层展示「完成订阅页」——同步发通知时 cover 还在屏幕上，
                         // ZStack 里的 success view 会被 cover 遮住看不到。
                         closePaywall()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            ProtoSubscriptionFlow.notifySuccess()
+                            QingliProtoSubscriptionFlow.notifySuccess()
                         }
                     }
                 } catch {
@@ -288,7 +331,9 @@ public struct ProtoPaywallView: View {
             )
             .modifier(ButtonPulseEffect())
         }
-        .disabled(purchasing)
+        // §6.2 未决加载态：价格未确认前不允许发起购买（避免按配置价兜底买到错误商品）
+        .disabled(purchasing || pricePending)
+        .opacity(pricePending ? 0.55 : 1)
     }
 
     // MARK: - 合规小字 / 协议行
@@ -353,7 +398,7 @@ public struct ProtoPaywallView: View {
         if let onClose { onClose() } else { dismiss() }
     }
 
-    private func openLegal(_ kind: LegalKind, url: URL?, html: String?) {
+    private func openLegal(_ kind: QingliLegalKind, url: URL?, html: String?) {
         if isConfiguredPolicyURL(url) || (html?.isEmpty == false) {
             legalDoc = kind
         } else if let url {
@@ -545,11 +590,11 @@ struct FitContentScaleInner: ViewModifier {
 // 倒计时数字与底部合规文案属于动态内容，按原型坐标叠在卡片上。
 // 坐标基于原型 402x874 画布：卡片区 y=483..874 平移 483 后成为 402x380 的卡片画布。
 
-public struct ProtoFlashSaleView: View {
+public struct QingliProtoFlashSaleView: View {
     let price: String
     let renewPrice: String
     let theme: any ThemeService
-    let pay: any PayService
+    let pay: any QingliPayService
     let productID: String
     let onClose: () -> Void
     let subscriptionName: String
@@ -562,7 +607,7 @@ public struct ProtoFlashSaleView: View {
 
     @State private var purchasing = false
     @State private var purchaseError: String?
-    @State private var legalDoc: LegalKind?
+    @State private var legalDoc: QingliLegalKind?
     @State private var showLegalMenu = false
     @State private var countdown: Int = 2 * 60          // 02:00
     @State private var countdownTimer: Timer?
@@ -570,7 +615,7 @@ public struct ProtoFlashSaleView: View {
     @AppStorage("hasPurchasedRetention") private var hasPurchasedRetention = false
 
     public init(price: String, renewPrice: String, theme: any ThemeService,
-                pay: any PayService, productID: String, onClose: @escaping () -> Void,
+                pay: any QingliPayService, productID: String, onClose: @escaping () -> Void,
                 subscriptionName: String = "", appName: String = "", plusName: String = "",
                 privacyURL: URL? = nil, termsURL: URL? = nil,
                 privacyHTML: String? = nil, termsHTML: String? = nil) {
@@ -745,7 +790,7 @@ public struct ProtoFlashSaleView: View {
         }
     }
 
-    private func openLegal(_ kind: LegalKind) {
+    private func openLegal(_ kind: QingliLegalKind) {
         let url = kind == .privacy ? privacyURL : termsURL
         let html = kind == .privacy ? privacyHTML : termsHTML
         if isConfiguredPolicyURL(url) || (html?.isEmpty == false) {
@@ -770,7 +815,7 @@ public struct ProtoFlashSaleView: View {
                 // 挽留页购买成功同样进入「完成订阅页」（与主订阅墙一致）。
                 // 等 onClose 的关闭动画走完一帧再发通知，确保 ZStack 层级干净。
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                    ProtoSubscriptionFlow.notifySuccess()
+                    QingliProtoSubscriptionFlow.notifySuccess()
                 }
             }
         }

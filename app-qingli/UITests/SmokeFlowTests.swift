@@ -36,7 +36,7 @@ final class SmokeFlowTests: XCTestCase {
 
         // 3. 逐页推进：每点一次截图验证，直到原型版订阅墙真正出现（容忍淡出期吃掉的点击）。
         // 注意：引导页的继续按钮文案也是「下一步」，绝不能用它判断是否到达订阅墙；
-        // 唯一判据是订阅墙独有的「会员权益」大标题（ProtoPaywallView）。
+        // 唯一判据是订阅墙独有的「会员权益」大标题（QingliProtoPaywallView）。
         let welcome = app.staticTexts["会员权益"]
         var reachedPaywall = welcome.exists
         var page = 1

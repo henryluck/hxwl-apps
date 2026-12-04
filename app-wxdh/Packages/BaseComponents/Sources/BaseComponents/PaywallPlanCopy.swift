@@ -114,18 +114,19 @@ public enum PaywallPlanCopyResolver {
 
     // MARK: - 内置模板
 
+    /// 【R-075-04】对齐 v0.34 确认图：周卡标题「首周优惠」（试用套餐仍为「新人0元试用」）
     static func defaultTitle(isTrial: Bool, trialDays: Int, intro: String) -> String {
-        isTrial ? "新人0元试用" : "新人优惠首周"
+        isTrial ? "新人0元试用" : "首周优惠"
     }
 
+    /// 「之后 ¥58/周，自动续费」（原型同款空格）
     static func defaultSubtitle(renewText: String) -> String {
-        "之后\(renewText)/周，自动续费"
+        "之后 \(renewText)/周，自动续费"
     }
 
+    /// 【R-075-04】价格大字对齐原型：「首周 5.8」（不带货币符号，标题已含优惠语义）
     static func defaultPrice(isTrial: Bool, trialDays: Int, intro: String, renewText: String) -> String {
-        // 【Bug 行3·分流路径】价格大字统一「￥X」：套餐标题已含首周语义（新人优惠首周），
-        // 价格不带「首周」前缀；intro 去掉可能的 ¥ 符号再加全角￥。
-        isTrial ? "免费试用\(trialDays)天" : "￥\(intro.replacingOccurrences(of: "¥", with: "").replacingOccurrences(of: "￥", with: ""))"
+        isTrial ? "免费试用\(trialDays)天" : "首周 \(intro.replacingOccurrences(of: "¥", with: "").replacingOccurrences(of: "￥", with: ""))"
     }
 
     static func defaultTag(isTrial: Bool) -> String? {

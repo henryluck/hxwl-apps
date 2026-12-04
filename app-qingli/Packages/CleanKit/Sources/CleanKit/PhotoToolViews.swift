@@ -619,7 +619,7 @@ public struct PhotoRepairView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     /// 订阅门：未订阅点「开始修复」→ 弹订阅页（需求：核心功能拉订阅）
-    var pay: (any PayService)? = nil
+    var pay: (any QingliPayService)? = nil
     @State private var original: UIImage?
     @State private var result: UIImage?
     @State private var pickerOpen = false
@@ -631,7 +631,7 @@ public struct PhotoRepairView: View {
     /// 相册权限被拒 → 弹「需要访问照片权限」引导窗（去设置/取消）
     @State private var showPermAlert = false
 
-    public init(pay: (any PayService)? = nil) {
+    public init(pay: (any QingliPayService)? = nil) {
         self.pay = pay
     }
 
@@ -804,7 +804,7 @@ public struct PhotoCutoutView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     /// 订阅门：未订阅点「开始抠图」→ 弹订阅页
-    var pay: (any PayService)? = nil
+    var pay: (any QingliPayService)? = nil
     @State private var original: UIImage?
     @State private var result: UIImage?
     @State private var pickerOpen = false
@@ -815,7 +815,7 @@ public struct PhotoCutoutView: View {
     /// 相册权限被拒 → 弹「需要访问照片权限」引导窗（去设置/取消）
     @State private var showPermAlert = false
 
-    public init(pay: (any PayService)? = nil) {
+    public init(pay: (any QingliPayService)? = nil) {
         self.pay = pay
     }
 
@@ -1078,7 +1078,7 @@ public struct LivePhotoToStillView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     /// 订阅门：未订阅点「转为静态」→ 弹订阅页
-    var pay: (any PayService)? = nil
+    var pay: (any QingliPayService)? = nil
 
     @State private var assets: [PHAsset] = []
     @State private var selected: Set<String> = []
@@ -1088,7 +1088,7 @@ public struct LivePhotoToStillView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
-    public init(pay: (any PayService)? = nil) {
+    public init(pay: (any QingliPayService)? = nil) {
         self.pay = pay
     }
 

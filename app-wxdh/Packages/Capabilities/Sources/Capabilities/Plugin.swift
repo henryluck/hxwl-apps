@@ -17,6 +17,9 @@ public extension Notification.Name {
     static let presentLegalDoc = Notification.Name("com.factory.core.presentLegalDoc")
     /// 开机序列（开机图/视频）播放完毕、功能页面已显示（宿主据此拉起启动订阅页）
     static let splashSequenceDidFinish = Notification.Name("com.factory.core.splashSequenceDidFinish")
+    /// 插件请求宿主补启百度地图 SDK（隐私已同意但冷启门控漏启时兜底）。
+    /// AR 页在 `BaiduMapSDK.isStarted == false` 时发；宿主收到后按同一门控幂等启动。
+    static let requestBaiduSDKStart = Notification.Name("com.factory.core.requestBaiduSDKStart")
 }
 
 public enum PaywallPresenter {

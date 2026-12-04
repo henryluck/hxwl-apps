@@ -22,12 +22,12 @@ public enum LegalDocFetcher {
         return dir
     }
 
-    private static func cacheURL(for kind: LegalDoc.Kind) -> URL? {
+    private static func cacheURL(for kind: QingliLegalDoc.Kind) -> URL? {
         cacheDir?.appendingPathComponent("\(kind.rawValue).html")
     }
 
     /// 读取磁盘缓存（同步；主线程调用，文件很小不卡）。
-    public static func readCached(kind: LegalDoc.Kind) -> String? {
+    public static func readCached(kind: QingliLegalDoc.Kind) -> String? {
         guard let url = cacheURL(for: kind),
               let data = try? Data(contentsOf: url),
               let html = String(data: data, encoding: .utf8),
@@ -36,14 +36,14 @@ public enum LegalDocFetcher {
     }
 
     /// 把兜底正文落盘（首次离线打开时预热缓存，此后离线也有缓存可读）。
-    public static func warmCache(kind: LegalDoc.Kind, html: String) {
+    public static func warmCache(kind: QingliLegalDoc.Kind, html: String) {
         guard readCached(kind: kind) == nil else { return }   // 已有缓存不覆盖
         writeCache(html, kind: kind)
     }
 
     /// 在线探测：可达返回 true 并把最新内容刷进缓存（下次离线用）；不可达返回 false。
     /// url 为 nil 直接返回 false（视为离线）。
-    public static func probeAndRefreshCache(url: URL?, kind: LegalDoc.Kind) async -> Bool {
+    public static func probeAndRefreshCache(url: URL?, kind: QingliLegalDoc.Kind) async -> Bool {
         guard let url else { return false }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: 6)
@@ -64,7 +64,7 @@ public enum LegalDocFetcher {
     }
 
     /// 写缓存（原子写入，避免中断产生半截文件）
-    private static func writeCache(_ html: String, kind: LegalDoc.Kind) {
+    private static func writeCache(_ html: String, kind: QingliLegalDoc.Kind) {
         guard let url = cacheURL(for: kind) else { return }
         do {
             try html.data(using: .utf8)?.write(to: url, options: .atomic)

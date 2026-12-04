@@ -31,8 +31,11 @@ public protocol PayService: AnyObject, ObservableObject {
     /// 有历史用户实扣原价，展示即误导）、首期资格的本地兜底（沙盒资格 API 会误报）。
     var hasSubscriptionHistory: Bool { get }
     /// StoreKit 真实展示价（未加载/免费 App 返回 nil，订阅页回退到 spec 配置价）。
-    var introDisplayPrice: String? { get }     // 首期价（主商品 introductory offer）
-    var renewDisplayPrice: String? { get }     // 续费价（常规商品）
+    var introDisplayPrice: String? { get }     // 首期价（active 商品 introductory offer）
+    var renewDisplayPrice: String? { get }     // 续费价（active 商品）
+    /// 【I-2】按指定商品 ID 取展示价（不读 active）——订阅页冻结展示价用，
+    /// 防决策晚到切 active 后「展示价漂移/实付与展示不符」。未加载/非中国店面返回 nil。
+    func displayPrices(forProductID id: String) -> (intro: String?, renew: String?)
     /// 终身会员（非消耗型买断）真实展示价；未配置/未加载返回 nil，订阅页回退 spec 配置价。
     var lifetimeDisplayPrice: String? { get }
     /// 多策略分流：决策驱动的 active 周商品切换（分流未启用时调用无效）。
@@ -41,6 +44,10 @@ public protocol PayService: AnyObject, ObservableObject {
     /// 当前权益是否为终身买断（而非自动续订）。用于「我的」会员卡区分「永久有效 / 到期自动续费」。
     var ownsLifetime: Bool { get }
     func purchase() async throws               // 购买默认商品（订阅页用）；失败抛出由调用方提示
+    /// 【I-2】购买「展示中的套餐商品」：传视图冻结的 productId（nil=非分流，回落默认 purchase）。
+    /// 内部复用夹紧逻辑（不在周商品集/商店未加载 → 回落主商品，防 I-3 productNotFound 死循环），
+    /// 保证实付与展示一致——不依赖可能被 sink 切走的 activeWeeklyProductID。
+    func purchaseDisplayed(productID: String?) async throws
     func purchase(productID: String) async throws  // 购买指定商品（挽留诱导页/终身套餐用）
     func purchaseLifetime() async throws       // 购买终身会员（未配置时抛 productNotFound）
     func restore() async
@@ -59,10 +66,12 @@ public final class NullPayService: ObservableObject, PayService {
     public var hasSubscriptionHistory: Bool { false }   // 免费 App 无订阅概念
     public var introDisplayPrice: String? { nil }
     public var renewDisplayPrice: String? { nil }
+    public func displayPrices(forProductID id: String) -> (intro: String?, renew: String?) { (nil, nil) }
     public var lifetimeDisplayPrice: String? { nil }
     public var ownsLifetime: Bool { false }
     public func setActiveWeeklyProduct(_ id: String) {}
     public func purchase() async throws {}
+    public func purchaseDisplayed(productID: String?) async throws {}
     public func purchase(productID: String) async throws {}
     public func purchaseLifetime() async throws {}
     public func restore() async {}
@@ -83,10 +92,14 @@ public final class AnyPayService: ObservableObject, PayService {
     public var hasSubscriptionHistory: Bool { wrapped.hasSubscriptionHistory }
     public var introDisplayPrice: String? { wrapped.introDisplayPrice }
     public var renewDisplayPrice: String? { wrapped.renewDisplayPrice }
+    public func displayPrices(forProductID id: String) -> (intro: String?, renew: String?) {
+        wrapped.displayPrices(forProductID: id)
+    }
     public var lifetimeDisplayPrice: String? { wrapped.lifetimeDisplayPrice }
     public var ownsLifetime: Bool { wrapped.ownsLifetime }
     public func setActiveWeeklyProduct(_ id: String) { wrapped.setActiveWeeklyProduct(id) }
     public func purchase() async throws { try await wrapped.purchase() }
+    public func purchaseDisplayed(productID: String?) async throws { try await wrapped.purchaseDisplayed(productID: productID) }
     public func purchase(productID: String) async throws { try await wrapped.purchase(productID: productID) }
     public func purchaseLifetime() async throws { try await wrapped.purchaseLifetime() }
     public func restore() async { await wrapped.restore() }

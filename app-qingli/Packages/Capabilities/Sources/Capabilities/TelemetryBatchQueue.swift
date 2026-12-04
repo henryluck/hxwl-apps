@@ -14,8 +14,8 @@ import Foundation
 /// 实现：事件先写 UserDefaults 持久化数组（App 被杀也不丢），内存计数凑批；
 /// 15s Timer + 20 条阈值 + 启动/回前台四个触发点；上传成功删持久化记录，
 /// 失败原样保留等下一轮触发（天然不重不漏——成功才删）。
-public final class TelemetryBatchQueue {
-    public static let shared = TelemetryBatchQueue()
+public final class QingliTelemetryBatchQueue {
+    public static let shared = QingliTelemetryBatchQueue()
 
     /// 文档阈值
     private let batchThreshold = 20
@@ -25,7 +25,7 @@ public final class TelemetryBatchQueue {
     private let lock = NSLock()
     private var pending: [[String: Any]] = []
     private var timer: Timer?
-    private weak var service: ZhongtaiService?
+    private weak var service: QingliZhongtaiService?
     /// 最近一次 flush 成功的事件签名（去重：网络超时但服务端已入库时避免重复）
     private var lastFlightSignature: String?
 
@@ -37,8 +37,8 @@ public final class TelemetryBatchQueue {
         }
     }
 
-    /// 绑定服务（FactoryApp 装配时调用；仅 ZhongtaiClient 有效时启用）
-    public func attach(_ service: ZhongtaiService) {
+    /// 绑定服务（FactoryApp 装配时调用；仅 QingliZhongtaiClient 有效时启用）
+    public func attach(_ service: QingliZhongtaiService) {
         lock.lock(); defer { lock.unlock() }
         guard service.isConfigured else { return }
         self.service = service

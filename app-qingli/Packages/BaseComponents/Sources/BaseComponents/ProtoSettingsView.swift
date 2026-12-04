@@ -12,24 +12,24 @@ import SwiftUI
 //   已订阅态：会员卡变为权益提示（同卡风格），列表不变。
 // 页面背景：整页白 → 顶部浅绿渐变（paint0: F2F2F2→8DE3AC @0.55 叠加）。
 
-public struct ProtoSettingsView: View {
+public struct QingliProtoSettingsView: View {
     let appName: String
     let version: String
     let theme: any ThemeService
-    let pay: any PayService
+    let pay: any QingliPayService
     let review: any ReviewService
     let privacyURL: URL?
     let termsURL: URL?
     let supportEmail: String?
-    let paywallConfig: PaywallConfig
+    let paywallConfig: QingliPaywallConfig
     let support: SupportEntries?
     let privacyHTML: String?
     let termsHTML: String?
-    let zhongtai: any ZhongtaiService
+    let zhongtai: any QingliZhongtaiService
 
     @Environment(\.openURL) private var openURL
     @State private var showSubscribed = false
-    @State private var legalDoc: LegalDoc?
+    @State private var legalDoc: QingliLegalDoc?
     @State private var path = NavigationPath()
     @State private var toast: String?
 
@@ -40,12 +40,12 @@ public struct ProtoSettingsView: View {
     }
 
     public init(appName: String, version: String, theme: any ThemeService,
-                pay: any PayService, review: any ReviewService,
+                pay: any QingliPayService, review: any ReviewService,
                 privacyURL: URL?, termsURL: URL?, supportEmail: String?,
-                paywallConfig: PaywallConfig,
+                paywallConfig: QingliPaywallConfig,
                 support: SupportEntries? = nil,
                 privacyHTML: String? = nil, termsHTML: String? = nil,
-                zhongtai: any ZhongtaiService = NullZhongtaiService()) {
+                zhongtai: any QingliZhongtaiService = QingliNullZhongtaiService()) {
         self.appName = appName
         self.version = version
         self.theme = theme
@@ -139,7 +139,7 @@ public struct ProtoSettingsView: View {
             // 「管理订阅」→ 应用内「已订阅页」（不再直接跳系统设置）；
             // 页内「取消续费」再弹「续订弹窗」。
             .fullScreenCover(isPresented: $showSubscribed) {
-                ProtoSubscribedView(
+                QingliProtoSubscribedView(
                     onClose: { showSubscribed = false },
                     onContinue: {
                         showSubscribed = false
@@ -317,14 +317,14 @@ public struct ProtoSettingsView: View {
 
     // MARK: - 动作
 
-    private func openLegal(kind: LegalDoc.Kind, html: String?, url: URL?) {
+    private func openLegal(kind: QingliLegalDoc.Kind, html: String?, url: URL?) {
         // 需求：直接打开 URL；网络不可达时显示 App 内缓存文件。
         // LegalDocSheet 内部处理：在线 → Safari 直出；离线 → 磁盘缓存 → 兜底正文。
         // 这里先把兜底正文预热进缓存（无网首开也有内容），再弹 sheet。
         if let html, !html.isEmpty {
             LegalDocFetcher.warmCache(kind: kind, html: html)
         }
-        legalDoc = LegalDoc(kind: kind, html: html ?? "")
+        legalDoc = QingliLegalDoc(kind: kind, html: html ?? "")
     }
 
     private func openFeedback() {

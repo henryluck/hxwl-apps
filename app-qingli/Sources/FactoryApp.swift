@@ -40,12 +40,14 @@ import CrashFirebase
 #endif
 
 @main
-struct FactoryApp: App {
+struct QingliFactoryApp: App {
     private let spec: AppSpec
     private let capabilities: CapabilitySet
     /// 数盟可信 ID 服务（文档 8.3：CDID 真实取号注入 adhead/上报）
     private let digitalUnion: DigitalUnionService
-    @StateObject private var pay: AnyPayService
+    /// 【文档 8.4.3】关键行为锚点回传（Arpu/心跳次数；init 里赋值，心跳联动用）
+    private let anchorReporter: QingliAnchorReporter?
+    @StateObject private var pay: QingliAnyPayService
     /// 启动序列是否在进行中（图 + 视频共用一个不透明容器，见 body）
     @State private var showSplashSequence: Bool
     @State private var showVideo: Bool
@@ -63,29 +65,51 @@ struct FactoryApp: App {
         self.digitalUnion = digitalUnion
         digitalUnion.prepareIfNeeded()
         // 中台（ios-server AES 代理）：先建，便于注入 IAP 验单与启动流程
-        let zhongtaiClient: ZhongtaiClient? = {
+        let zhongtaiClient: QingliZhongtaiClient? = {
             guard let zt = spec.integrations?.zhongtai,
                   !zt.prdId.isEmpty, !zt.baseURL.isEmpty else { return nil }
-            return ZhongtaiClient(
+            return QingliZhongtaiClient(
                 config: ZhongtaiConfig(prdId: zt.prdId, baseURL: zt.baseURL,
                                        aesKey: zt.aesKey, aesIv: zt.aesIv, channel: zt.channel),
                 appVersion: spec.identity.version,
                 appVersionCode: spec.identity.build,
-                digitalUnionProvider: { [weak digitalUnion] in await digitalUnion?.cdid() })
+                digitalUnionProvider: { [weak digitalUnion] in await digitalUnion?.cdid() },
+                // 文档 §5 phoneId/imei：ATT 拒绝/全 0 时取数盟补位的 IDFA
+                digitalUnionIdfaProvider: { [weak digitalUnion] in await digitalUnion?.idfa() })
         }()
-        let zhongtai: any ZhongtaiService = zhongtaiClient ?? NullZhongtaiService()
+        let zhongtai: any QingliZhongtaiService = zhongtaiClient ?? QingliNullZhongtaiService()
 
-        // 免费 App（未配 product_id）→ NullPayService（isPro=true，全解锁）；否则 StoreKit 2
-        let inner: any PayService
+        // 免费 App（未配 product_id）→ QingliNullPayService（isPro=true，全解锁）；否则 StoreKit 2
+        let inner: any QingliPayService
         if spec.monetization.product_id.isEmpty {
-            inner = NullPayService()
+            inner = QingliNullPayService()
         } else {
-            inner = StoreKitPayService(productID: spec.monetization.product_id,
+            inner = QingliStoreKitPayService(productID: spec.monetization.product_id,
                                      retentionProductID: spec.monetization.retention_product_id,
-                                     iapVerifier: zhongtaiClient.map { $0 as any ZhongtaiService })
+                                     // 移植文档 §5：渠道低价墙独立商品（空串=功能关闭）
+                                     saleProductID: spec.monetization.sale_product_id,
+                                     iapVerifier: zhongtaiClient.map { $0 as any QingliZhongtaiService })
         }
-        let pay = AnyPayService(inner)   // 具体类型承载，满足 @StateObject / environmentObject
+        let pay = QingliAnyPayService(inner)   // 具体类型承载，满足 @StateObject / environmentObject
         _pay = StateObject(wrappedValue: pay)
+
+        // 【文档 8.4.3】关键行为锚点：Arpu/心跳次数回传
+        // （code 10 首日Arpu / 10029 24hArpu / 10030 心跳次数，单位分/次；
+        //   与 wxdh 参考工程同口径。reportBehavior 之前全项目零调用，属接入缺口。）
+        let anchor: QingliAnchorReporter? = zhongtaiClient.map { z in
+            QingliAnchorReporter(
+                installDate: Date(timeIntervalSince1970: TimeInterval(QingliZhongtaiClient.installTimeMillis) / 1000),
+                report: { [weak z] code, value in
+                    try? await z?.reportBehavior(code: code, value: value)
+                })
+        }
+        if let sk = inner as? QingliStoreKitPayService, let anchor {
+            sk.anchorPurchaseHook = { cents in
+                Task { await anchor.purchaseSucceeded(amountCents: cents) }
+            }
+        }
+        self.anchorReporter = anchor
+
         _showSplashSequence = State(initialValue: spec.onboarding?.splash != nil
                                     || spec.onboarding?.splash_video != nil)
         _showVideo = State(initialValue: false)
@@ -141,7 +165,7 @@ struct FactoryApp: App {
         }()
 
         capabilities = CapabilitySet(
-            theme: PackThemeService(packID: spec.brand.theme_pack ?? "lavender",
+            theme: QingliPackThemeService(packID: spec.brand.theme_pack ?? "lavender",
                                     plusName: spec.brand.plus_name),
             pay: pay,
             auth: NullAuthService(),
@@ -151,7 +175,7 @@ struct FactoryApp: App {
             logger: OSLogLoggerService(),
             server: NullServerService(),
             llm: NullLLMService(),
-            content: BundleContentService(),
+            content: QingliBundleContentService(),
             review: StoreReviewService(),
             config: NullConfigService(),
             zhongtai: zhongtai
@@ -166,7 +190,7 @@ struct FactoryApp: App {
         if let z = zhongtaiClient {
             bootstrapZhongtai(z)
             startHeartbeat(z)
-            TelemetryBatchQueue.shared.attach(z)
+            QingliTelemetryBatchQueue.shared.attach(z)
         }
 
         // 第三方归因 SDK（文档 8.4.2：巨量 BDASignalSDK / 广点通 GDTAction）。
@@ -178,7 +202,7 @@ struct FactoryApp: App {
                                  launchOptions: nil)
         }
         // 归因接口附加字段注入（idfv / 广点通 zgxMap=CAID；含 ≤2s 就绪等待探针）
-        ZhongtaiClient.attributionExtrasProviderAsync = {
+        QingliZhongtaiClient.attributionExtrasProviderAsync = {
             await AttributionSDK.waitForCAIDReady()
             return AttributionSDK.attributionExtras()
         }
@@ -198,14 +222,19 @@ struct FactoryApp: App {
     /// = 该会话 $AppStart 跨启动也补不回）。
     /// login 失败 → 真连通性探测驱动的恢复循环（NWPath 状态≠连通性，
     /// 弹窗挂起期 path 恒 satisfied 会骗人；探测网真通才重试，窗口 5 分钟）。
-    private func bootstrapZhongtai(_ z: ZhongtaiClient) {
-        // ① 关键事件直发（失败走 TelemetryBatchQueue，15s 补传/下次启动 flush 必落地）
+    private func bootstrapZhongtai(_ z: QingliZhongtaiClient) {
+        // ⓪ DEBUG 归因钩子（-attribution / -attributionLate）：
+        // 必须在启动早期挂载，不能放 postLoginFlow——登录失败（无网/中台不可达）时
+        // 钩子永远不执行，加载态/分流取证全部失真（12-04 实测踩坑）。
+        // -attribution 即时生效；-attributionLate 自带延迟，天然在「登录后」语义下工作。
+        z.applyDebugAttributionOverrideIfNeeded()
+        // ① 关键事件直发（失败走 QingliTelemetryBatchQueue，15s 补传/下次启动 flush 必落地）
         Task {
             do {
                 try await z.reportEvent(name: "$AppStart",
                                         params: ["$resume_from_background": false])
             } catch {
-                TelemetryBatchQueue.shared.enqueue(name: "$AppStart", offset: 0,
+                QingliTelemetryBatchQueue.shared.enqueue(name: "$AppStart", offset: 0,
                                                    params: ["$resume_from_background": false])
             }
         }
@@ -224,7 +253,7 @@ struct FactoryApp: App {
 
     /// 登录成功后的固定序列：数盟 → 归因 → 用户属性（可重入；网络恢复重试也走这里）。
     /// $AppStart 不在此列（已解耦直发，见 bootstrapZhongtai ①）。
-    private static func postLoginFlow(_ z: ZhongtaiClient) async {
+    private static func postLoginFlow(_ z: QingliZhongtaiClient) async {
         try? await z.reportDigitalUnion()
         try? await z.reportAttribution()
         // 文档 8.6.3：登录成功后上报一次基础用户属性（幂等，可覆盖）
@@ -235,7 +264,7 @@ struct FactoryApp: App {
     /// 5 分钟窗口每 5s 真探测一次（probeInternetWhenReachable 耐心档语义：
     /// 长生命周期 session + waitsForConnectivity——「无线数据」弹窗作答瞬间
     /// 在途请求直接接住），网真通才执行登录链；链失败不自毁，下周期继续重试。
-    private static func retryLoginOnConfirmedNetwork(_ z: ZhongtaiClient) async {
+    private static func retryLoginOnConfirmedNetwork(_ z: QingliZhongtaiClient) async {
         let deadline = Date().addingTimeInterval(5 * 60)
         let probeConfig = URLSessionConfiguration.ephemeral
         probeConfig.timeoutIntervalForRequest = 10
@@ -266,7 +295,7 @@ struct FactoryApp: App {
 
     /// 文档 8.6.2：sdk_heartbeat —— 启动 5 分钟后第一次，之后每 25 分钟一次；
     /// 进后台暂停计时，回前台继续。
-    private func startHeartbeat(_ z: ZhongtaiClient) {
+    private func startHeartbeat(_ z: QingliZhongtaiClient) {
         Task {
             var elapsed: TimeInterval = 0
             let tick: TimeInterval = 30          // 粒度 30s，后台不累计
@@ -281,12 +310,15 @@ struct FactoryApp: App {
                 if elapsed >= target {
                     elapsed = 0
                     firedOnce = true
+                    Log.info("[Zhongtai] → 心跳 sdk_heartbeat")
                     do {
                         try await z.reportEvent(name: "sdk_heartbeat", params: [:])
                     } catch {
                         // 文档 8.6.2⑤：实时失败 → 入批量队列重传
-                        TelemetryBatchQueue.shared.enqueue(name: "sdk_heartbeat", offset: 0, params: [:])
+                        QingliTelemetryBatchQueue.shared.enqueue(name: "sdk_heartbeat", offset: 0, params: [:])
                     }
+                    // 【文档 8.4.3】24h 心跳次数锚点（code 10030）随心跳周期回传
+                    await anchorReporter?.heartbeatTicked()
                 }
             }
         }
@@ -295,7 +327,7 @@ struct FactoryApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ShellRootView(spec: spec, capabilities: capabilities)
+                QingliRootView(spec: spec, capabilities: capabilities)
                     .environmentObject(pay)
 
                 // 启动序列：整段是**一个不透明层**，内部「开机图 → 开机视频」直接叠放。
@@ -337,11 +369,11 @@ struct FactoryApp: App {
             // 文档 8.6.2 批量上传触发③④：启动（此处 task 即启动）与回前台都触发 flush；
             // 同时归因 SDK 的「隐私同意后允许上报」也挂在启动（本 App 引导完成即视为同意）。
             .task {
-                TelemetryBatchQueue.shared.flushOnForeground()
+                QingliTelemetryBatchQueue.shared.flushOnForeground()
                 AttributionSDK.startSendingEvents()
             }
             .onScenePhase(.active) {
-                TelemetryBatchQueue.shared.flushOnForeground()
+                QingliTelemetryBatchQueue.shared.flushOnForeground()
             }
             // 文档 361-645 §2.6 / 361-815 §4.1：URL Scheme 唤起 → 采集 clickid + START_APP
             .onOpenURL { url in
@@ -356,7 +388,7 @@ struct FactoryApp: App {
             showSplashSequence = false
         }
         // row47 修复：广播 splash 真实结束事件。
-        // 订阅墙的弹出时机原来靠盲等 2 秒（ShellRootView.tryTriggerPaywall），
+        // 订阅墙的弹出时机原来靠盲等 2 秒（QingliRootView.tryTriggerPaywall），
         // 但 splash 含开机视频时总时长 > 2s，视频还在播订阅页就盖上来——
         // 用户看到「订阅页先出来，关闭后才看到启动页」。改事件驱动：splash
         // 淡出动画启动时广播，订阅墙监听后再弹，顺序严格正确。
@@ -364,7 +396,7 @@ struct FactoryApp: App {
     }
 }
 
-/// splash 序列结束广播（row47）：ShellRootView 订阅墙等此事件后再弹
+/// splash 序列结束广播（row47）：QingliRootView 订阅墙等此事件后再弹
 extension Notification.Name {
     static let splashSequenceDidFinish = Notification.Name("factoryapp.splashSequenceDidFinish")
 }

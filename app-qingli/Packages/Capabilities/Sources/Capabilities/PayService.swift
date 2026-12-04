@@ -50,10 +50,10 @@ public extension Error {
     }
 }
 
-// MARK: - PayService 真实实现：StoreKit 2（从魔盒桌面提炼，productID 由说明书注入）
+// MARK: - QingliPayService 真实实现：StoreKit 2（从魔盒桌面提炼，productID 由说明书注入）
 
 @MainActor
-public final class StoreKitPayService: NSObject, ObservableObject, PayService {
+public final class QingliStoreKitPayService: NSObject, ObservableObject, QingliPayService {
     @Published public private(set) var isPro = false
     /// 首期优惠资格：新用户 true；同订阅组有历史交易（复订）false。
     /// 订阅页大数字据此显示首期价或续费价。默认 true（按新用户展示）。
@@ -93,6 +93,8 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
 
     private let productID: String                // 常规商品（订阅页默认/续费；首期优惠走其 introductory offer）
     private let retentionProductID: String?      // 挽留商品（诱导页，可选）
+    /// 渠道低价墙商品（独立订阅组，移植文档 §5；nil = 功能关闭）
+    private let saleProductID: String?
     private var products: [String: Product] = [:]
     /// 当前店面区域码（loadProducts 异步拉取 Storefront.current 后缓存；nil=未拉取，按非中国店面兜底显示配置价 ¥）
     private var storefrontCountryCode: String?
@@ -100,7 +102,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     /// 服务端验单+下单+埋点（可选）。注入后走文档 8.5 全链路：
     /// 购买前服务端下单（orderId）→ 苹果支付 → 支付状态上报 → 验单（失败重试 3 次）
     /// + app_purchase 七态埋点。全部为「加法、非阻塞」：失败不影响本地放权。
-    private let iapVerifier: (any ZhongtaiService)?
+    private let iapVerifier: (any QingliZhongtaiService)?
     /// commodityId（中台商品 id）↔ iosProductId（StoreKit 商品 id）映射。
     /// 下单用 commodityId，购买用 iosProductId —— 中台商品列表返回后建立。
     private var commodityByProductID: [String: String] = [:]
@@ -108,15 +110,52 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     private var orderIDByTransactionID: [String: String] = [:]
     /// 当前购买会话的 orderId（purchase 前下单拿到，支付回调/验单时消费）。
     private var pendingOrderID: String?
+    /// 【文档 8.4.3】购买成功钩子：金额（分）回调给壳层 QingliAnchorReporter 做首日/24h Arpu 锚点。
+    /// 由壳层注入（FactoryApp 装配 QingliAnchorReporter 时赋值）；nil 时购买链路不受影响。
+    public var anchorPurchaseHook: ((UInt64) -> Void)?
+
+    // MARK: - 渠道低价墙（广点通首周 ¥1.8，移植文档 §5）
+
+    /// sale 商品首期展示价（限中国店面；其余店面返回 nil 让订阅页回退配置价 ¥——
+    /// displayPrice 按店面格式化，美区沙盒会出 US$，展示口径要求统一人民币）。
+    public var saleIntroDisplayPrice: String? {
+        guard let id = saleProductID, let product = products[id],
+              storefrontCountryCode == "CHN" else { return nil }
+        return product.subscription?.introductoryOffer?.displayPrice
+    }
+
+    /// sale 商品续费展示价（同上，仅中国店面）。
+    public var saleRenewDisplayPrice: String? {
+        guard let id = saleProductID, let product = products[id],
+              storefrontCountryCode == "CHN" else { return nil }
+        return product.displayPrice
+    }
+
+    /// sale 订阅组首期资格（三段式，见 refreshSaleEligibility）。
+    @Published public private(set) var isSaleIntroEligible = true
+
+    /// 展示价字符串 → 分（取数字与小数点，四舍五入到分；对齐 wxdh 口径）。
+    static func amountCents(from displayPrice: String) -> UInt64 {
+        let digits = displayPrice.filter { "0123456789.".contains($0) }
+        guard let value = Double(digits) else { return 0 }
+        return UInt64((value * 100).rounded())
+    }
 
     public init(productID: String, retentionProductID: String? = nil,
-                iapVerifier: (any ZhongtaiService)? = nil) {
+                saleProductID: String? = nil,
+                iapVerifier: (any QingliZhongtaiService)? = nil) {
         self.productID = productID
         self.iapVerifier = iapVerifier
         if let retentionProductID, !retentionProductID.isEmpty {
             self.retentionProductID = retentionProductID
         } else {
             self.retentionProductID = nil
+        }
+        // 移植文档 §5：空串归一为 nil（功能关闭）
+        if let saleProductID, !saleProductID.isEmpty {
+            self.saleProductID = saleProductID
+        } else {
+            self.saleProductID = nil
         }
         super.init()
         // 中台商品列表：建立 commodityId ↔ iosProductId 映射（下单用；失败静默降级为无订单购买）
@@ -161,6 +200,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     private func loadProducts() async {
         var ids = [productID]
         if let retentionProductID { ids.append(retentionProductID) }
+        if let saleProductID { ids.append(saleProductID) }   // 渠道低价墙商品一并拉取（§5）
         do {
             let fetched = try await Product.products(for: ids)
             for p in fetched { products[p.id] = p }
@@ -183,6 +223,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         // 真实价（与 ASC 改价同步），其余手机语言/国家一律回退 spec 配置价 ¥8/¥48
         storefrontCountryCode = await Storefront.current?.countryCode
         await refreshIntroEligibility()
+        await refreshSaleEligibility()
     }
 
     /// 首期优惠资格三段式判定（my-rules.md #1）：
@@ -218,6 +259,40 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         guard let sub = products[productID]?.subscription,
               sub.introductoryOffer != nil else { return }
         isIntroEligible = await sub.isEligibleForIntroOffer
+    }
+
+    /// sale 订阅组首期资格三段式（移植文档 §5；随主组资格一并刷新——分开挂会漏刷新点）：
+    /// ① 在订（任一权益商品）→ 无资格（防并行双订阅；isPro 时不弹墙，此条兜边角）
+    /// ② 本地铁证：Transaction.all 中 sale 商品已领过 introductory → 无资格——
+    ///    Apple 的 isEligibleForIntroOffer 对「已领过又取消」会误报 true，不能只信它
+    /// ③ 其余以 Apple 对 sale 商品的实时判定为准
+    /// 主组历史不影响 sale 组资格，反之亦然（独立订阅组语义）。
+    /// 商品未加载时问不到 Apple：沿用现值（默认 true 按可享展示，购买时再报错）。
+    private func refreshSaleEligibility() async {
+        guard let saleProductID else { return }
+        // ① 在订挡（与主组同口径）
+        if hasSubscriptionHistory {
+            isSaleIntroEligible = false
+            return
+        }
+        // ② 本地铁证：扫全量交易中 sale 商品且领过首期优惠（懒扫描一次，与主组共用一次遍历的成本可忽略）
+        var usedSaleIntro = false
+        for await result in Transaction.all {
+            if let t = try? Self.checkVerified(result),
+               t.productID == saleProductID,
+               t.offerType == .introductory {
+                usedSaleIntro = true
+                break
+            }
+        }
+        if usedSaleIntro {
+            isSaleIntroEligible = false
+            return
+        }
+        // ③ Apple 实时判定
+        guard let sub = products[saleProductID]?.subscription,
+              sub.introductoryOffer != nil else { return }
+        isSaleIntroEligible = await sub.isEligibleForIntroOffer
     }
 
     private var hasUsedIntroOffer = false
@@ -298,6 +373,8 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             reportPurchaseEvent(state: 4, orderId: orderId ?? "", transactionId: txid,
                                 sandbox: transaction.environment == .sandbox, msg: "")
             reportPayState(.success, orderId: orderId, tranId: txid)
+            // 【文档 8.4.3】锚点：Arpu 累计回传（首日/24h 窗口，金额=展示价换算分）
+            anchorPurchaseHook?(Self.amountCents(from: product.displayPrice))
             Task { [weak self] in
                 await transaction.finish()
                 await self?.refreshEntitlement()
@@ -352,12 +429,15 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         isPro = pro
         // 购买/恢复/退订后资格会变化，随权益刷新一并重查（商品未就绪时静默跳过）
         await refreshIntroEligibility()
+        await refreshSaleEligibility()
     }
 
-    /// 计入 pro 权益的商品集合（主商品/挽留，任一有效订阅即 pro）
+    /// 计入 pro 权益的商品集合（主商品/挽留/sale，任一有效订阅即 pro——
+    /// sale 购买成功同样解锁，移植文档 §5）
     private var entitlementIDs: Set<String> {
         var ids: Set<String> = [productID]
         if let retentionProductID { ids.insert(retentionProductID) }
+        if let saleProductID { ids.insert(saleProductID) }
         return ids
     }
 
@@ -429,7 +509,19 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         // 推介优惠价从 Product.subscription.introductoryOffer.price 取（即 SK1 的
         // introductoryPrice 等价物）；金额 Product.price（Decimal）；币种用店面
         // countryCode（服务端按店面解析）。
-        let product = products[transaction.productID]
+        // 【2026-11-28 文档核对】309-601 中 amount/currency 是**必填**——
+        // 补单/续订/恢复路径的交易可能先于 loadProducts 到达（products 字典无该
+        // 商品），此处现查一次 Apple 商品兜底；仍取不到才允许缺省（服务端按店面兜底）。
+        var product = products[transaction.productID]
+        if product == nil {
+            // 现查兜底（失败静默——验单字段缺省由服务端店面兜底）
+            product = (try? await Product.products(for: [transaction.productID]))?.first
+        }
+        // 币种兜底：店面码未缓存（loadProducts 未跑）时现取一次
+        var currencyCode = storefrontCountryCode
+        if currencyCode == nil {
+            currencyCode = (try? await Storefront.current)?.countryCode
+        }
         let hasOffer: Bool
         if #available(iOS 17.2, *) {
             hasOffer = transaction.offer != nil
@@ -447,7 +539,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
                         orderId: orderId,
                         isSandbox: transaction.environment == .sandbox,
                         amount: product?.price,
-                        currency: storefrontCountryCode,
+                        currency: currencyCode,
                         promotionAmount: promoAmount
                     )
                     reportPurchaseEvent(state: 6, orderId: orderId ?? "", transactionId: txid,
@@ -491,7 +583,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             do {
                 try await verifier.reportEvent(name: "app_purchase", params: params)
             } catch {
-                TelemetryBatchQueue.shared.enqueue(name: "app_purchase", offset: 0, params: params)
+                QingliTelemetryBatchQueue.shared.enqueue(name: "app_purchase", offset: 0, params: params)
             }
         }
     }

@@ -34,13 +34,18 @@ struct AppSpec: Decodable {
         let trial_days: Int           // 免费试用天数（仅 free_trial 策略）
         let product_id: String
         let subscription_name: String     // 订阅名称（审核 3.1.2 要求应用内明示；空则付费墙回退「{App名} {Plus名}」）
-        let paywall_copy: PaywallCopy
+        let paywall_copy: QingliPaywallCopy
         // 挽留套餐（诱导页）：订阅页关闭后弹更低价挽留页
         let retention_enabled: Bool
         let retention_price: Int
         let retention_product_id: String
+        // 渠道低价墙（广点通首周 ¥1.8，独立订阅组；移植文档 §3）：
+        // sale_product_id 为空 = 功能整体关闭（旧配置包零影响）
+        let sale_weekly_intro: Double    // Double：1.8 非整数
+        let sale_product_id: String
+        let sale_platforms: [String]
 
-        struct PaywallCopy: Decodable {
+        struct QingliPaywallCopy: Decodable {
             let welcome: String
             let features: [String]
             let button_label: String?        // 订阅主按钮文字（空=默认「立即解锁权益」）
@@ -49,13 +54,22 @@ struct AppSpec: Decodable {
             let show_restore: Bool?          // 显示「恢复购买」（默认 true）
         }
 
+        /// 渠道低价墙是否启用（移植文档 §3：product_id 非空且价 > 0 且平台非空）
+        var isSaleEnabled: Bool {
+            !sale_product_id.isEmpty && sale_weekly_intro > 0 && !sale_platforms.isEmpty
+        }
+
         // 自定义 init 需要显式声明 CodingKeys（否则编译器不会自动合成）
         private enum CodingKeys: String, CodingKey {
             case strategy, weekly_intro, weekly_renew, trial_days, product_id, subscription_name, paywall_copy
             case retention_enabled, retention_price, retention_product_id
+            case sale_weekly_intro, sale_product_id, sale_platforms
         }
 
-        // 兼容旧 spec.json（无 strategy/trial_days/subscription_name/retention_*）→ 默认值
+        // 兼容旧 spec.json（无 strategy/trial_days/subscription_name/retention_*/sale_*）→ 默认值。
+        // ⚠️ 必须在自定义 init(from:) 里 decodeIfPresent（移植文档 §3）——
+        // 写成带默认值的 `let sale_weekly_intro: Double = 0` 会让编译器豁免解码，
+        // 缺字段时崩溃而非取默认。
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             strategy = try c.decodeIfPresent(String.self, forKey: .strategy) ?? "intro_price"
@@ -64,12 +78,15 @@ struct AppSpec: Decodable {
             trial_days = try c.decodeIfPresent(Int.self, forKey: .trial_days) ?? 0
             product_id = try c.decodeIfPresent(String.self, forKey: .product_id) ?? ""
             subscription_name = try c.decodeIfPresent(String.self, forKey: .subscription_name) ?? ""
-            paywall_copy = try c.decodeIfPresent(PaywallCopy.self, forKey: .paywall_copy)
-                ?? PaywallCopy(welcome: "解锁全部会员内容", features: ["全部内容", "专属功能", "无广告", "持续更新"],
+            paywall_copy = try c.decodeIfPresent(QingliPaywallCopy.self, forKey: .paywall_copy)
+                ?? QingliPaywallCopy(welcome: "解锁全部会员内容", features: ["全部内容", "专属功能", "无广告", "持续更新"],
                                button_label: nil, show_privacy: nil, show_terms: nil, show_restore: nil)
             retention_enabled = try c.decodeIfPresent(Bool.self, forKey: .retention_enabled) ?? false
             retention_price = try c.decodeIfPresent(Int.self, forKey: .retention_price) ?? 0
             retention_product_id = try c.decodeIfPresent(String.self, forKey: .retention_product_id) ?? ""
+            sale_weekly_intro = try c.decodeIfPresent(Double.self, forKey: .sale_weekly_intro) ?? 0
+            sale_product_id = try c.decodeIfPresent(String.self, forKey: .sale_product_id) ?? ""
+            sale_platforms = try c.decodeIfPresent([String].self, forKey: .sale_platforms) ?? []
         }
     }
 

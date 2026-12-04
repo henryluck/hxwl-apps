@@ -91,7 +91,7 @@ public final class FeedbackOutbox: ObservableObject {
 public struct ProtoFeedbackView: View {
     let appVersion: String
     let supportEmail: String
-    let zhongtai: any ZhongtaiService
+    let zhongtai: any QingliZhongtaiService
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var outbox = FeedbackOutbox.shared
@@ -112,7 +112,7 @@ public struct ProtoFeedbackView: View {
     private let ink = Color(hex: "1A1A1A")
 
     public init(appVersion: String, supportEmail: String,
-                zhongtai: any ZhongtaiService = NullZhongtaiService()) {
+                zhongtai: any QingliZhongtaiService = QingliNullZhongtaiService()) {
         self.appVersion = appVersion
         self.supportEmail = supportEmail
         self.zhongtai = zhongtai

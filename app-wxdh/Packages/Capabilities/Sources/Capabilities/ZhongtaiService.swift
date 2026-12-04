@@ -147,18 +147,30 @@ public final class ZhongtaiClient: ZhongtaiService {
 
     public init(config: ZhongtaiConfig, appVersion: String, appVersionCode: Int,
                 caidProvider: (() -> [String: Any]?)? = nil,
-                digitalUnionProvider: (() async -> String?)? = nil) {
+                digitalUnionProvider: (() async -> String?)? = nil,
+                idfaProvider: (() -> String)? = nil,
+                attAuthorizedProvider: (() -> Bool)? = nil,
+                clickIDProvider: (() -> String?)? = nil) {
         self.config = config
         self.appVersion = appVersion
         self.appVersionCode = appVersionCode
         self.caidProvider = caidProvider
         self.digitalUnionProvider = digitalUnionProvider
+        self.idfaProvider = idfaProvider
+        self.attAuthorizedProvider = attAuthorizedProvider
+        self.clickIDProvider = clickIDProvider
     }
 
     /// 广点通 CAID 提供闭包（壳层注入；归因 zgxMap 用，2026-10-14 定案 body 口径）
     public private(set) var caidProvider: (() -> [String: Any]?)?
     /// 数盟 CDID 提供闭包（壳层注入；device/union 真实上报 + 请求头 digitalUnionId 用）
     public private(set) var digitalUnionProvider: (() async -> String?)?
+    /// 【文档 §5/§6】IDFA 提供闭包（同步读缓存，壳层数盟预热写入）；请求头 phoneId/imei 用
+    public private(set) var idfaProvider: (() -> String)?
+    /// ATT 授权态提供闭包（神策公共属性 idfa_u）
+    public private(set) var attAuthorizedProvider: (() -> Bool)?
+    /// 巨量 clickid 提供闭包（壳层 BDASignalService；归因请求带上，文档 361-645 §2.6）
+    public private(set) var clickIDProvider: (() -> String?)?
     /// 数盟 CDID 缓存（取到真实值后写入请求头；nil=仍占位）
     private var digitalUnionId: String = "none"
 
@@ -176,6 +188,9 @@ public final class ZhongtaiClient: ZhongtaiService {
     private func makeAdhead(forceNoUserId: Bool) async -> [String: Any] {
         let sysVersion = await UIDevice.current.systemVersion
         let machine = Self.machineIdentifier()
+        // 【文档 §5】phoneId/imei = IDFA：用户授权取系统 IDFA，拒绝则取数盟补位（壳层已缓存）。
+        // 同步读取，不阻塞请求链。
+        let idfa = idfaProvider?() ?? ""
         var adhead: [String: Any] = [
             "phone": machine,
             "model": machine,
@@ -193,8 +208,8 @@ public final class ZhongtaiClient: ZhongtaiService {
             "version": Self.sdkVersion,
             "versionCode": Self.sdkVersionCode,
             "packageName": Bundle.main.bundleIdentifier ?? "",
-            "phoneId": "",                  // IDFA（需 ATT 授权；工厂未接归因 SDK，默认空）
-            "imei": "",
+            "phoneId": idfa,                // IDFA（ATT 授权或数盟补位；无则空）
+            "imei": idfa,                   // 文档 §5：imei 与 phoneId 同值
             "activityChannel": activityChannel,
             "digitalUnionId": digitalUnionId,  // 数盟 CDID（上报成功后为真实值；未取到="none"）
             "timestamp": Int(Date().timeIntervalSince1970 * 1000),
@@ -271,6 +286,11 @@ public final class ZhongtaiClient: ZhongtaiService {
             "newAttribution": 1,
             "oceanengineAttr": 1,
         ]
+        // 【文档 361-645 §2.6/§2.8】巨量 clickid：Deeplink 拉起时采集到则带上
+        if let clickid = clickIDProvider?(), !clickid.isEmpty {
+            data["clickid"] = clickid
+            Log.info("[归因] 巨量 clickid 已携带")
+        }
         // 【广点通 CAID】平台归因服务从 body 读 zgxMap（2026-10-14 定案）。
         // 【规则 58 修法清单⑶·server 日志 8.4.2 修复】GDT SDK 初始化需 1-3s（冷启
         // 窗口必有一次未就绪），而归因紧跟登录（~0.3s）——直接读大概率拿空。
@@ -352,7 +372,10 @@ public final class ZhongtaiClient: ZhongtaiService {
     /// 属性口径对齐神策公共属性（§6）：平台/系统版本/app 版本/首启时间/渠道。
     /// 失败静默（链路加法项，不影响主流程）。
     public func reportUserProfileOnce() async {
-        let params: [String: Any] = [
+        // 【文档 §6 神策公共属性】补齐 idfa 系列与设备标识：
+        // idfa=系统授权或数盟补位，idfv=厂商 ID，idfa_s=数盟是否拿到，idfa_u=用户是否授权 ATT。
+        let idfa = idfaProvider?() ?? ""
+        var params: [String: Any] = [
             "xm_os": "iOS",
             "xm_os_version": UIDevice.current.systemVersion,
             "app_version_name": appVersion,
@@ -360,6 +383,10 @@ public final class ZhongtaiClient: ZhongtaiService {
             "s_channel": String(config.channel),
             "cur_channel": String(config.channel),
             "first_launch_time": Self.installTimeMillis,
+            "idfv": UIDevice.current.identifierForVendor?.uuidString ?? "",
+            "idfa": idfa,
+            "idfa_s": !idfa.isEmpty,
+            "idfa_u": attAuthorizedProvider?() ?? false,
         ]
         try? await setProfile(params: params, create: false)
     }

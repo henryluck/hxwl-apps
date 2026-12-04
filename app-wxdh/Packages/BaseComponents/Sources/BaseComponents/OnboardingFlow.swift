@@ -13,8 +13,6 @@ struct PlayerLayerView: UIViewRepresentable {
     func makeUIView(context: Context) -> PlayerContainerView {
         let view = PlayerContainerView()
         view.playerLayer.player = player
-        view.playerLayer.videoGravity = .resizeAspectFill   // 铺满全屏（裁剪边缘），符合动态背景语义
-        view.backgroundColor = .clear
         return view
     }
 
@@ -23,11 +21,35 @@ struct PlayerLayerView: UIViewRepresentable {
             uiView.playerLayer.player = player
         }
     }
+}
 
-    /// 承载 AVPlayerLayer 的 UIView：把根 layer 类型定为 AVPlayerLayer。
-    final class PlayerContainerView: UIView {
-        override static var layerClass: AnyClass { AVPlayerLayer.self }
-        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+/// 承载 AVPlayerLayer 的 UIView。
+/// 【崩溃规避 2026-12-04】原实现用 `layerClass = AVPlayerLayer` + `layer as! AVPlayerLayer`：
+/// 线上 1 例崩溃栈为 SwiftUI `PlatformViewHost.updateHostedHosts(_colorSchemeChanged:)` →
+/// `swift_dynamicCast`（PlatformViewHost.swift:699），系统给桥接视图传播主题时做类型转换失败。
+/// 改为顶层类 + 普通 UIView 根层 + 手动管理 AVPlayerLayer sublayer：根层始终是标准 CALayer，
+/// 避免 SwiftUI 内部对自定义 layerClass 视图做 dynamicCast；videoGravity/frame 由本类负责，
+/// 开机视频与引导页循环视频共用，无控件语义不变。
+final class PlayerContainerView: UIView {
+    let playerLayer = AVPlayerLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        playerLayer.videoGravity = .resizeAspectFill   // 铺满全屏（裁剪边缘），符合动态背景语义
+        layer.addSublayer(playerLayer)                 // 根层保持标准 CALayer，播放器层作为 sublayer
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = .clear
+        playerLayer.videoGravity = .resizeAspectFill
+        layer.addSublayer(playerLayer)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        playerLayer.frame = bounds                     // 跟随视图尺寸（含安全区铺满）
     }
 }
 
@@ -308,6 +330,13 @@ public struct OnboardingFlow: View {
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
                     .clipped()
 
+                // 【v0.33.1 引导页第 2 页】原型分层元素：实景指路图标+文字、绿色箭头、
+                // 三段式进度点。guide-2.png 只保留照片+渐变背景，这些元素由原生绘制，
+                // 与原型 DOM 结构一致（scene / arrows / steps）。
+                if index == 1 {
+                    arGuideOverlay(width: geo.size.width, height: geo.size.height)
+                }
+
                 // 前景层：底部一行按钮（第 2/3 页左侧「上一步」+ 右侧「下一步」）
                 HStack(spacing: 12) {
                     if index > 0 {
@@ -356,5 +385,129 @@ public struct OnboardingFlow: View {
         // 引导图素材按 375×812 出图，标题/说明在底部约 89% 处；
         // 若按钮再让出底部安全区就会压到说明文字，故按钮行占满到屏幕底（仍在 Home 指示条上方）。
         .ignoresSafeArea(edges: [.top, .bottom])
+    }
+}
+
+// MARK: - 引导页第 2 页（AR 实景指路）原型分层元素
+//
+// 原型 02-AR实景导航-引导页.html：照片上叠 .scene（取景框图标 +「实景指路」）、
+// .arrows（4 个渐宽绿色箭头）、底部 .copy（3 段进度点 + 标题 + 说明）。
+// guide-2.png 只做照片+渐变背景，这些元素原生绘制以便精确还原样式。
+
+private extension OnboardingFlow {
+    func arGuideOverlay(width: CGFloat, height: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            // .scene：top 29.5%，居中，图标 + 文字间距 12，字距 3px 带阴影
+            VStack(spacing: 12) {
+                ArSceneIcon()
+                    .frame(width: 38, height: 38)
+                Text("实景指路")
+                    .font(.system(size: 16))
+                    .tracking(3)
+                    .foregroundStyle(.white)
+                    .shadow(color: Color(hex: "163C31"), radius: 6, y: 2)
+            }
+            .frame(width: width, alignment: .center)
+            .offset(y: height * 0.295)
+
+            // .arrows：top 42%，居中，4 个宽 31/52/74/108 的渐变箭头
+            VStack(spacing: 5) {
+                ForEach([CGFloat(31), 52, 74, 108], id: \.self) { arrowWidth in
+                    ArGuideArrow()
+                        .fill(LinearGradient(
+                            colors: [Color(hex: "B3FFDB"), Color(hex: "60E3AC"), Color(hex: "DCFFEC")],
+                            startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: arrowWidth, height: arrowWidth / 3.3)
+                        .shadow(color: Color(hex: "12362D").opacity(0.49), radius: 2, y: 2)
+                }
+            }
+            .frame(width: width, alignment: .center)
+            .offset(y: height * 0.42)
+
+            // .copy：top 72.4%，进度点 + 标题 + 说明
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 7) {
+                    ForEach(0..<3, id: \.self) { step in
+                        Capsule()
+                            .fill(step == 1 ? Color(hex: "087F5B") : Color(hex: "C4D9CB"))
+                            .frame(width: step == 1 ? 28 : 8, height: 5)
+                    }
+                }
+                .padding(.bottom, 24)
+
+                Text("AR实景导航，跟着箭头走")
+                    .font(.system(size: 25, weight: .semibold))
+                    .tracking(-0.5)
+                    .foregroundStyle(Color(hex: "1E3E2F"))
+                    .padding(.bottom, 13)
+
+                Text("开启相机，在实景中查看步行方向。")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Color(hex: "596D65"))
+            }
+            .padding(.horizontal, 24)
+            .frame(width: width, alignment: .leading)
+            .offset(y: height * 0.724)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 原型箭头 clip-path: polygon(50% 0, 100% 72%, 100% 100%, 50% 65%, 0 100%, 0 72%)
+private struct ArGuideArrow: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + rect.height * 0.72))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.minY + rect.height * 0.65))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.72))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// 原型 .scene svg：四角取景框 + 中央指路纸飞机（stroke 1.6，viewBox 40）
+private struct ArSceneIcon: View {
+    var body: some View {
+        ZStack {
+            Path { path in
+                // 左上
+                path.move(to: CGPoint(x: 6, y: 14))
+                path.addLine(to: CGPoint(x: 6, y: 9))
+                path.addQuadCurve(to: CGPoint(x: 9, y: 6), control: CGPoint(x: 6, y: 6))
+                path.addLine(to: CGPoint(x: 14, y: 6))
+                // 右上
+                path.move(to: CGPoint(x: 26, y: 6))
+                path.addLine(to: CGPoint(x: 31, y: 6))
+                path.addQuadCurve(to: CGPoint(x: 34, y: 9), control: CGPoint(x: 34, y: 6))
+                path.addLine(to: CGPoint(x: 34, y: 14))
+                // 右下
+                path.move(to: CGPoint(x: 34, y: 26))
+                path.addLine(to: CGPoint(x: 34, y: 31))
+                path.addQuadCurve(to: CGPoint(x: 31, y: 34), control: CGPoint(x: 34, y: 34))
+                path.addLine(to: CGPoint(x: 26, y: 34))
+                // 左下
+                path.move(to: CGPoint(x: 14, y: 34))
+                path.addLine(to: CGPoint(x: 9, y: 34))
+                path.addQuadCurve(to: CGPoint(x: 6, y: 31), control: CGPoint(x: 6, y: 34))
+                path.addLine(to: CGPoint(x: 6, y: 26))
+            }
+            .stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+
+            Path { path in
+                path.move(to: CGPoint(x: 27, y: 13))
+                path.addLine(to: CGPoint(x: 21, y: 28))
+                path.addLine(to: CGPoint(x: 19, y: 21))
+                path.addLine(to: CGPoint(x: 12, y: 19))
+                path.closeSubpath()
+            }
+            .stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: 38, height: 38)
+        .scaleEffect(38.0 / 40.0)
+        .shadow(color: Color(hex: "163C31"), radius: 4, y: 2)
     }
 }

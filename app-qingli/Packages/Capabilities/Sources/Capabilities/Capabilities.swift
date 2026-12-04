@@ -8,10 +8,10 @@ import SwiftUI
 
 // MARK: 1. 换肤（协议与实现见 ThemeSystem.swift）
 
-// MARK: 2. 付费（真实实现见 PayService.swift）
+// MARK: 2. 付费（真实实现见 QingliPayService.swift）
 
 @MainActor
-public protocol PayService: AnyObject, ObservableObject {
+public protocol QingliPayService: AnyObject, ObservableObject {
     var isPro: Bool { get }
     /// 首期优惠资格：新用户 true；同订阅组有历史购买（复订）false。
     /// 订阅页大数字据此取首期价/续费价（StoreKit 按订阅组判定，iOS 15+）。
@@ -23,35 +23,45 @@ public protocol PayService: AnyObject, ObservableObject {
     /// StoreKit 真实展示价（未加载/免费 App 返回 nil，订阅页回退到 spec 配置价）。
     var introDisplayPrice: String? { get }     // 首期价（主商品 introductory offer）
     var renewDisplayPrice: String? { get }     // 续费价（常规商品）
+    // MARK: 渠道低价墙（广点通首周 ¥1.8，独立订阅组；移植文档 §5/§7）
+    /// sale 商品首期展示价（仅中国店面；非 CHN 返回 nil → 订阅页回退配置价）
+    var saleIntroDisplayPrice: String? { get }
+    /// sale 商品续费展示价（同上）
+    var saleRenewDisplayPrice: String? { get }
+    /// sale 订阅组首期资格（三段式判定；未配置 sale 商品时恒 true 无副作用）
+    var isSaleIntroEligible: Bool { get }
     func purchase() async throws               // 购买默认商品（订阅页用）；失败抛出由调用方提示
     func purchase(productID: String) async throws  // 购买指定商品（挽留诱导页用）
     func restore() async
     func refreshEntitlement() async            // 刷新会员状态（启动时等 isPro 就绪）
 }
 
-public final class NullPayService: ObservableObject, PayService {
+public final class QingliNullPayService: ObservableObject, QingliPayService {
     public init() {}
     public var isPro: Bool { true } // 免费 App：一切视为已解锁
     public var isIntroEligible: Bool { false }
     public var hasSubscriptionHistory: Bool { false }   // 免费 App 无订阅概念
     public var introDisplayPrice: String? { nil }
     public var renewDisplayPrice: String? { nil }
+    public var saleIntroDisplayPrice: String? { nil }
+    public var saleRenewDisplayPrice: String? { nil }
+    public var isSaleIntroEligible: Bool { false }
     public func purchase() async throws {}
     public func purchase(productID: String) async throws {}
     public func restore() async {}
     public func refreshEntitlement() async {}
 }
 
-/// 具体类型包装：让 `any PayService` 能用作 `@StateObject` / `environmentObject`
-/// （协议存在式 `any PayService` 不能静态满足 `ObservableObject`，需具体类型承载）。
+/// 具体类型包装：让 `any QingliPayService` 能用作 `@StateObject` / `environmentObject`
+/// （协议存在式 `any QingliPayService` 不能静态满足 `ObservableObject`，需具体类型承载）。
 /// 转发 objectWillChange：StoreKit 异步恢复购买/权益刷新后（isPro 翻转），
 /// 订阅它的视图（首页会员标识等）能立即重渲染，不再依赖切 Tab 重建或轮询兜底。
 @MainActor
-public final class AnyPayService: ObservableObject, PayService {
-    private let wrapped: any PayService
+public final class QingliAnyPayService: ObservableObject, QingliPayService {
+    private let wrapped: any QingliPayService
     /// 转发订阅需持有 cancellable 防止被释放
     private var cancellable: AnyCancellable?
-    public init(_ wrapped: any PayService) {
+    public init(_ wrapped: any QingliPayService) {
         self.wrapped = wrapped
         // receive(on: DispatchQueue.main)：内层服务存在后台线程发射 objectWillChange
         // 的路径（Transaction.updates 循环里 isPro = true），转发必须在主线程 send，
@@ -69,6 +79,9 @@ public final class AnyPayService: ObservableObject, PayService {
     public var hasSubscriptionHistory: Bool { wrapped.hasSubscriptionHistory }
     public var introDisplayPrice: String? { wrapped.introDisplayPrice }
     public var renewDisplayPrice: String? { wrapped.renewDisplayPrice }
+    public var saleIntroDisplayPrice: String? { wrapped.saleIntroDisplayPrice }
+    public var saleRenewDisplayPrice: String? { wrapped.saleRenewDisplayPrice }
+    public var isSaleIntroEligible: Bool { wrapped.isSaleIntroEligible }
     public func purchase() async throws { try await wrapped.purchase() }
     public func purchase(productID: String) async throws { try await wrapped.purchase(productID: productID) }
     public func restore() async { await wrapped.restore() }
@@ -188,7 +201,7 @@ public protocol ContentService {
     func resourceURL(_ relativePath: String) -> URL?
 }
 
-public struct BundleContentService: ContentService {
+public struct QingliBundleContentService: ContentService {
     private let catalogName: String
     public init(catalogName: String = "catalog") { self.catalogName = catalogName }
 
@@ -230,7 +243,7 @@ public struct NullConfigService: ConfigService {
 
 public struct CapabilitySet {
     public let theme: any ThemeService
-    public let pay: any PayService
+    public let pay: any QingliPayService
     public let auth: any AuthService
     public let crash: any CrashReporter
     public let analytics: any AnalyticsService
@@ -241,14 +254,14 @@ public struct CapabilitySet {
     public let content: any ContentService
     public let review: any ReviewService
     public let config: any ConfigService
-    public let zhongtai: any ZhongtaiService
+    public let zhongtai: any QingliZhongtaiService
 
-    public init(theme: any ThemeService, pay: any PayService, auth: any AuthService,
+    public init(theme: any ThemeService, pay: any QingliPayService, auth: any AuthService,
                 crash: any CrashReporter, analytics: any AnalyticsService,
                 push: any PushService, logger: any LoggerService,
                 server: any ServerService, llm: any LLMService,
                 content: any ContentService, review: any ReviewService,
-                config: any ConfigService, zhongtai: any ZhongtaiService) {
+                config: any ConfigService, zhongtai: any QingliZhongtaiService) {
         self.theme = theme
         self.pay = pay
         self.auth = auth

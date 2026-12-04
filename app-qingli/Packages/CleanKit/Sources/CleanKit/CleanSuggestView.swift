@@ -12,7 +12,7 @@ public struct CleanSuggestView: View {
     let onOneTapClean: () -> Void
     let onOpenCategory: (CleanKind) -> Void
     /// 订阅门：未订阅点一键清理 → 弹订阅页（需求：核心功能拉订阅）
-    var pay: (any PayService)? = nil
+    var pay: (any QingliPayService)? = nil
 
     /// 监听全局 CleanCenter：详情页清理后 rescan 完成会更新它，
     /// 建议页自动收到新 summary 刷新列表。
@@ -21,7 +21,7 @@ public struct CleanSuggestView: View {
     public init(summary: ScanSummary,
                 onOneTapClean: @escaping () -> Void,
                 onOpenCategory: @escaping (CleanKind) -> Void,
-                pay: (any PayService)? = nil) {
+                pay: (any QingliPayService)? = nil) {
         self._summary = State(initialValue: summary)
         self.onOneTapClean = onOneTapClean
         self.onOpenCategory = onOpenCategory

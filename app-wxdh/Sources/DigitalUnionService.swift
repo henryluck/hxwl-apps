@@ -26,10 +26,29 @@ public final class DigitalUnionService {
     private var cachedCdid: String?
     private var cachedIdfa: String?
     private var cachedLabel: String?
+    /// 【文档 §8.3】数盟 SessionID（风控 + get_media_token 事件用）
+    private var sessionIDValue: String?
+    /// 取到 SessionID 时的回调（壳层注入上报 get_media_token；仅首次触发）
+    /// 参数为 (sessionID, 取号耗时毫秒)——文档 §8.6.2 duration_media
+    private var onSessionID: ((String, Int) -> Void)?
+    private var sessionReported = false
+    /// 预热起始时刻（计算 get_media_token 的 duration_media）
+    private var warmupStart: Date?
 
     public init(customerId: String = "nvgag_shuzilm_cn", timeout: TimeInterval = 8) {
         self.customerId = customerId
         self.timeout = timeout
+    }
+
+    /// 取到 SessionID 时注入上报回调（文档 §8.6.2 get_media_token）。
+    /// 若 SessionID 已先于注入就绪，立即补发一次，避免漏报。
+    public func setSessionIDHandler(_ handler: @escaping (String, Int) -> Void) {
+        self.onSessionID = handler
+        if let sessionIDValue, !sessionReported {
+            sessionReported = true
+            let ms = warmupStart.map { Int(Date().timeIntervalSince($0) * 1000) } ?? 0
+            handler(sessionIDValue, ms)
+        }
     }
 
     // MARK: - 预热（隐私同意后调用；幂等）
@@ -42,12 +61,41 @@ public final class DigitalUnionService {
             return
         }
         prepared = true
+        warmupStart = Date()
         entry.setCustomerId(customerId)
         Log.info("[DU] 数盟预热 customerId=\(customerId)")
         // 预热即发一次异步取号，结果进缓存供归因/device/union 同步读取
         entry.getQueryID("warmup") { [weak self] value in
-            self?.cachedCdid = value
+            guard let self else { return }
+            self.cachedCdid = value
             NSLog("[DU] CDID 预热回调: %@（原始留痕·规则58）", value ?? "nil")
+            // 【文档 §8.3】IDFA 必须在 getQueryID 的 block 里取，否则会为空。
+            // 级联取号并缓存；请求头/神策公共属性同步读缓存，绝不阻塞请求链。
+            entry.getAdsID { [weak self] idfa in
+                guard let self, let idfa, !idfa.isEmpty, idfa != "00000000-0000-0000-0000-000000000000" else {
+                    NSLog("[DU] IDFA 预热回调为空/全0（原始留痕·规则58）")
+                    return
+                }
+                self.cachedIdfa = idfa
+                NSLog("[DU] IDFA 预热拿到: %@（原始留痕·规则58）", idfa)
+            }
+            // 【文档 §8.3】SessionID + 设备标签（风控接入）。均在 getQueryID block 内取。
+            // onEvent 取 SessionID：拿到后缓存 + 回调上报 get_media_token（§8.6.2，仅首次）。
+            entry.onEvent({ [weak self] sessionID in
+                guard let self, let sessionID, !sessionID.isEmpty else {
+                    NSLog("[DU] SessionID 预热回调为空（原始留痕·规则58）")
+                    return
+                }
+                self.sessionIDValue = sessionID
+                NSLog("[DU] SessionID 预热拿到: %@（原始留痕·规则58）", sessionID)
+                if !self.sessionReported {
+                    self.sessionReported = true
+                    let ms = self.warmupStart.map { Int(Date().timeIntervalSince($0) * 1000) } ?? 0
+                    self.onSessionID?(sessionID, ms)
+                }
+            }, eventCode: "attribution", optMsg: "cus_attribution_msg")
+            // 设备标签复用既有 deviceLabel()（内部已缓存，这里触发一次预热）
+            Task { _ = await self.deviceLabel() }
         }
         #else
         Log.info("[DU] SDK 未装配（canImport(du)=false），数盟链路空转")
@@ -144,4 +192,11 @@ public final class DigitalUnionService {
 
     /// 缓存是否有真实 CDID（device/union 是否可以发真实值）
     public var hasRealCdid: Bool { !(cachedCdid?.isEmpty ?? true) }
+
+    /// 【文档 §5/§6】同步读取已缓存的 IDFA（预热级联取号写入）。
+    /// 请求头/神策公共属性用：有缓存填真实值，无则空串——绝不在此阻塞等待。
+    public var cachedIDFA: String { cachedIdfa ?? "" }
+
+    /// 【文档 §8.3】同步读取已缓存的 SessionID（风控归因用）；无则空串。
+    public var cachedSessionID: String { sessionIDValue ?? "" }
 }

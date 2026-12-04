@@ -17,7 +17,7 @@ import SwiftUI
 
 /// 订阅成功的统一广播：各购买入口（订阅墙/引导末页/限时特惠）只管发通知，
 /// 由壳层 ShellRootView 统一挂载「完成订阅页」，避免多处各弹一份页面。
-public enum ProtoSubscriptionFlow {
+public enum QingliProtoSubscriptionFlow {
     public static let didSucceed = Notification.Name("proto.subscription.didSucceed")
 
     public static func notifySuccess() {
@@ -126,7 +126,7 @@ struct ProtoArtPressStyle: ButtonStyle {
 //  - 白卡（订阅成功 / 会员权益已生效 / 快来清理吧！/ 一键智能清理…+ 盾牌徽章）与
 //    底部「立即清理」按钮全部原生渲染，任意分辨率锐利。
 
-public struct ProtoSubscriptionSuccessView: View {
+public struct QingliProtoSubscriptionSuccessView: View {
     let onStart: () -> Void
 
     public init(onStart: @escaping () -> Void) {
@@ -213,7 +213,7 @@ public struct ProtoSubscriptionSuccessView: View {
 // 重构为「插画位图 + 原生 Text」：顶部 3D 插画沿用位图（subscribed_hero.png，402x416，
 // 从原 subscribed.png 裁出、文字已全部裁掉），标题/权益/按钮全部原生 SwiftUI 渲染，任意分辨率锐利。
 
-public struct ProtoSubscribedView: View {
+public struct QingliProtoSubscribedView: View {
     let onClose: () -> Void
     let onContinue: () -> Void
 

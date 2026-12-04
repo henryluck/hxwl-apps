@@ -7,7 +7,7 @@ import UIKit
 ///
 /// 架构说明：BaseComponents 是 SwiftPM 包，仅依赖 CoreKit + Capabilities，
 /// 不能 import 工厂主模块（说明书类型所在）。因此本视图使用 **view-local**
-/// 的 `Field` 结构 + `ZhongtaiService` 协议 + 基本类型；由 Task 7 的 SettingsView /
+/// 的 `Field` 结构 + `QingliZhongtaiService` 协议 + 基本类型；由 Task 7 的 SettingsView /
 /// 壳层把说明书层的 Field → `FeedbackView.Field` 做桥接。
 public struct FeedbackView: View {
     /// 单个反馈字段定义（view-local，与工厂主模块解耦）。
@@ -29,7 +29,7 @@ public struct FeedbackView: View {
 
     let fields: [Field]
     let supportEmail: String?
-    let zhongtai: any ZhongtaiService
+    let zhongtai: any QingliZhongtaiService
     let appVersion: String
 
     @Environment(\.openURL) private var openURL
@@ -40,7 +40,7 @@ public struct FeedbackView: View {
     @State private var error: String?
 
     public init(fields: [Field], supportEmail: String?,
-                zhongtai: any ZhongtaiService, appVersion: String) {
+                zhongtai: any QingliZhongtaiService, appVersion: String) {
         self.fields = fields
         self.supportEmail = supportEmail
         self.zhongtai = zhongtai

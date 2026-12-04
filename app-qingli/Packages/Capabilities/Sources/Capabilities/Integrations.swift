@@ -19,5 +19,5 @@ import Foundation
 //
 // 候选清单见 integration-registry.yml（factory.py 装配与 clone 二次装配共用的数据源）。
 //
-// 这里只保留中台（ZhongtaiService.swift）之外、与厂商无关的通用集成工具。
-// 中台的客户端实现见 ZhongtaiService.swift（自有后端，单实现，留在协议层包内合理）。
+// 这里只保留中台（QingliZhongtaiService.swift）之外、与厂商无关的通用集成工具。
+// 中台的客户端实现见 QingliZhongtaiService.swift（自有后端，单实现，留在协议层包内合理）。

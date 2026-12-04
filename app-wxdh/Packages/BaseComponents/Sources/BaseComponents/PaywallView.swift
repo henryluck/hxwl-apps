@@ -40,6 +40,8 @@ public struct PaywallConfig {
     public let plusName: String
     public let welcome: String
     public let features: [String]
+    /// 启动场景（01/03）主图下方四个圆形图标标签（R-075-02）；空 = 不显示图标行
+    public let startupHighlights: [String]
     public let strategy: String       // 订阅策略：intro_price | free_trial
     public let introPrice: String     // 首期价（intro_price 策略用）
     public let trialDays: Int         // 免费试用天数（free_trial 策略用）
@@ -69,6 +71,7 @@ public struct PaywallConfig {
     public let defaultPlan: String
 
     public init(appName: String, plusName: String, welcome: String, features: [String],
+                startupHighlights: [String] = [],
                 strategy: String = "intro_price",
                 introPrice: String, trialDays: Int = 0,
                 renewPrice: String, privacyURL: URL?, termsURL: URL?,
@@ -86,6 +89,7 @@ public struct PaywallConfig {
         self.plusName = plusName
         self.welcome = welcome
         self.features = features
+        self.startupHighlights = startupHighlights
         self.strategy = strategy
         self.introPrice = introPrice
         self.trialDays = trialDays
@@ -181,6 +185,11 @@ public struct PaywallView: View {
     @Environment(\.paywallStrategy) private var strategyStore
     @State private var frozenDecision: StrategyDecision?
     @State private var freezeApplied = false
+    /// 【I-2】冻结时锁定的展示商品 ID + 该商品 StoreKit 价格快照：
+    /// 展示价与扣款商品都绑定冻结决策，不随 sink 切 active 漂移（防「展示 B 价扣 A 款」）。
+    @State private var frozenProductID: String?
+    @State private var frozenIntroPrice: String?
+    @State private var frozenRenewPrice: String?
 
     public init(config: PaywallConfig, variant: PaywallVariant = .unlock,
                 theme: any ThemeService, pay: any PayService,
@@ -260,6 +269,7 @@ public struct PaywallView: View {
             // 冻结决策与曝光埋点：只在本视图生命周期首显时执行（重建视图才用新决策）
             if !freezeApplied {
                 frozenDecision = strategyStore.decision
+                applyFrozenPriceSnapshot()
                 freezeApplied = true
                 strategyStore.noteShown()
             }
@@ -281,6 +291,7 @@ public struct PaywallView: View {
             // 冻结决策与 StoreKit 价格快照同刻重建 → weeklyPurchaseTarget 随之切换，
             // 展示=扣款（I-2 不破）；重试卡在场也可升（重试按升级后目标下单）
             Task { await pay.reloadProducts() }
+            applyFrozenPriceSnapshot()
             strategyStore.noteUpgraded()
         }
         .onChange(of: canBreathe) { allowed in
@@ -428,35 +439,133 @@ public struct PaywallView: View {
 
     private var panel: some View {
         VStack(spacing: 0) {
-            Text(phase == .active ? "会员权益已生效" : config.welcome)
-                .font(.system(size: 25, weight: .bold))
-                .foregroundStyle(Ink.title)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-                // 启动场景标题与价格行的行距：14pt 小字后行距放宽（10→16），各行不挤
-                .padding(.bottom, variant == .startup ? 16 : 18)
+            // 【v0.34·R-075-02】启动单套餐：权益图标带在标题上方（对齐原型
+            // paywall-single-scene → h1 顺序）
+            if showsStartupHighlightBand {
+                startupHighlightBand
+            }
+            VStack(spacing: 0) {
+                Text(phase == .active ? "会员权益已生效" : config.welcome)
+                    .font(.system(size: 25, weight: .bold))
+                    .foregroundStyle(Ink.title)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, variant == .startup ? 8 : 18)
 
-            switch phase {
-            case .active:
-                activeCard
-            case .verifying:
-                verifyingCard
-            case .offer:
-                if variant == .startup {
-                    startupPriceLine
-                        // 价格行与下方按钮区的呼吸空间（2→12）
-                        .padding(.top, 12)
-                        .padding(.bottom, 6)
-                } else {
-                    benefitsList
-                    plansBlock
+                switch phase {
+                case .active:
+                    activeCard
+                case .verifying:
+                    verifyingCard
+                case .offer:
+                    if variant == .startup {
+                        startupPriceLine
+                            .padding(.top, 4)
+                            .padding(.bottom, 6)
+                    } else {
+                        benefitsList
+                        plansBlock
+                    }
                 }
             }
+            // 【v0.34】标题区单层浅绿渐变（原型 paywall-single-copy
+            // linear-gradient(168deg,#edf8f1,#dcefe4)）：图标带以下整片单层，
+            // 无分段、无横线；顶部从图标带尾色 #EDF8F1 直接续接
+            .background {
+                if showsStartupHighlightBand {
+                    LinearGradient(colors: [Color(hex: "EDF8F1"), Color(hex: "DCEFE4")],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+            }
+            .padding(.horizontal, -24)      // 反向抵消 → 渐变区全宽
         }
         .padding(.horizontal, 24)
         .padding(.top, 4)
         .readableContentWidth()
+    }
+
+    /// 启动单套餐是否显示权益图标带（可购买形态且已配置标签）
+    private var showsStartupHighlightBand: Bool {
+        variant == .startup && phase == .offer && !config.startupHighlights.isEmpty
+    }
+
+    // MARK: - 启动场景权益图标带（v0.34 原型 paywall-single-scene 对齐）
+
+    /// 圆形图标描边/底色（原型 .paywall-highlight-icon：#193e34 60% 底 + #9de0c1 描边）
+    private enum HighlightInk {
+        static let iconStroke = Color(hex: "9DE0C1")
+        static let iconFill = Color(hex: "193E34").opacity(0.38)
+        static let label = Color.white
+        static let divider = Color(hex: "DFF7E8").opacity(0.27)
+    }
+
+    /// 四个 SF Symbol 对应原型四个线性图标（AR 纸飞机/卫星连线/路线/罗盘）
+    private var highlightSymbols: [String] {
+        ["paperplane.fill", "location.north.line.fill", "point.topleft.down.curvedto.point.bottomright.up.fill", "circle.dashed"]
+    }
+
+    /// 主图下方的权益图标带（三段纵向渐变，对齐原型 paywall-single-scene::after）：
+    /// ① 图标上方：深绿渐变向上淡出融入照片（「权益标签往上」的深绿渐变）
+    /// ② 图标行：近实底深绿（#1A453C→#204C42，衔接上段尾色）
+    /// ③ 图标带底部：深绿→浅绿（#204C42→#EDF8F1）过渡，无缝衔接标题区单层浅绿渐变
+    private var startupHighlightBand: some View {
+        VStack(spacing: 0) {
+            // ① 深绿渐变向上淡出（原型 #123B2C08 49% → #123B2C98 70% → #1A453CF5 85%）
+            Rectangle()
+                .fill(LinearGradient(stops: [
+                    .init(color: Color(hex: "123B2C").opacity(0), location: 0),
+                    .init(color: Color(hex: "123B2C").opacity(0.4), location: 0.55),
+                    .init(color: Color(hex: "1A453C").opacity(0.95), location: 1),
+                ], startPoint: .top, endPoint: .bottom))
+                .frame(height: 92)
+            // ② 图标行（深绿近实底，保证白色图标/标签可读）
+            startupHighlightIcons
+                .background(LinearGradient(colors: [Color(hex: "1A453C"), Color(hex: "204C42")],
+                                           startPoint: .top, endPoint: .bottom))
+            // ③ 深绿→浅绿过渡（原型 #204C42 94% → #EDF8F1 100%），无分割线
+            Rectangle()
+                .fill(LinearGradient(colors: [Color(hex: "204C42"), Color(hex: "EDF8F1")],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 26)
+        }
+        .padding(.horizontal, -24)      // 抵消 panel 的水平内边距 → 全宽
+    }
+
+    private var startupHighlightIcons: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(config.startupHighlights.enumerated()), id: \.offset) { index, title in
+                VStack(spacing: 8) {
+                    ZStack {
+                        Circle()
+                            .fill(HighlightInk.iconFill)
+                            .overlay(Circle().strokeBorder(HighlightInk.iconStroke, lineWidth: 1.4))
+                            .frame(width: 42, height: 42)
+                        Image(systemName: highlightSymbols[min(index, highlightSymbols.count - 1)])
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(HighlightInk.label)
+                    }
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(HighlightInk.label)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                // 相邻图标之间的细分隔线（原型 li+li:before，1px 半透明绿白）
+                .overlay(alignment: .leading) {
+                    if index > 0 {
+                        Rectangle()
+                            .fill(HighlightInk.divider)
+                            .frame(width: 1)
+                            .padding(.vertical, 20)
+                    }
+                }
+            }
+        }
     }
 
     /// 已生效权益卡：crown + 会员名 + 已解锁范围 + 续费/买断说明
@@ -468,7 +577,8 @@ public struct PaywallView: View {
             Text(pay.ownsLifetime ? config.lifetimeName : subscriptionDisplayName)
                 .font(.system(size: 19, weight: .bold))
                 .foregroundStyle(Ink.title)
-            Text("导航、罗盘、海拔与天气预报已解锁")
+            // 【R-075-01】订阅相关功能名称使用「指南针」
+            Text("导航、指南针、海拔与天气预报已解锁")
                 .font(.system(size: 14))
                 .foregroundStyle(Ink.body)
                 .multilineTextAlignment(.center)
@@ -523,7 +633,7 @@ public struct PaywallView: View {
         .padding(.bottom, 10)
     }
 
-    /// 四卖点（需求 03：四卖点保持，行距 33）
+    /// 四卖点（R-075-03：整体水平居中，行内左对齐；「·」前关键词粗体、后亮点常规）
     private var benefitsList: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(config.features.enumerated()), id: \.offset) { _, feature in
@@ -531,7 +641,9 @@ public struct PaywallView: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Ink.accent)
-                    Text(feature)
+                    // 【v0.34】按「·」拆两段：前段关键词粗体（原型 .paywall-benefit-copy b 650），
+                    // 后段亮点常规字重（原型 span #355d49）；无「·」时整行粗体关键词样式
+                    benefitAttributedText(feature)
                         .font(.system(size: 14))
                         .foregroundStyle(Ink.body)
                         .fixedSize(horizontal: false, vertical: true)
@@ -540,8 +652,26 @@ public struct PaywallView: View {
                 .frame(minHeight: 33)
             }
         }
+        // 整体水平居中：以最长行为宽度收缩居中，行内仍左对齐（原型 .paywall-benefits-copy）
+        .fixedSize(horizontal: true, vertical: false)
+        .frame(maxWidth: .infinity)
         .padding(.horizontal, 3)
         .padding(.bottom, 16)
+    }
+
+    /// 卖点行富文本：「关键词 · 亮点」→ 关键词加粗 + 分隔符 + 亮点常规色
+    private func benefitAttributedText(_ feature: String) -> Text {
+        guard let dotIndex = feature.firstIndex(of: "·") else {
+            return Text(feature).fontWeight(.semibold)
+        }
+        let keyword = feature[..<dotIndex].trimmingCharacters(in: .whitespaces)
+        let rest = feature[feature.index(after: dotIndex)...].trimmingCharacters(in: .whitespaces)
+        let keywordText = Text(keyword).fontWeight(.bold)
+        let highlightText = Text(" · \(rest)")
+            .fontWeight(.regular)
+            .foregroundColor(Ink.soft)
+        // SwiftUI Text 拼接：后者样式不污染前者
+        return keywordText + highlightText
     }
 
     /// 方案框（68pt 高，默认周方案）
@@ -553,15 +683,14 @@ public struct PaywallView: View {
     }
 
     /// 启动场景的价格行（场景 01/03）。
-    /// 【文案口径】统一模板（A/B/C/D 全套餐同格式）：
-    ///   常规（含 5.8 / 8 / 1.8）：「新用户特惠首周¥X.X，之后¥58/周」
-    ///   免费试用（A）：「新用户特惠免费试用3天，之后¥58/周」
-    /// 【样式调整 2026-11-25】用户反馈字号过小：10 → 12pt（原 10pt 是 Bug 行28 的
-    /// 「再小 2 号」，用户要求回调 2 号），颜色保持浅灰说明性。
-    /// 续费价按生效套餐的 renew（B=58、C/D=48），StoreKit 实价优先。
+    /// 【R-075-02/05】01 与 03 显示相同版式和文字：统一价文案以 B 策略的新人优惠为展示口径
+    /// 「新人优惠首周￥5.8，之后￥58/周」，常规字重 15pt；省略单价下附加说明。
+    /// 展示口径与真实扣款相互独立：实际购买按可用策略、StoreKit 商品与用户资格核验，
+    /// 无资格按正式金额（StoreKit 自动跳过首期优惠），发起购买前由系统支付面板展示实付金额。
+    /// 分流模式保留既有规则：A 试用套餐仍显示试用文案（D1 升级链路不变），C/D 按生效套餐价。
     private var startupPriceLine: Text {
-        let size: CGFloat = 12
-        let ink = Color(hex: "8A8F8C")   // 浅灰（说明性文字，不与正文抢视觉）
+        let size: CGFloat = 15
+        let ink = Ink.body              // 深绿正文色（原型 .paywall-start-price 继承 #173e31）
 
         // 生效价格：分流模式取决策套餐（A 试用 / B 5.8 / C 8 / D 1.8）；否则全局配置
         let isTrial: Bool
@@ -572,9 +701,10 @@ public struct PaywallView: View {
             introDigitsForLine = activePlan.isTrial
                 ? "\(activePlan.trialDays)"
                 : PaywallPlanCopyResolver.yuan(activePlan.intro)
-            renewForLine = PaywallPlanCopyResolver.isZeroPrice(pay.renewDisplayPrice)
+            // 【I-2】冻结快照优先（未加载时回退 spec 配置价），不读实时 active
+            renewForLine = PaywallPlanCopyResolver.isZeroPrice(frozenRenewPrice)
                 ? "¥\(PaywallPlanCopyResolver.yuan(activePlan.renew))"
-                : pay.renewDisplayPrice!
+                : frozenRenewPrice!
         } else if config.strategy == "free_trial" {
             isTrial = true
             introDigitsForLine = "\(config.trialDays)"
@@ -585,20 +715,14 @@ public struct PaywallView: View {
             renewForLine = renewPrice
         }
 
-        // 免费试用：「新用户特惠免费试用3天，之后¥58/周」
+        // A 试用套餐（分流生效时）：保持试用文案口径
         if isTrial {
             return Text("新用户特惠免费试用\(introDigitsForLine)天，之后\(renewForLine)/周")
                 .font(.system(size: size))
                 .foregroundColor(ink)
         }
-        // 常规（有首期资格）：「新用户特惠首周¥X.X，之后¥58/周」
-        if introAvailable {
-            return Text("新用户特惠首周¥\(introDigitsForLine)，之后\(renewForLine)/周")
-                .font(.system(size: size))
-                .foregroundColor(ink)
-        }
-        // 场景 03：无首期资格，不出现任何首周暗示
-        return Text("¥\(Self.amountDigits(renewPrice))/周")
+        // 统一口径（01 有资格 / 03 无资格同文案；资格差异只影响真实扣款）
+        return Text("新人优惠首周￥\(introDigitsForLine)，之后\(renewForLine)/周")
             .font(.system(size: size))
             .foregroundColor(ink)
     }
@@ -681,10 +805,13 @@ public struct PaywallView: View {
                         Text(ctaLabel)
                     }
                 }
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: variant == .startup ? 18 : 22,
+                              weight: variant == .startup ? .bold : .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 56)
+                // 【R-075-02】单套餐场景按钮 49pt/18px（原型 paywall-single-copy CTA）；
+                // 双套餐场景保持 56pt/22px
+                .frame(height: variant == .startup ? 49 : 56)
                 .background {
                     LinearGradient(colors: ctaEnabled ? [Color(hex: "14966E"), Color(hex: "08704F")]
                                                      : [Color(hex: "AAC9B9"), Color(hex: "AAC9B9")],
@@ -727,6 +854,13 @@ public struct PaywallView: View {
         .padding(.top, 14)
         .padding(.bottom, 26)
         .readableContentWidth()
+        // 【v0.34】启动单套餐：底部区续接标题区渐变尾色 #DCEFE4，
+        // 让「标题 → 价格 → 按钮 → 同意条款」整片同底色（原型一致）
+        .background {
+            if showsStartupHighlightBand {
+                Color(hex: "DCEFE4").ignoresSafeArea(edges: .bottom)
+            }
+        }
     }
 
     private var consentRow: some View {
@@ -807,6 +941,26 @@ public struct PaywallView: View {
 
     // MARK: - 策略决策（冻结后的生效值）
 
+    /// 【I-2】按冻结决策的 productId 同步锁定展示商品与价格快照。
+    /// 用决策里的 productId 而非实时 active——active 由 sink 驱动、购买中也可能被切走，
+    /// 用它取价会让「展示价」与「实际扣款商品」分叉。商品尚未加载时快照为 nil，
+    /// resolver 自动回退 spec 配置价（与商品价一致），不影响正确性。
+    private func applyFrozenPriceSnapshot() {
+        // 用 frozenDecision 而非 effectiveDecision：两个调用点都已先写入 frozenDecision，
+        // 直接读它可避免依赖 freezeApplied 的先后（onAppear 里 freezeApplied 还是 false）。
+        guard envSplitEnabled, let d = frozenDecision else {
+            frozenProductID = nil
+            frozenIntroPrice = nil
+            frozenRenewPrice = nil
+            return
+        }
+        // d.productId 已经过 PaywallStrategyStore 的 spec 商品集校验，是合法周商品 ID。
+        frozenProductID = d.productId
+        let prices = pay.displayPrices(forProductID: d.productId)
+        frozenIntroPrice = prices.intro
+        frozenRenewPrice = prices.renew
+    }
+
     /// 生效决策：冻结已施加后只认冻结值（防热切换）；展示套餐据此解析。
     private var effectiveDecision: StrategyDecision? {
         PaywallPlanCopyResolver.effectiveDecision(frozen: frozenDecision,
@@ -833,8 +987,9 @@ public struct PaywallView: View {
         PaywallPlanCopyResolver.resolve(plan: activePlan,
                                         serverCopy: serverCopy,
                                         eligible: introAvailable,
-                                        storeKitIntro: pay.introDisplayPrice,
-                                        storeKitRenew: pay.renewDisplayPrice,
+                                        // 【I-2】用冻结商品的价格快照，不读实时 active（防展示价漂移）
+                                        storeKitIntro: frozenIntroPrice,
+                                        storeKitRenew: frozenRenewPrice,
                                         fallbackIntro: config.introPrice,
                                         fallbackRenew: config.renewPrice)
     }
@@ -898,6 +1053,7 @@ public struct PaywallView: View {
             if config.strategy == "free_trial" {
                 return "免费试用 \(config.trialDays) 天，之后 \(renewPrice)/周自动续费"
             }
+            // 【R-075-04】原型口径「之后 ¥58/周，自动续费」
             return introAvailable ? "之后 \(renewPrice)/周，自动续费" : "每周自动续费，可随时取消"
         }
         return "一次购买，无需续费"
@@ -906,8 +1062,9 @@ public struct PaywallView: View {
     private func planPrice(_ target: PaywallPlan) -> String {
         guard target == .weekly else { return lifetimePriceText }
         if envSplitEnabled { return weeklyCopy.price }
-        // 【Bug 行3】套餐名已含「首周优惠」语义，价格大字只留金额：加 ￥ 前缀、不带「首周」
-        if introAvailable { return "￥\(introDigits)" }
+        // 【R-075-04】对齐原型「首周 5.8」大字（标题已含「首周优惠」，价格保留首周语义、
+        // 不带货币符号）；无资格口径显示续费价「¥58」
+        if introAvailable { return "首周 \(introDigits)" }
         return renewPrice
     }
 
@@ -954,7 +1111,8 @@ public struct PaywallView: View {
                 if plan == .lifetime {
                     try await pay.purchaseLifetime()
                 } else {
-                    try await pay.purchase()
+                    // 【I-2】买冻结展示的商品，不读实时 active（决策晚到切 active 会致展示/扣款分叉）
+                    try await pay.purchaseDisplayed(productID: envSplitEnabled ? frozenProductID : nil)
                 }
                 if pay.isPro {
                     analytics?.track("purchase_result",

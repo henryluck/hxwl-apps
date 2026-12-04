@@ -1,6 +1,21 @@
 name: FactoryCore
 options:
   bundleIdPrefix: com.factory
+# 显式声明 App scheme：xcodegen 重生成工程后不会自动带 App 的 shared scheme，
+# 没有它就无法 -scheme FactoryCore 构建/归档上传。
+schemes:
+  FactoryCore:
+    build:
+      targets:
+        FactoryCore: all
+    run:
+      target: FactoryCore
+    profile:
+      target: FactoryCore
+    analyze:
+      target: FactoryCore
+    archive:
+      target: FactoryCore
 packages:
   CoreKit:
     path: Packages/CoreKit
@@ -14,6 +29,14 @@ packages:
   # 薄封装 target（DigitalUnionSDK）重导出二进制模块 du（IDE 兼容，见包内注释）。
   DigitalUnion:
     path: Packages/Integrations/DigitalUnion
+  # 巨量引擎（穿山甲）归因采集 SDK BDASignalSDK 1.0.6（文档 361-645 / §8.4.2）。
+  # 官方开源 OC 源码，薄封装 target（BDASignalSDK）重导出内部 C 模块。
+  BDASignal:
+    path: Packages/Integrations/BDASignal
+  # 百度地图步骑行 SDK 8.0.0（AR 步行导航）：合并转制的单个 library 型 xcframework
+  # （vendored binaryTarget）+ ObjC 桥 + Swift 门面。资源三 bundle 由宿主 target 落主包根。
+  BaiduMapKit:
+    path: Packages/BaiduMapKit
 targets:
   FactoryCore:
     type: application
@@ -36,6 +59,10 @@ targets:
       # 作为唯一源，避免 Multiple commands produce 冲突）
       - path: Vendor/AMap/Resources/AMap.bundle
       - path: Vendor/AMap/Resources/AMapNavi.bundle
+      # 百度 SDK 资源（AR 步行导航）：地图/导航/TTS 三个 bundle 落主包根（官方口径）
+      - path: Packages/BaiduMapKit/Resources/mapapi.bundle
+      - path: Packages/BaiduMapKit/Resources/navigation.bundle
+      - path: Packages/BaiduMapKit/Resources/baiduTTSSDK.bundle
     dependencies:
       - package: CoreKit
       - package: Capabilities
@@ -43,6 +70,10 @@ targets:
       - package: NavKit
       - package: DigitalUnion
         product: DigitalUnionSDK
+      - package: BDASignal
+        product: BDASignalSDK
+      - package: BaiduMapKit
+        product: BaiduMapKit
       # 高德 iOS SDK（静态 xcframework：ios-arm64 设备切片 + arm64/x86_64 模拟器切片）
       # 【vmap 崩溃修复】AMapNaviKit 内嵌完整 3D 地图（含 MAMapView 全部符号）——
       # MAMapKit 与 AMapNaviKit 各自携带 vmap 纹理管理器，同时链接两份归档时
@@ -74,6 +105,11 @@ targets:
         NSPhotoLibraryAddUsageDescription: 保存素材到你的相册
         NSPhotoLibraryUsageDescription: 选择停车照片，仅保存在本机
         NSLocationWhenInUseUsageDescription: 用于展示当前位置、搜索附近地点、规划路线与实时导航
+        # AR 步行导航（百度 SDK）：相机实景诱导必需
+        NSCameraUsageDescription: AR 实景步行导航需要使用相机叠加导航箭头
+        # ITMS-90683：百度 SDK 内部组件引用麦克风 API 而 App 不录音，文案如实说明
+        NSMicrophoneUsageDescription: AR 导航语音功能组件需要麦克风权限声明，本应用不会主动录音
+        NSMotionUsageDescription: 用于步行导航时识别你的运动状态以提升定位精度
         NSUserTrackingUsageDescription: 你的数据将用于提升广告相关性与个性化体验，是否允许跨 App 追踪
         UIBackgroundModes:
           - location
@@ -87,11 +123,14 @@ targets:
         SWIFT_OPTIMIZATION_LEVEL: '-Osize'
         SWIFT_COMPILATION_MODE: 'wholemodule'
         PRODUCT_BUNDLE_IDENTIFIER: com.hxwl.wxdh
+        # 百度 SDK 模拟器切片是 arm64-sim（借官方 XCF 包）；只支持 arm64 模拟器（Apple Silicon），
+        # 不含 x86_64 Intel 模拟器切片
+        ARCHS: arm64
         PRODUCT_NAME: "智能卫星定位"
         TARGETED_DEVICE_FAMILY: 1
         SWIFT_VERSION: "5.9"
-        MARKETING_VERSION: "1.0.2"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "1.0.3"
+        CURRENT_PROJECT_VERSION: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 广点通转化 SDK：GDT 2.1.4 fat 库 arm64 切片是设备专用（legacy 平台标记，
         # 新链接器在 arm64 模拟器上拒链）→ **仅真机构建**启用 SDK（module import +
@@ -105,11 +144,17 @@ targets:
         # 数盟 SDK 链接：官方说明书 §1.2 要求 libresolv（SPM binaryTarget 挂不了
         # linkerSettings，由宿主侧承担——参考工程 qnqlds-app 同款做法）；-ObjC 同理
         # 加载 SDK 的 category 方法
-        OTHER_LDFLAGS[sdk=iphoneos*]: "-ObjC -lresolv $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a"
+        # 【崩溃修复 2026-12-04】-ObjC 必须全局（GDT category 注入 + 百度 SDK podspec 强制）。
+        # ⚠️ Xcode 求值时 sdk 条件键**整体覆盖**无条件键：真机条件键必须自带 -ObjC/-lresolv，
+        # 否则 GDTAction loadDefaultData unrecognized selector 崩溃（2026-12-03 ASC 复发根因）。
+        # 【模拟器构建修复 2026-12-04】GDT.a 的 arm64 切片是 device-only，模拟器链接必失败
+        # （ld: building for iOS-simulator but object file built for iOS）→ GDT.a 只放真机条件键；
+        # 无条件键仅 -ObjC -lresolv，模拟器 GDTConversionService 走 canImport=false 空转。
+        OTHER_LDFLAGS: "$(inherited) -ObjC -lresolv"
+        OTHER_LDFLAGS[sdk=iphoneos*]: "$(inherited) -ObjC -lresolv $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a"
       configs:
         Debug:
           # #if DEBUG 调试入口（PAY_DEBUG_* / NAV_DEBUG_* / ONBOARDING_DEBUG_*）依赖此条件；
           # 缺失时所有 #if DEBUG 代码被裁掉，SIMCTL_CHILD 环境变量入口静默失效（README 有教训记录）
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
           ONLY_ACTIVE_ARCH: 'YES'
           ENABLE_TESTABILITY: 'YES'

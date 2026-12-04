@@ -10,11 +10,11 @@ import UIKit
 /// 礼物盒（抠白透明、溢出卡片顶部）+ 大号"N元体验7天" + 主题色渐变胶囊按钮 + "我再想想"关闭。
 /// 审核 3.1.2：与主订阅页同款合规信息 —— 条款行明示订阅名称/时长/单价，
 /// 底部提供隐私政策/用户协议功能链接与恢复购买。
-public struct RetentionView: View {
+public struct QingliRetentionView: View {
     let price: String                 // "¥1"
     let renewPrice: String            // 续费价展示（如 "¥48"）
     let theme: any ThemeService
-    let pay: any PayService
+    let pay: any QingliPayService
     let productID: String             // 挽留商品 id
     let onClose: () -> Void
     /// 订阅名称（空则回退「{App名} {Plus名}」）
@@ -29,15 +29,15 @@ public struct RetentionView: View {
     @State private var purchasing = false
     @State private var purchaseError: String?      // 购买失败提示（nil=不显示）
     @State private var restoreMessage: String?     // 恢复购买结果提示（nil=不显示）
-    @State private var legalDoc: LegalKind?        // 协议弹窗（隐私政策/用户协议，nil=不显示）
+    @State private var legalDoc: QingliLegalKind?        // 协议弹窗（隐私政策/用户协议，nil=不显示）
     @Environment(\.openURL) private var openURL
-    /// 抠白后的透明礼物图（gift.png 是无 alpha 的 RGB 图，运行时把白底抠除）
+    /// 抠白后的透明礼物图（ql-gift.png 是无 alpha 的 RGB 图，运行时把白底抠除）
     @State private var giftImage: UIImage?
     /// 挽留限购一次：购买成功后置 true，ShellRootView 据此不再弹挽留页
     @AppStorage("hasPurchasedRetention") private var hasPurchasedRetention = false
 
     public init(price: String, renewPrice: String, theme: any ThemeService,
-                pay: any PayService, productID: String, onClose: @escaping () -> Void,
+                pay: any QingliPayService, productID: String, onClose: @escaping () -> Void,
                 subscriptionName: String = "", appName: String = "", plusName: String = "",
                 privacyURL: URL? = nil, termsURL: URL? = nil,
                 privacyHTML: String? = nil, termsHTML: String? = nil) {
@@ -74,7 +74,7 @@ public struct RetentionView: View {
         }
         .task {
             // 抠白在后台跑（~3M 像素遍历），避免主线程卡顿
-            giftImage = await Task.detached(priority: .userInitiated) { RetentionView.giftImageTransparent() }.value
+            giftImage = await Task.detached(priority: .userInitiated) { QingliRetentionView.giftImageTransparent() }.value
         }
         .alert("购买失败",
                isPresented: Binding(get: { purchaseError != nil },
@@ -188,7 +188,7 @@ public struct RetentionView: View {
                         .clipped()
                 } else {
                     // 处理中：先用原图占位（抠白极快，几乎不可见）
-                    AssetImage(path: "assets/gift.png", contentMode: .fill)
+                    AssetImage(path: "assets/ql-gift.png", contentMode: .fill)
                         .frame(width: 160, height: 160)
                         .clipped()
                 }
@@ -216,7 +216,7 @@ public struct RetentionView: View {
 
     /// 协议入口：真实 URL 已配置 → 应用内 Safari sheet；URL 未配置但内置正文非空 → sheet 离线浏览；
     /// 两者都缺 → openURL 外链兜底（旧 spec 行为）
-    private func openLegal(_ kind: LegalKind, url: URL?, html: String?) {
+    private func openLegal(_ kind: QingliLegalKind, url: URL?, html: String?) {
         if isConfiguredPolicyURL(url) || (html?.isEmpty == false) {
             legalDoc = kind
         } else if let url {
@@ -240,10 +240,10 @@ public struct RetentionView: View {
         }
     }
 
-    /// 把 gift.png 里接近白色的背景抠除（变透明）。
-    /// gift.png 是不带 alpha 的 RGB 图（白底），运行时逐像素抠白。
+    /// 把 ql-gift.png 里接近白色的背景抠除（变透明）。
+    /// ql-gift.png 是不带 alpha 的 RGB 图（白底），运行时逐像素抠白。
     private static func giftImageTransparent() -> UIImage? {
-        guard let url = Bundle.main.resourceURL?.appendingPathComponent("assets/gift.png"),
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("assets/ql-gift.png"),
               let img = UIImage(contentsOfFile: url.path),
               let cg = img.cgImage else { return nil }
         let w = cg.width, h = cg.height

@@ -16,7 +16,7 @@ public struct CompressToolView: View {
     }
 
     /// 订阅门：未订阅点「开始压缩」→ 弹订阅页
-    var pay: (any PayService)? = nil
+    var pay: (any QingliPayService)? = nil
 
     enum Strength: String, CaseIterable {
         case light = "轻度压缩"
@@ -85,7 +85,7 @@ public struct CompressToolView: View {
         let isVideo: Bool
     }
 
-    public init(mode: Mode, pay: (any PayService)? = nil) {
+    public init(mode: Mode, pay: (any QingliPayService)? = nil) {
         self.mode = mode
         self.pay = pay
     }

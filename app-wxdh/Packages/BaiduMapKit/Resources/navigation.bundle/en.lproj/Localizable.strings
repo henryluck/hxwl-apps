@@ -1,0 +1,100 @@
+/* 
+  Localizable.strings
+  WalkNaviComponentTest
+
+  Created by zhaoxiangru on 2025/4/9.
+  Copyright © 2025 Baidu. All rights reserved.
+*/
+// 示例
+// 引入头文件#import "BMKWalkCycleNavigationLanguageManager.h"
+// BMKWalkCycleNavigationLanguageManager_Localized(@"你好")
+// "你好" = "Hello";
+"取消" = "Cancel";
+"好的" = "OK";
+"确认" = "OK";
+"确定" = "OK";
+"注意" = "Tips";
+"退出" = "Exit";
+"地图" = "Map";
+"设置" = "Settings";
+"大卡" = "kcal";
+"米" = "m";
+"公里" = "km";
+"秒" = "sec";
+"分钟" = "min";
+"小时" = "h";
+"天" = "day";
+"剩余:" = "Remaining:";
+"前" = " before";
+"后" = " after";
+"语音播报" = "Voice broadcast";
+"3D视图" = "3D perspective";
+"关闭" = "Close";
+"无名路" = "Nameless Road";
+"当前所在楼层: %@" = "Current floor: %@";
+"目的地: %@" = "Destination: %@";
+"AR实景导航启动中" = "Waiting for the AR navigation";
+"导航角色启动中" = "Waiting for the navigation NPC";
+"卫星信号弱" = "GPS signal is weak";
+"请步行到开阔地带" = "Please walk to open ground";
+"您已偏离路线" = "You have deviated from the route";
+"正在为您规划路线" = "A new route is being planned for you";
+"GPS信号弱\r请步行到开阔地带" = "GPS signal is weak\r Please walk to open ground";
+"GPS信号弱，请步行到开阔地带" = "GPS signal is weak. Please walk to open ground";
+"继续当前导航" = "Continue with current navigation";
+"查看全览" = "View Overview";
+"即将通过人行天桥" = "About to cross the pedestrian bridge.";
+"即将通过地下通道" = "About to pass through the underpass.";
+"通过路口后再看手机" = "Don't look at your phone when crossing the road.";
+"开启相机权限" = "Please enable camera permissions before using";
+"百度地图没有权限使用你的相机，请在iPhone的“设置-隐私-相机”中开启" = "Baidu Maps AR Navi does not have permission to use your camera, please enable it in Settings - Privacy - Camera on iPhone.";
+"该AK没有AR步行导航权限" = "The AK does not have advanced AR walking navigation rights.";
+"司乘同显场景不支持AR步行导航！" = "The current scenario does not support AR walking navigation！";
+"该AK没有室内步行导航权限" = "The AK does not have indoor walking navigation rights.";
+"该AK没有骑行车道级导航权限" = "The AK does not have riding lane navigation rights.";
+"网络异常，请检查您的网络，步行导航即将结束！" = "Network exception, please check your network, walking navigation is coming to an end!";
+"已到达目的地，%@导航即将结束！" = "Destination has been reached, %@ navigation is about to end！";
+"百度地图将持续为您导航" = "Baidu map will continue to guide you";
+"您确定要退出导航吗？" = "Are you sure you want to exit navigation?";
+"AR导航启动失败，请检查系统时间！" = "The AR navigation fails to start.Check the system time.";
+"欢迎进入AR导航" = "Welcome to AR navigation";
+"AR实景导航设置说明" = "AR reality navigation Settings";
+"AR实景/平面导航自动切换" = "AR navigation/nomal navigation automatic switching";
+"抬起手机体验AR实景导航" = "Stand up your mobile phone to experience AR navigation";
+"AR实景导航使用说明" = "AR Navigation Instructions";
+"AR步行导航使用介绍" = "AR Navigation Instructions";
+"什么是AR步行导航？" = "What is AR Walking Navigation?";
+"AR步行导航可以将路线和转弯箭头等信息展示在您所在的真实实景中，更简单易懂的引导您行走。" = "AR walking navigation can display information such as routes and turning arrows in the real scene where you are, and guide you to walk more easily and easily.";
+"AR步行导航都有哪些功能？" = "What are the functions of AR walking navigation?";
+"1.抬起手机使用AR导航，放平手机使用普通导航。" = "1. Put the phone upright to use AR navigation, and put the phone flat to use ordinary navigation.";
+"进入AR导航页面后，抬起手机即可使用AR导航模式，放平手机可使用普通步行导航模式。\n为了您的安全起见，建议在路口等车辆较多的地方放下手机，注意步行安全。" = "After entering the AR navigation page, lift the phone to use AR navigation mode, and lay the phone flat to use ordinary walking navigation mode.\n For your safety, it is recommended to put down the mobile phone at the intersection and other places with more vehicles and pay attention to walking safety.";
+
+"2.跟随AR路线行走" = "2. Follow the AR route";
+"AR导航开始后，您可以跟随实景中的路线指引来行走。\n如果AR导航开始后，您的手机中没有路线，可跟随路线指引的指示标，找到路线。" = "Once the AR navigation starts, you can follow the route guidance in the real world. \nIf you don't have a route in your phone after AR navigation starts, follow the route guide's indicator to find the route.";
+
+"3.引路图标介绍" = "3. Guide icon Introduction";
+"在路线的转弯处，您可以看到如图所示的转弯箭头图标，可在此处转弯。" = "At the turn of the route, you can see the turn arrow icon as shown in the picture, where you can turn.";
+"如果您的路线需要上天桥，那么在上天桥前处可以看到如图所示的上天桥图标，可在此处上天桥。" = "If your route requires an overpass, then you can see the overpass icon as shown in the picture before the overpass, you can get on the overpass here.";
+"到达终点后，您可以在终点处看到如图所示的终点图标。" = "When you reach the end point, you can see the end point icon as shown in the figure.";
+
+"目前支持的设备信息" = "Information about currently supported devices";
+"系统版本" = "System version";
+"设备要求" = "Equipment requirements";
+"SDK版本" = "SDK version";
+"安卓10.0及以上" = "Android 10.0 and later";
+"iOS 9.3及以上" = "iOS 9.3 and later";
+"绝大多数安卓机型均支持" = "Most Android models support it";
+"iPhone7及以上" = "iPhone7 and later";
+"7.5.3及以上" = "V7.5.3 and later";
+"6.5.3及以上" = "V6.5.3 and later";
+
+"常见问题" = "Q&A";
+
+"1.AR实景中的箭头图标位置不准确" = "1. The position of the arrow icon in the AR scene is incorrect";
+"如果您的手机卫星信号较弱，导致定位不准，那么实景中的箭头图标放置的位置可能不准确。\n为了保持卫星信号稳定，请尽量行走在开阔地带。" = "If your phone's satellite signal is weak, resulting in inaccurate positioning, the arrow ICONS in the real world may not be positioned accurately. \nTo keep the satellite signal stable, try to walk in open areas.";
+
+"2.AR导航路线方向不准" = "2. The AR navigation route is inaccurate";
+"路线方向和罗盘方向可能受磁场等因素导致方向不准。\n如果您使用时发现AR导航路线方向不准或罗盘方向不准，可以尝试拿着手机画8字进行方向校正：" = "The route direction and compass direction may be inaccurate due to factors such as magnetic fields. \nIf you find that the direction of the AR navigation route is not allowed or the compass direction is not allowed, you can try to hold the phone to draw the figure 8 for direction correction:";
+
+"3.AR导航启动失败" = "3. The AR navigation fails to start";
+"安卓端由于AR引擎的原因，可能存在AR导航启动失败的情况，如果启动失败，可以尝试将手机摄像头对准光线充足、物体较多的区域。\n若多次尝试仍无法启动，请重启手机。或着查看系统时间是否有修改" = "Due to the AR engine, the AR navigation may fail to start, if the start fails, you can try to point the phone camera at the area with sufficient light and more objects. \nIf it does not start after several attempts, please restart the phone.At last,Check your phone's system time.";

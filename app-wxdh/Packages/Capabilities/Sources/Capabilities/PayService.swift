@@ -84,6 +84,12 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         guard isChinaStorefront else { return nil }
         return products[activeWeeklyProductID]?.displayPrice
     }
+    /// 【I-2】按商品 ID 取展示价（不读 active）。订阅页冻结展示价用：
+    /// 冻结时记下展示套餐 productId，之后即使 active 被 sink 切走，展示价仍锁定该商品。
+    public func displayPrices(forProductID id: String) -> (intro: String?, renew: String?) {
+        guard isChinaStorefront, let product = products[id] else { return (nil, nil) }
+        return (product.subscription?.introductoryOffer?.displayPrice, product.displayPrice)
+    }
     /// 终身会员真实展示价（非消耗型商品）。同样只在中国店面返回，
     /// 避免美区沙盒账号测试时订阅页出现 US$ 与配置价 ¥ 混排。
     public var lifetimeDisplayPrice: String? {
@@ -299,6 +305,17 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         // 订阅页主 CTA：买 **active** 商品（分流模式下 = 展示套餐；未分流 = 主商品）。
         // StoreKit 自动应用其 introductory offer（首期优惠价），offer 到期后自动恢复原价。
         try await purchase(productID: activeWeeklyProductID)
+    }
+
+    /// 【I-2】买「展示中的套餐商品」而非实时 active——防决策晚到切 active 后
+    /// 「展示 B 价、扣 A 款」。夹紧口径与 setActiveWeeklyProduct 一致（I-3 安全哲学）。
+    public func purchaseDisplayed(productID shownID: String?) async throws {
+        guard let shownID else { try await purchase(); return }
+        // 先确保商品到货再夹紧：未加载时直接 clamp 会误回落主商品（商店异步场景）。
+        if products[shownID] == nil { await loadProducts() }
+        let target = Self.clampedActiveProductID(
+            requested: shownID, weeklyIDs: weeklyProductIDs, fallback: productID, loaded: products)
+        try await purchase(productID: target)
     }
 
     /// 终身会员（非消耗型买断）：一次付费永久放权，不走订阅续费。

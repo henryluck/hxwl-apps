@@ -3,7 +3,7 @@ import CoreKit
 import SwiftUI
 
 /// 订阅页配置（说明书 monetization + brand 段注入）
-public struct PaywallConfig {
+public struct QingliPaywallConfig {
     public let appName: String
     public let plusName: String
     public let welcome: String
@@ -28,6 +28,8 @@ public struct PaywallConfig {
     public let showRestore: Bool          // 显示「恢复购买」
     public let privacyHTML: String?      // 内置协议正文（URL 未配置时的离线兜底）
     public let termsHTML: String?
+    /// 购买目标商品（移植文档 §7）：nil = 主商品；渠道低价墙传 sale 商品 id。
+    public let purchaseProductID: String?
 
     public init(appName: String, plusName: String, welcome: String, features: [String],
                 strategy: String = "intro_price",
@@ -39,7 +41,8 @@ public struct PaywallConfig {
                 retentionProductID: String = "",
                 buttonLabel: String = "立即解锁权益",
                 showPrivacy: Bool = true, showTerms: Bool = true, showRestore: Bool = true,
-                privacyHTML: String? = nil, termsHTML: String? = nil) {
+                privacyHTML: String? = nil, termsHTML: String? = nil,
+                purchaseProductID: String? = nil) {
         self.appName = appName
         self.plusName = plusName
         self.welcome = welcome
@@ -61,6 +64,7 @@ public struct PaywallConfig {
         self.showRestore = showRestore
         self.privacyHTML = privacyHTML
         self.termsHTML = termsHTML
+        self.purchaseProductID = purchaseProductID
     }
 }
 
@@ -68,12 +72,20 @@ public struct PaywallConfig {
 /// 结构遵守《App订阅逻辑通用框架》：配置了订阅页背景（图/视频）时整页铺满，
 /// 否则顶部产品色视觉区 → 描述 + 2x2 功能清单 → 大数字价格区（新用户首期价/复订续费价）→
 /// 主按钮 → 合规价格说明 → 协议链接 + 恢复购买；左上角关闭始终可用（软付费墙）。
-public struct PaywallView: View {
+public struct QingliPaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    let config: PaywallConfig
+    // ⚠️ 必须 @State 不能 let（移植文档 §6.1 修复2）：let 快照会让归因晚到时的
+    // 错价停留到用户付款；@State + configRefresher 收到归因通知后原地重算。
+    @State private var config: QingliPaywallConfig
+    /// 归因通知到达时重算配置（nil = 不监听，不影响其他宿主）
+    private let configRefresher: (() -> QingliPaywallConfig)?
+    /// 归因未决加载态（移植文档 §6.2）：true = 价格区不渲染任何金额（转圈占位）、
+    /// 续费小字隐藏、主按钮禁用半透明。Binding 而非 let：宿主解除未决时视图要重渲染。
+    /// 默认 .constant(false)，其他宿主零影响。
+    @Binding var pricePending: Bool
     let theme: any ThemeService
-    let pay: any PayService
+    let pay: any QingliPayService
     /// 关闭回调（开机引导场景由外层接管；nil 时走 dismiss）
     let onClose: (() -> Void)?
 
@@ -81,15 +93,22 @@ public struct PaywallView: View {
     @State private var purchaseError: String?      // 购买失败提示（nil=不显示）
     @State private var restoreMessage: String?     // 恢复购买结果提示（nil=不显示）
     // 购买成功不再弹提示：发通知由壳层统一展示「完成订阅页」
-    @State private var legalDoc: LegalKind?        // 协议弹窗（隐私政策/用户协议，nil=不显示）
+    @State private var legalDoc: QingliLegalKind?        // 协议弹窗（隐私政策/用户协议，nil=不显示）
 
-    public init(config: PaywallConfig, theme: any ThemeService, pay: any PayService,
-                onClose: (() -> Void)? = nil) {
-        self.config = config
+    public init(config: QingliPaywallConfig, theme: any ThemeService, pay: any QingliPayService,
+                onClose: (() -> Void)? = nil,
+                configRefresher: (() -> QingliPaywallConfig)? = nil,
+                pricePending: Binding<Bool> = .constant(false)) {
+        _config = State(initialValue: config)
+        self.configRefresher = configRefresher
+        _pricePending = pricePending
         self.theme = theme
         self.pay = pay
         self.onClose = onClose
     }
+
+    /// 当前墙是否为渠道低价墙（购买目标是否 sale 商品）
+    private var isSaleWall: Bool { config.purchaseProductID != nil }
 
     private let columns = adaptiveColumns(minimum: 126, spacing: 12)
 
@@ -110,6 +129,17 @@ public struct PaywallView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(pageBackground.ignoresSafeArea())
         .overlay(alignment: .topLeading) { closeButton }
+        // 移植文档 §6.1 修复2：归因晚到时原地重算（墙型或首期价变化才替换，避免无谓重建）
+        .onReceive(NotificationCenter.default.publisher(for: .zhongtaiAttributionDidUpdate)
+            .receive(on: RunLoop.main)) { _ in
+            guard let refresh = configRefresher else { return }
+            let fresh = refresh()
+            let wallChanged = (fresh.purchaseProductID != nil) != (config.purchaseProductID != nil)
+            guard wallChanged || fresh.introPrice != config.introPrice else { return }
+            NSLog("[Paywall] 归因到达 → 价格态切换：%@ → %@",
+                  config.purchaseProductID ?? "常规墙", fresh.purchaseProductID ?? "常规墙")
+            config = fresh
+        }
         .alert("购买失败",
                isPresented: Binding(get: { purchaseError != nil },
                                     set: { if !$0 { purchaseError = nil } })) {
@@ -144,7 +174,10 @@ public struct PaywallView: View {
             featureGrid
             priceHero
             mainButton
-            priceText
+            // §6.2：未决期隐藏续费小字（价格说明里含金额，任何金额都不渲染）
+            if !pricePending {
+                priceText
+            }
             agreementRow
         }
         .padding(.horizontal, 24)
@@ -220,7 +253,7 @@ public struct PaywallView: View {
     // MARK: - 大数字价格区（气泡标签 + ¥ + 大金额 + 细分割线）
 
     /// 新用户（享首期优惠资格）大数字取首期价；复订用户取续费价。
-    /// 资格由 PayService.isIntroEligible 提供（StoreKit 按订阅组判定）。
+    /// 资格由 QingliPayService.isIntroEligible 提供（StoreKit 按订阅组判定）。
     private var priceHero: some View {
         VStack(spacing: 8) {
             Text(subscriptionDisplayName)
@@ -237,7 +270,12 @@ public struct PaywallView: View {
                         .offset(y: 5)
                 }
 
-            if config.strategy == "free_trial" {
+            if pricePending {
+                // §6.2 未决加载态：归因落地前不渲染任何金额
+                ProgressView()
+                    .controlSize(.large)
+                    .frame(height: 74)   // 与大数字行同高，避免区域高度跳动
+            } else if config.strategy == "free_trial" {
                 // 免费试用策略无首期价，大数字区展示试用天数而非金额（避免显示「¥0」/空）
                 (Text("\(config.trialDays)").font(.system(size: 60, weight: .heavy, design: .rounded))
                     + Text(" 天免费试用").font(.title2.bold()))
@@ -257,13 +295,25 @@ public struct PaywallView: View {
     }
 
     /// 大数字金额：去掉货币符号与 ".00" 尾巴，只留数字（"¥8"/"¥48.00" → "8"/"48"）
+    /// sale 墙按 isSaleWall 切数据源（移植文档 §7：取价三处之一）
     private var heroAmount: String {
-        let raw = pay.isIntroEligible ? (pay.introDisplayPrice ?? config.introPrice)
+        let raw: String
+        if isSaleWall {
+            raw = isSaleIntroEligibleShown ? (pay.saleIntroDisplayPrice ?? config.introPrice)
+                                           : (pay.saleRenewDisplayPrice ?? config.renewPrice)
+        } else {
+            raw = pay.isIntroEligible ? (pay.introDisplayPrice ?? config.introPrice)
                                       : (pay.renewDisplayPrice ?? config.renewPrice)
+        }
         var amount = raw.replacingOccurrences(of: "¥", with: "")
             .trimmingCharacters(in: .whitespaces)
         if amount.hasSuffix(".00") { amount = String(amount.dropLast(3)) }
         return amount
+    }
+
+    /// 资格信号：sale 墙读 isSaleIntroEligible，常规墙读 isIntroEligible（移植文档 §7）
+    private var isSaleIntroEligibleShown: Bool {
+        isSaleWall ? pay.isSaleIntroEligible : pay.isIntroEligible
     }
 
     // MARK: - 功能清单
@@ -300,14 +350,19 @@ public struct PaywallView: View {
             purchasing = true
             Task {
                 do {
-                    try await pay.purchase()
+                    // 移植文档 §7：sale 墙购买目标 = sale 商品；常规墙买主商品
+                    if let saleID = config.purchaseProductID {
+                        try await pay.purchase(productID: saleID)
+                    } else {
+                        try await pay.purchase()
+                    }
                     // 购买成功 → 先收起订阅墙（fullScreenCover dismiss 动画约 0.3s），
                     // 再发通知让壳层展示「完成订阅页」——同步发通知时 cover 还在屏幕上，
                     // ZStack 里的 success view 会被 cover 遮住看不到。
                     if pay.isPro {
                         closePaywall()
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                            ProtoSubscriptionFlow.notifySuccess()
+                            QingliProtoSubscriptionFlow.notifySuccess()
                         }
                     }
                 } catch {
@@ -335,17 +390,22 @@ public struct PaywallView: View {
             )
             .clipShape(Capsule())
         }
-        .disabled(purchasing)
+        // §6.2 未决加载态：价格未确认前不允许发起购买
+        .disabled(purchasing || pricePending)
+        .opacity(pricePending ? 0.55 : 1)
     }
 
     private var priceText: some View {
         // 审核 3.1.2：明示订阅名称 + 时长 + 价格/单价 + 自动续费与取消说明。
         // 订阅名称已上移至大数字价格区的气泡标签（subscriptionDisplayName），此处不再重复前缀；
         // 价格优先 StoreKit 真实展示价（ASC 后台改价会自动同步），未加载则回退 spec 配置价
-        let intro = pay.introDisplayPrice ?? config.introPrice
-        let renew = pay.renewDisplayPrice ?? config.renewPrice
+        // sale 墙切换数据源（移植文档 §7）：资格信号也换 isSaleIntroEligibleShown
+        let intro = isSaleWall ? (pay.saleIntroDisplayPrice ?? config.introPrice)
+                               : (pay.introDisplayPrice ?? config.introPrice)
+        let renew = isSaleWall ? (pay.saleRenewDisplayPrice ?? config.renewPrice)
+                               : (pay.renewDisplayPrice ?? config.renewPrice)
         // 复订/到期未续用户无首期资格：只讲当前真实价，不提「首期优惠价」（避免显示首期价实扣原价的误导）
-        if !pay.isIntroEligible {
+        if !isSaleIntroEligibleShown {
             return Text("\(renew)/周自动续费，可随时取消")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -390,7 +450,7 @@ public struct PaywallView: View {
 
     /// 协议入口：真实 URL 已配置 → 应用内 Safari sheet（审核功能链接）；
     /// URL 未配置但内置正文非空 → sheet 离线浏览；两者都缺 → 维持 openURL 外链兜底（旧 spec 行为）
-    private func openLegal(_ kind: LegalKind, url: URL?, html: String?) {
+    private func openLegal(_ kind: QingliLegalKind, url: URL?, html: String?) {
         if isConfiguredPolicyURL(url) || (html?.isEmpty == false) {
             legalDoc = kind
         } else if let url {

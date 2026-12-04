@@ -35,33 +35,33 @@ public struct SettingsView: View {
     let appName: String
     let version: String
     let theme: any ThemeService
-    let pay: any PayService
+    let pay: any QingliPayService
     let review: any ReviewService
     let privacyURL: URL?
     let termsURL: URL?
     let supportEmail: String?
-    let paywallConfig: PaywallConfig
+    let paywallConfig: QingliPaywallConfig
     let support: SupportEntries?
     let privacyHTML: String?            // 内置协议正文（nil/空 = 回退 openURL 外链）
     let termsHTML: String?
-    let zhongtai: any ZhongtaiService
+    let zhongtai: any QingliZhongtaiService
     var settingsRows: AnyView? = nil   // 插件挂载的设置条目（M2 起用）
 
     @Environment(\.openURL) private var openURL
     @State private var showPaywall = false
     @State private var showSubscribed = false
     @State private var link: SupportLink?
-    @State private var legalDoc: LegalDoc?
+    @State private var legalDoc: QingliLegalDoc?
 
     private enum SupportLink: String, Hashable { case about, faq, feedback }
 
     public init(appName: String, version: String, theme: any ThemeService,
-                pay: any PayService, review: any ReviewService,
+                pay: any QingliPayService, review: any ReviewService,
                 privacyURL: URL?, termsURL: URL?, supportEmail: String?,
-                paywallConfig: PaywallConfig,
+                paywallConfig: QingliPaywallConfig,
                 support: SupportEntries? = nil,
                 privacyHTML: String? = nil, termsHTML: String? = nil,
-                zhongtai: any ZhongtaiService = NullZhongtaiService()) {
+                zhongtai: any QingliZhongtaiService = QingliNullZhongtaiService()) {
         self.appName = appName
         self.version = version
         self.theme = theme
@@ -155,7 +155,7 @@ public struct SettingsView: View {
                 }
             }
             .fullScreenCover(isPresented: $showPaywall) {
-                PaywallView(config: paywallConfig, theme: theme, pay: pay)
+                QingliPaywallView(config: paywallConfig, theme: theme, pay: pay)
             }
             .sheet(item: $legalDoc) { doc in
                 NavigationStack {
@@ -172,7 +172,7 @@ public struct SettingsView: View {
         }
         // 挂在 NavigationStack 外层，与内层订阅墙的 fullScreenCover 互不冲突
         .fullScreenCover(isPresented: $showSubscribed) {
-            ProtoSubscribedView(
+            QingliProtoSubscribedView(
                 onClose: { showSubscribed = false },
                 onContinue: {
                     showSubscribed = false
@@ -193,9 +193,9 @@ public struct SettingsView: View {
     }
 
     /// 协议入口：内置正文非空 → sheet 离线浏览；nil/空 → 维持 openURL 外链兜底（旧 spec 行为）
-    private func openLegal(_ kind: LegalDoc.Kind, html: String?) {
+    private func openLegal(_ kind: QingliLegalDoc.Kind, html: String?) {
         if let html, !html.isEmpty {
-            legalDoc = LegalDoc(kind: kind, html: html)
+            legalDoc = QingliLegalDoc(kind: kind, html: html)
         } else if kind == .privacy, let u = privacyURL {
             openURL(u)
         } else if kind == .terms, let u = termsURL {

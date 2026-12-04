@@ -25,11 +25,12 @@ let package = Package(
     dependencies: [
         .package(path: "../CoreKit"),
         .package(path: "../Capabilities"),
+        .package(path: "../BaiduMapKit"),
     ],
     targets: [
         .target(
             name: "NavKit",
-            dependencies: ["CoreKit", "Capabilities"],
+            dependencies: ["CoreKit", "Capabilities", "BaiduMapKit"],
             cSettings: [
                 .unsafeFlags(["-F\(vendor)"]),
             ],

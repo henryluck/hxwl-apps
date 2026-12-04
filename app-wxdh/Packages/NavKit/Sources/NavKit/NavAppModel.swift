@@ -6,9 +6,12 @@ import Foundation
 import MapKit
 import SwiftUI
 
-/// 一级 Tab（四 Tab：导航 / 罗盘 / 海拔 / 天气；「我的」不占 Tab）
+/// 一级 Tab（导航 / 罗盘 / 海拔 / 天气 / AR 导航；「我的」不占 Tab）。
+/// `arwalk` 仅在百度集成配置在位时出现在 Tab 条（NavRootView 按条件过滤），
+/// 但保留在枚举里让选中态可表达（未配置时不会被选中）。
 public enum NavTab: String, CaseIterable, Identifiable {
-    case navigate, compass, altitude, weather
+    // R-074-01 底栏顺序：导航/罗盘/AR导航(居中)/海拔/天气
+    case navigate, compass, arwalk, altitude, weather
 
     public var id: String { rawValue }
 
@@ -18,6 +21,7 @@ public enum NavTab: String, CaseIterable, Identifiable {
         case .compass: return "罗盘"
         case .altitude: return "海拔"
         case .weather: return "天气"
+        case .arwalk: return "AR导航"
         }
     }
 
@@ -27,6 +31,7 @@ public enum NavTab: String, CaseIterable, Identifiable {
         case .compass: return "safari.fill"
         case .altitude: return "mountain.2.fill"
         case .weather: return "cloud.sun.fill"
+        case .arwalk: return "arkit"
         }
     }
 }

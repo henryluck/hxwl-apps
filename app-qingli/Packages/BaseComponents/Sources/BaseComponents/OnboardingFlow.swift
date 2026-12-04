@@ -239,20 +239,28 @@ private final class PlayerHolder: ObservableObject {
 
 /// 开机引导：图片页 N 张（主题色"继续"按钮），最后一页是订阅页。
 /// 未走完前每次启动都进入；走完（含订阅页关闭）标记完成。
-public struct OnboardingFlow: View {
+public struct QingliOnboardingFlow: View {
     let pages: [String]
     let theme: any ThemeService
-    let paywallConfig: PaywallConfig
-    let pay: any PayService
+    let paywallConfig: QingliPaywallConfig
+    let pay: any QingliPayService
     let onFinish: () -> Void
     let continueLabel: String?   // 引导页底部按钮文字（空=默认「继续」）
+    /// 归因晚到重算（移植文档 §6.1 修复2）：引导页末页订阅墙无归因门，
+    /// 由壳层传入闭包——通知到达时原地重算配置，错价不会停留到付款。
+    let configRefresher: (() -> QingliPaywallConfig)?
+    /// 归因未决加载态透传（移植文档 §6.2 修复3）：引导末页正是首装错价主路径
+    /// （无归因门），归因落地前价格区必须显示占位。nil = 不接（其他宿主零影响）。
+    let pricePending: Binding<Bool>?
 
     @State private var index = 0
 
     private var isPaywallPage: Bool { index >= pages.count }
 
-    public init(pages: [String], theme: any ThemeService, paywallConfig: PaywallConfig,
-                pay: any PayService, continueLabel: String? = nil,
+    public init(pages: [String], theme: any ThemeService, paywallConfig: QingliPaywallConfig,
+                pay: any QingliPayService, continueLabel: String? = nil,
+                configRefresher: (() -> QingliPaywallConfig)? = nil,
+                pricePending: Binding<Bool>? = nil,
                 onFinish: @escaping () -> Void) {
         self.pages = pages
         self.theme = theme
@@ -260,17 +268,21 @@ public struct OnboardingFlow: View {
         self.pay = pay
         self.onFinish = onFinish
         self.continueLabel = continueLabel
+        self.configRefresher = configRefresher
+        self.pricePending = pricePending
     }
 
     public var body: some View {
         ZStack {
             if isPaywallPage {
-                // 最后一页：原型版订阅页（与个人中心「开通会员」进入的同一个 ProtoPaywallView，
+                // 最后一页：原型版订阅页（与个人中心「开通会员」进入的同一个 QingliProtoPaywallView，
                 // 首购/复购双态、新人特惠角标、恢复购买、协议入口全部一致；关闭即走完引导）
-                ProtoPaywallView(config: paywallConfig,
+                QingliProtoPaywallView(config: paywallConfig,
                                  theme: theme,
                                  pay: pay,
-                                 onClose: onFinish)
+                                 onClose: onFinish,
+                                 configRefresher: configRefresher,
+                                 pricePending: pricePending ?? .constant(false))
             } else {
                 pageView(pages[index])
                     .transition(.opacity)

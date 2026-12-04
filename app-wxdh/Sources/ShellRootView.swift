@@ -2,6 +2,9 @@ import BaseComponents
 import Capabilities
 import CoreKit
 import SwiftUI
+#if canImport(BaiduMapKit)
+import BaiduMapKit
+#endif
 
 /// 壳根视图：按说明书装配 Tab（M1：占位首页 + 我的；M2 起插件页面挂载进来）
 struct ShellRootView: View {
@@ -10,11 +13,15 @@ struct ShellRootView: View {
     /// 广点通转化 SDK（与中台/支付共享同一实例）：隐私同意语义下初始化
     /// （老用户已同意 → 主界面出现即启；新用户走完引导由 onChange 启动）。幂等安全。
     private let gdtConversion: GDTConversionService
+    /// 巨量引擎归因服务（文档 361-645）：隐私同意后放行上报、ATT 后开 IDFA、Deeplink 采集
+    private let bdaSignal: BDASignalService
 
-    init(spec: AppSpec, capabilities: CapabilitySet, gdtConversion: GDTConversionService) {
+    init(spec: AppSpec, capabilities: CapabilitySet, gdtConversion: GDTConversionService,
+         bdaSignal: BDASignalService) {
         self.spec = spec
         self.capabilities = capabilities
         self.gdtConversion = gdtConversion
+        self.bdaSignal = bdaSignal
     }
 
     @AppStorage("hasSeenWelcomePaywall") private var seenPaywall = false
@@ -121,6 +128,12 @@ struct ShellRootView: View {
             }
             // 广点通转化 SDK：老用户（已同意、无需再走引导）→ 主界面出现即初始化
             if !needsOnboarding { gdtConversion.startIfNeeded() }
+            // 巨量引擎：老用户已同意隐私 → 放行采集数据上报
+            if !needsOnboarding { bdaSignal.startSendingIfNeeded() }
+            // 百度 SDK（AR 导航）：老用户/无引导配置的冷启补位——FactoryApp.init 已按
+            // hasFinishedOnboarding 判过一次，这里幂等兜底（无引导页配置但标志为 false 时，
+            // 主界面仍会出现 AR Tab，SDK 必须就绪，否则建图即崩）
+            if !needsOnboarding { startBaiduIfNeeded() }
         }
         .onChange(of: finishedOnboarding) { done in
             // 引导页走完（含末尾订阅页被关闭）→ 检查 isPro + retention 决定是否弹挽留页（已购挽留不再弹）
@@ -214,6 +227,27 @@ struct ShellRootView: View {
             if done { tryTriggerPermissionFlow() }
             // 广点通转化 SDK：新用户走完引导（隐私同意完成）→ 初始化 + 启动上报
             if done { gdtConversion.startIfNeeded() }
+            // 巨量引擎：新用户走完引导（隐私同意完成）→ 放行采集数据上报
+            if done { bdaSignal.startSendingIfNeeded() }
+            // 【崩溃修复 2026-12-04】百度 SDK 必须**当场**补启：冷启时 hasFinishedOnboarding
+            // 还是 false，FactoryApp.init 的隐私门控没放行；不在这里补，用户切到 AR Tab 时
+            // BMKMapView 会在未初始化的引擎上创建 → SwiftUI 挂载该 platform view 时
+            // PlatformViewHost.updateNestedHosts 内 dynamicCast 失败崩溃（线上：首次启动点
+            // AR 导航必崩、二次启动正常）。此处与 gdt/bda 同一时机（隐私同意完成）。
+            if done { startBaiduIfNeeded() }
+        }
+        // 插件侧兜底：AR 页发现 SDK 未就绪时请求宿主补启（如引导态被 DEBUG 覆盖、
+        // 或首次启动补启失败后重试）。幂等。
+        .onReceive(NotificationCenter.default.publisher(for: .requestBaiduSDKStart)) { _ in
+            startBaiduIfNeeded()
+        }
+        // 巨量引擎：ATT 权限流程结束后按授权结果开关 IDFA 采集（文档 §2.5）
+        .onReceive(NotificationCenter.default.publisher(for: .permissionFlowDidFinish)) { _ in
+            bdaSignal.setIdfaEnabled(PermissionService.trackingStatus == .allowed)
+        }
+        // 巨量引擎：Deeplink clickid 采集（文档 §2.6）
+        .onOpenURL { url in
+            bdaSignal.handleOpenURL(url)
         }
     }
 
@@ -226,9 +260,40 @@ struct ShellRootView: View {
         return !finishedOnboarding && !(spec.onboarding?.pages?.isEmpty ?? true)
     }
 
+    /// 百度地图 SDK（AR 步行导航）补启：隐私同意 = 引导完成。
+    ///
+    /// 冷启时 `FactoryApp.init` 只按「上次是否已同意」判一次，新用户首次启动那一刻标志还是
+    /// false，SDK 不会启动。引导走完必须在这里补——否则 AR Tab 一点就崩（见 onChange 处注释）。
+    /// 幂等：`BaiduMapSDK.start` 内部已 started 直接返回 true，可被 onAppear / onChange /
+    /// 插件请求三处重复调用。
+    private func startBaiduIfNeeded() {
+        #if canImport(BaiduMapKit)
+        guard let cfg = spec.integrations?.baidu,
+              let ak = cfg.ak,
+              BaiduGate.shouldStart(privacyAgreed: finishedOnboarding, ak: ak) else { return }
+        guard BaiduMapSDK.start(ak: ak) else {
+            Log.warn("[Baidu] 补启失败：引擎未就绪（AR 地图将走占位降级）")
+            return
+        }
+        Log.info("[Baidu] 隐私同意后补启完成（AR 步行导航）")
+        // TTS 鉴权同段（spec 三键齐备才启；缺键静默跳过，视觉诱导不受影响）
+        if let appID = cfg.ttsAppId, let apiKey = cfg.ttsApiKey, let secret = cfg.ttsSecretKey,
+           !appID.isEmpty, !apiKey.isEmpty, !secret.isEmpty {
+            WalkTTS.start(appID: appID, apiKey: apiKey, secretKey: secret)
+        }
+        #endif
+    }
+
     /// 自管底部导航的插件（如四 Tab 业务 App）：整屏接管，不再套外层 TabView
     private var takeoverPlugin: AppSpec.PluginRef? {
         spec.plugins.first { PluginRegistry.plugin(for: $0.id)?.manifest.ownsTabBar == true }
+    }
+
+    /// Tab 渲染门控：AR 导航（field_arwalk）只在 integrations.baidu 配置在位时出现——
+    /// spec 配了插件但没配百度 AK 时 Tab 不出现（AK 是引擎可用前提，照源 App 评审 M 口径）。
+    private func tabRenderable(_ ref: AppSpec.PluginRef) -> Bool {
+        if ref.id == "field_arwalk" { return spec.integrations?.baidu?.ak != nil }
+        return true
     }
 
     @ViewBuilder
@@ -273,7 +338,8 @@ struct ShellRootView: View {
                     .tag(TabId.placeholder.rawValue)
             } else {
                 ForEach(spec.plugins, id: \.id) { ref in
-                    if let pluginType = PluginRegistry.plugin(for: ref.id),
+                    if tabRenderable(ref),
+                       let pluginType = PluginRegistry.plugin(for: ref.id),
                        let entry = pluginType.makeEntryView(context: context(for: ref)) {
                         entry
                             .tabItem {
@@ -368,6 +434,7 @@ struct ShellRootView: View {
                       plusName: spec.brand.plus_name,
                       welcome: mon.paywall_copy.welcome,
                       features: mon.paywall_copy.features,
+                      startupHighlights: mon.paywall_copy.startup_highlights ?? [],
                       strategy: mon.strategy,
                       introPrice: isTrial ? "" : "¥\(Self.priceDigits(mon.weekly_intro))",
                       trialDays: mon.trial_days,
@@ -392,14 +459,20 @@ struct ShellRootView: View {
                       defaultPlan: mon.default_plan)
     }
 
-    /// 为插件构建上下文（说明书配置段 + 能力层）
+    /// 为插件构建上下文（说明书配置段 + 能力层）。
+    /// nav_kit 动态注入 baidu_enabled：integrations.baidu 配置在位 = AR 导航 Tab 可亮——
+    /// 客户端自证，不依赖 spec 手写（spec 未写或写错都以上述集成为准）。
     private func context(for ref: AppSpec.PluginRef) -> PluginContext {
-        PluginContext(pluginID: ref.id,
-                      config: ref.config ?? [:],
-                      theme: capabilities.theme,
-                      pay: capabilities.pay,
-                      analytics: capabilities.analytics,
-                      content: capabilities.content)
+        var config = ref.config ?? [:]
+        if ref.id == "nav_kit" {
+            config["baidu_enabled"] = .bool(spec.integrations?.baidu?.ak != nil)
+        }
+        return PluginContext(pluginID: ref.id,
+                             config: config,
+                             theme: capabilities.theme,
+                             pay: capabilities.pay,
+                             analytics: capabilities.analytics,
+                             content: capabilities.content)
     }
 
     /// 把 `spec.support`（AppSpec 类型）桥接到 BaseComponents 本地的 `SupportEntries`。

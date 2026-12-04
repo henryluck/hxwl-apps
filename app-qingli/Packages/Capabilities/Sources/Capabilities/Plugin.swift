@@ -51,12 +51,12 @@ public struct PluginContext {
     public let pluginID: String
     public let config: [String: JSONValue]
     public let theme: any ThemeService
-    public let pay: any PayService
+    public let pay: any QingliPayService
     public let analytics: any AnalyticsService
     public let content: any ContentService
 
     public init(pluginID: String, config: [String: JSONValue],
-                theme: any ThemeService, pay: any PayService,
+                theme: any ThemeService, pay: any QingliPayService,
                 analytics: any AnalyticsService, content: any ContentService) {
         self.pluginID = pluginID
         self.config = config

@@ -103,7 +103,7 @@ struct ThemePackFile: Codable {
 }
 
 /// 主题包驱动的 ThemeService 实现：从 Bundle 的 theme-packs/<id>.json 装载
-public struct PackThemeService: ThemeService {
+public struct QingliPackThemeService: ThemeService {
     public let colors: ThemeColors
     public let typography: ThemeTypography
     public let radius: ThemeRadius

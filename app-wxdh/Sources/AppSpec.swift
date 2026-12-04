@@ -65,6 +65,8 @@ struct AppSpec: Decodable {
         struct PaywallCopy: Decodable {
             let welcome: String
             let features: [String]
+            /// 启动场景（01/03）主图下方四个圆形图标标签；空/缺省 = 不显示图标行
+            let startup_highlights: [String]?
             let button_label: String?        // 订阅主按钮文字（空=默认「立即解锁权益」）
             let show_privacy: Bool?          // 显示「隐私政策」入口（默认 true）
             let show_terms: Bool?            // 显示「用户协议」入口（默认 true）
@@ -90,6 +92,7 @@ struct AppSpec: Decodable {
             subscription_name = try c.decodeIfPresent(String.self, forKey: .subscription_name) ?? ""
             paywall_copy = try c.decodeIfPresent(PaywallCopy.self, forKey: .paywall_copy)
                 ?? PaywallCopy(welcome: "解锁全部会员内容", features: ["全部内容", "专属功能", "无广告", "持续更新"],
+                               startup_highlights: nil,
                                button_label: nil, show_privacy: nil, show_terms: nil, show_restore: nil)
             retention_enabled = try c.decodeIfPresent(Bool.self, forKey: .retention_enabled) ?? false
             retention_price = try c.decodeIfPresent(Int.self, forKey: .retention_price) ?? 0
@@ -218,6 +221,14 @@ struct AppSpec: Decodable {
         struct Amap: Decodable {
             let key: String
         }
+        /// 百度地图 SDK（AR 步行导航）：AK + 步骑行 TTS 组件鉴权三件套。
+        /// 全 Optional 缺省 nil——旧 spec 无此字段不崩（照 amap 先例）。
+        struct BaiduCfg: Decodable {
+            let ak: String?
+            let ttsAppId: String?
+            let ttsApiKey: String?
+            let ttsSecretKey: String?
+        }
         /// 单个第三方能力的配置：provider（厂家）+ 透传给适配包的参数。
         struct ProviderConfig: Decodable {
             let provider: String            // 厂家标识，如 "sensors"/"umeng"/"jpush"/"bugly"
@@ -225,6 +236,7 @@ struct AppSpec: Decodable {
         }
         let zhongtai: Zhongtai?
         let amap: Amap?
+        let baidu: BaiduCfg?               // 百度地图（缺省 nil，旧 spec 兼容）
         let analytics: ProviderConfig?      // 埋点
         let push: ProviderConfig?           // 推送
         let crash: ProviderConfig?          // 崩溃上报
@@ -235,7 +247,7 @@ struct AppSpec: Decodable {
         private struct BuglyLegacy: Decodable { let appId: String; let appKey: String }
 
         private enum CodingKeys: String, CodingKey {
-            case zhongtai, edge, amap, analytics, push, crash
+            case zhongtai, edge, amap, baidu, analytics, push, crash
             case sensors, jpush, bugly      // 老格式字段
         }
 
@@ -248,6 +260,7 @@ struct AppSpec: Decodable {
                 zhongtai = try? c.decodeIfPresent(Zhongtai.self, forKey: .zhongtai)
             }
             amap = try? c.decodeIfPresent(Amap.self, forKey: .amap)
+            baidu = try? c.decodeIfPresent(BaiduCfg.self, forKey: .baidu)
 
             // 新格式优先；缺失时回退到老格式按厂商字段，归一化成 ProviderConfig
             if let v = try c.decodeIfPresent(ProviderConfig.self, forKey: .analytics) {

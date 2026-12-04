@@ -2,7 +2,7 @@ import SafariServices
 import SwiftUI
 
 /// 合规文档类型（隐私政策/用户协议）：展示标题（与我的页/订阅墙文案一致）
-enum LegalKind: String, Identifiable {
+enum QingliLegalKind: String, Identifiable {
     case privacy, terms
 
     var id: String { rawValue }
@@ -32,7 +32,7 @@ func hasLegalContent(url: URL?, html: String?) -> Bool {
 ///   ② 不可达 → App 内渲染磁盘缓存（此前在线访问成功时落盘的内容）
 ///   ③ 无缓存（首次离线）→ spec 打包兜底正文（并落盘，之后离线也有缓存）
 struct LegalDocSheet: View {
-    let kind: LegalKind
+    let kind: QingliLegalKind
     let url: URL?
     let html: String?
 
@@ -71,7 +71,7 @@ struct LegalDocSheet: View {
         }
     }
 
-    private var legalKindMapping: LegalDoc.Kind {
+    private var legalKindMapping: QingliLegalDoc.Kind {
         kind == .privacy ? .privacy : .terms
     }
 

@@ -60,7 +60,7 @@ public enum AttributionSDK {
     }
 
     /// 归因接口附加字段（文档 2.8：idfv；广点通文档 3：zgxMap=CAID 字典）。
-    /// ZhongtaiClient.reportAttribution 组装请求体时调用。
+    /// QingliZhongtaiClient.reportAttribution 组装请求体时调用。
     public static func attributionExtras() -> [String: Any] {
         var extras: [String: Any] = [:]
         // 巨量：归因接口加 idfv（与 idfa 同层级）
@@ -139,8 +139,11 @@ public enum AttributionSDK {
     /// enableDelayUpload 先行，同意隐私（onboarding 完成）后 startSendingEvents。
     private static func setupOceanengine(launchOptions: UIApplication.LaunchOptionsKey?) {
         let deviceId = DeviceID.current
+        // ⚠️ 键名用常量的**值**（BDASignalDefinitions.m: kBDADSignalSDKUserUniqueId
+        //    = @"user_unique_id"）——2026-11-28 从官方仓库核对，此前误传字面量
+        //    "kBDADSignalSDKUserUniqueId"，SDK 收不到业务用户 id。
         invoke(obj: "BDASignalManager", cls: true, sel: "registerWithOptionalData:",
-               args: [["kBDADSignalSDKUserUniqueId": deviceId]])
+               args: [["user_unique_id": deviceId]])
         // 文档 2.2：有隐私协议的 App 先开延时上报，同意后 startSendingEvents
         invoke(obj: "BDASignalManager", cls: true, sel: "enableDelayUpload", args: [])
         if launchOptions != nil {
@@ -153,7 +156,7 @@ public enum AttributionSDK {
         }
     }
 
-    /// 巨量：隐私同意后调用（ShellRootView 引导完成回调 / 已完成引导的启动）
+    /// 巨量：隐私同意后调用（QingliRootView 引导完成回调 / 已完成引导的启动）
     public static func startSendingEvents() {
         invoke(obj: "BDASignalManager", cls: true, sel: "startSendingEvents", args: [])
     }

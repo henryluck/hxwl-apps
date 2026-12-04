@@ -3,7 +3,7 @@ import XCTest
 
 final class PaywallConfigTests: XCTestCase {
     func testSubscriptionNameCarriesSpecValue() {
-        let config = PaywallConfig(
+        let config = QingliPaywallConfig(
             appName: "测试App",
             plusName: "Plus",
             welcome: "欢迎使用",
@@ -19,7 +19,7 @@ final class PaywallConfigTests: XCTestCase {
     }
 
     func testSubscriptionNameDefaultsToEmptyForLegacySpecs() {
-        let config = PaywallConfig(
+        let config = QingliPaywallConfig(
             appName: "App",
             plusName: "Plus",
             welcome: "w",

@@ -3,15 +3,15 @@ import Capabilities
 import SwiftUI
 
 /// 壳根视图：按说明书装配 Tab（M1：占位首页 + 我的；M2 起插件页面挂载进来）
-struct ShellRootView: View {
+struct QingliRootView: View {
     let spec: AppSpec
     let capabilities: CapabilitySet
 
     @AppStorage("hasSeenWelcomePaywall") private var seenPaywall = false
     @AppStorage("hasFinishedOnboarding") private var finishedOnboarding = false
     @AppStorage("lastSeenSpecRevision") private var lastSeenRevision: Int = 0
-    /// 挽留限购一次：购买过挽留产品后置 true，不再弹挽留页（与 RetentionView 联动）
-    @AppStorage("hasPurchasedRetention") private var hasPurchasedRetention = false
+    /// 挽留限购一次：购买过挽留产品后置 true，不再弹挽留页（与 QingliRetentionView 联动）
+    @AppStorage("ql.purchasedRetentionOnce") private var purchasedRetentionOnce = false
     @State private var showPaywall = false
     @State private var showSubscribed = false    // 已订阅页（r24：首页会员图标入口）
     @State private var showRetention = false       // 挽留诱导页（订阅页关闭后弹）
@@ -21,6 +21,13 @@ struct ShellRootView: View {
     @State private var entitlementReady = false    // isPro 查询完成（启动时等 StoreKit）
     /// 当前选中的 Tab（插件 id；nil 时自动选第一个插件）
     @State private var selectedTab: String?
+    // MARK: - 渠道低价墙归因门（移植文档 §6）
+    // 归因链路耗时（数盟等待+CAID 探针+HTTP），弹墙时归因可能未回——
+    // 归因门 resolved 前按非广点通先弹常规墙，归因先到则零等待。
+    // ⚠️ 超时只决定「先显示哪堵墙」；最终不错价靠落盘（§6.1 修复1）
+    // + 订阅页原地刷新（§6.1 修复2）双保险，不能只加长超时（拖慢所有自然量）。
+    @State private var attributionResolved = false
+    @State private var attributionTimeoutArmed = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -28,11 +35,16 @@ struct ShellRootView: View {
             if needsOnboarding, let pages = spec.onboarding?.pages, !pages.isEmpty {
                 // 开机引导期间不装配 TabView：其 tab bar 会渲染到引导/订阅页之上（底部"没盖住"），
                 // 故引导流程独占整屏，走完后才切到 mainTabs。
-                OnboardingFlow(pages: pages,
+                QingliOnboardingFlow(pages: pages,
                                theme: capabilities.theme,
-                               paywallConfig: paywallConfig,
+                               // 移植文档 §6：按归因分流求值（首装广点通用户引导末尾直接看 ¥1.8）
+                               paywallConfig: paywallConfig(sale: isSaleAttributed),
                                pay: capabilities.pay,
                                continueLabel: spec.onboarding?.continue_label,
+                               // §6.1 修复2：归因在引导播放期间晚到 → 通知到达原地重算
+                               configRefresher: { paywallConfig(sale: isSaleAttributed) },
+                               // §6.2：归因未决期价格区加载占位（首装错价主路径）
+                               pricePending: pricePendingBinding,
                                onFinish: {
                                    withAnimation(.easeInOut(duration: 0.25)) { finishedOnboarding = true }
                                })
@@ -45,7 +57,7 @@ struct ShellRootView: View {
             // 挽留诱导弹层：原型版「限时特惠」以半透明遮罩 + 单张悬浮卡片呈现，
             // 底层功能页面仍可见，卡片右上角可关闭
             if showRetention {
-                ProtoFlashSaleView(price: paywallConfig.retentionPrice,
+                QingliProtoFlashSaleView(price: paywallConfig.retentionPrice,
                                    renewPrice: paywallConfig.renewPrice,
                                    theme: capabilities.theme,
                                    pay: capabilities.pay,
@@ -65,7 +77,7 @@ struct ShellRootView: View {
             // 完成订阅页：顶层模态，盖住引导/主界面/挽留页/订阅墙。
             // 各购买入口只发 proto.subscription.didSucceed 通知，这里统一承接。
             if showSubscriptionSuccess {
-                ProtoSubscriptionSuccessView {
+                QingliProtoSubscriptionSuccessView {
                     showSubscriptionSuccess = false
                     seenPaywall = true
                     // 「立即清理」→ 直达清理 Tab
@@ -77,9 +89,24 @@ struct ShellRootView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: showSubscriptionSuccess)
         .tint(capabilities.theme.accent)
+        // 渠道低价墙归因门：收到首个归因结果 → 解除并补一次弹墙判定（移植文档 §6，
+        // 通知后台线程发出，receive(on:) 切主线程；超时兜底见 armAttributionTimeoutOnce）
+        .onReceive(NotificationCenter.default.publisher(for: .zhongtaiAttributionDidUpdate)
+            .receive(on: RunLoop.main)) { note in
+            NSLog("[Paywall] 归因门 收到归因结果 platform=%@",
+                  note.userInfo?["platform"] as? String ?? "nil")
+            resolveAttributionGate()
+        }
         .task {
             // splash 期间等 isPro 查询就绪（StoreKit 几百 ms）
             await capabilities.pay.refreshEntitlement()
+            // §6.2 修复4：落盘平台值秒解除归因门——同一安装的归因是稳定事实，
+            // 复访/已归因渠道用户冷启第一帧就出最终价（零转圈），不等真实归因
+            if capabilities.zhongtai.marketingPlatform != nil {
+                NSLog("[Paywall] 归因门 落盘已有平台值(%@) 秒解除",
+                      capabilities.zhongtai.marketingPlatform ?? "-")
+                resolveAttributionGate()
+            }
             entitlementReady = true
             tryTriggerPaywall()
             // 未订阅召回通知：启动（权益就绪后）同步排班
@@ -105,10 +132,19 @@ struct ShellRootView: View {
                 finishedOnboarding = false
                 seenPaywall = false
                 didTriggerPaywall = false
-                hasPurchasedRetention = false
+                purchasedRetentionOnce = false
                 // Bug表R4 配套：bootCount 也归零，让测试回到「全新用户」语义
                 // （否则残留 bootCount>=1 会在引导期弹订阅墙盖住引导页）
-                UserDefaults.standard.removeObject(forKey: "appBootCount")
+                UserDefaults.standard.removeObject(forKey: "ql.appBootCount")
+                // §6.2 取证配套：一并清落盘平台值——UI 测试无法在 App 外可靠删除
+                // （cfprefsd 域同步怪癖，12-03 实测 delete 后 App 内仍读到旧值），
+                // 残留「广点通」会让 pendingGate 秒解除、加载态验证失真
+                if ProcessInfo.processInfo.arguments.contains("-uitest-clear-platform") {
+                    UserDefaults.standard.removeObject(forKey: "zhongtai.marketingPlatform")
+                    QingliZhongtaiClient.clearPersistedMarketingPlatformForTesting()
+                    (capabilities.zhongtai as? QingliZhongtaiClient)?
+                        .clearInMemoryMarketingPlatformForTesting()
+                }
             }
             // 默认选中第一个插件 Tab
             if selectedTab == nil {
@@ -121,7 +157,7 @@ struct ShellRootView: View {
                 seenPaywall = false
                 didTriggerPaywall = false
             }
-            // row51：ATT/通知权限弹窗已改为 App 启动即申请（FactoryApp.init），
+            // row51：ATT/通知权限弹窗已改为 App 启动即申请（QingliFactoryApp.init），
             // 与网络权限一样逐个尽早出现，不再由页面出现/引导完成触发。
             // UI 测试钩子：跳过开机引导（截屏对照原型用）。放在 revision 检查之后防止被重置。
             if ProcessInfo.processInfo.arguments.contains("-uitest-skip-onboarding") {
@@ -140,8 +176,8 @@ struct ShellRootView: View {
             // 引导页走完（含末尾订阅页被关闭）→ 检查 isPro + retention 决定是否弹挽留页（已购挽留不再弹）
             if done {
                 // Bug表R4：首次启动完成 → 落冷启动计数，之后每次冷启动未订阅都补弹订阅墙
-                if UserDefaults.standard.integer(forKey: "appBootCount") == 0 {
-                    UserDefaults.standard.set(1, forKey: "appBootCount")
+                if UserDefaults.standard.integer(forKey: "ql.appBootCount") == 0 {
+                    UserDefaults.standard.set(1, forKey: "ql.appBootCount")
                 }
                 if capabilities.pay.isPro {
                     seenPaywall = true
@@ -150,7 +186,7 @@ struct ShellRootView: View {
                 } else {
                     seenPaywall = true
                 }
-                // row51：权限申请已移至 App 启动（FactoryApp.init），此处只负责
+                // row51：权限申请已移至 App 启动（QingliFactoryApp.init），此处只负责
                 // 未订阅召回通知同步（通知权限由启动流程申请，授权成功的未订阅用户
                 // 此时具备排班条件）
                 Task { await RetentionLocalNotifications.sync(pay: capabilities.pay) }
@@ -174,7 +210,7 @@ struct ShellRootView: View {
             // 原型版个人中心「开通会员」→ 统一走壳层订阅墙（关闭后自动接挽留/限时特惠页）
             showPaywall = true
         }
-        .onReceive(NotificationCenter.default.publisher(for: ProtoSubscriptionFlow.didSucceed)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: QingliProtoSubscriptionFlow.didSucceed)) { _ in
             // 购买成功 → 展示「完成订阅页」（购买入口各自收起自己的页面）
             showSubscriptionSuccess = true
         }
@@ -183,7 +219,7 @@ struct ShellRootView: View {
             showSubscribed = true
         }
         .fullScreenCover(isPresented: $showSubscribed) {
-            ProtoSubscribedView(
+            QingliProtoSubscribedView(
                 onClose: { showSubscribed = false },
                 onContinue: {
                     showSubscribed = false
@@ -192,9 +228,13 @@ struct ShellRootView: View {
         }
         .fullScreenCover(isPresented: $showPaywall) {
             // 原型版订阅墙（首购/复购按 isIntroEligible 自动切换文案与价格）
-            ProtoPaywallView(config: paywallConfig,
+            // 移植文档 §6：sale 归因命中 → ¥1.8 低价墙 + 独立商品；§6.1 修复2 支持晚到重算；
+            // §6.2：归因未决期价格区加载占位、禁购
+            QingliProtoPaywallView(config: paywallConfig(sale: isSaleAttributed),
                              theme: capabilities.theme,
-                             pay: capabilities.pay)
+                             pay: capabilities.pay,
+                             configRefresher: { paywallConfig(sale: isSaleAttributed) },
+                             pricePending: pricePendingBinding)
         }
         .onChange(of: showPaywall) { shown in
             // 订阅页关闭：已订阅直接进主界面；否则按 retention 配置决定是否弹诱导页（已购挽留不再弹）
@@ -221,7 +261,7 @@ struct ShellRootView: View {
     /// 冷启动完成计数（Bug表R4）：≥1 表示非首次启动。
     /// 首次启动由引导末页自带订阅页承接；非首次启动的未订阅用户由 tryTriggerPaywall 补弹。
     private var bootCount: Int {
-        UserDefaults.standard.integer(forKey: "appBootCount")
+        UserDefaults.standard.integer(forKey: "ql.appBootCount")
     }
 
     private var mainTabs: some View {
@@ -283,7 +323,7 @@ struct ShellRootView: View {
     /// 「个人中心」Tab 视图
     @ViewBuilder
     private func makeSettingsTab() -> some View {
-        ProtoSettingsView(appName: spec.identity.name,
+        QingliProtoSettingsView(appName: spec.identity.name,
                           version: "\(spec.identity.version) (\(spec.identity.build))",
                           theme: capabilities.theme,
                           pay: capabilities.pay,
@@ -313,7 +353,7 @@ struct ShellRootView: View {
     /// 触发订阅页（isPro 短路 + 防重入）
     /// row47修复（第二版）：上一版盲等 2 秒，但 splash 含开机视频时总时长 > 2s，
     /// 视频还在播订阅页就盖上来（用户复测「还是老样子，订阅页先出来」）。
-    /// 现改事件驱动：FactoryApp.finishSplashSequence 在 splash 淡出时广播
+    /// 现改事件驱动：QingliFactoryApp.finishSplashSequence 在 splash 淡出时广播
     /// .splashSequenceDidFinish，这里监听后再弹——顺序严格正确，不依赖时长估算。
     private func tryTriggerPaywall() {
         // UI 测试钩子：-uitest-no-paywall 彻底跳过订阅墙/挽留页弹窗。
@@ -326,7 +366,7 @@ struct ShellRootView: View {
         }
         guard entitlementReady, !didTriggerPaywall else { return }
         if capabilities.pay.isPro { return }   // 已订阅 → 什么都不弹
-        // 引导未完成时不在此弹：OnboardingFlow 末页自带 ProtoPaywallView 承接，
+        // 引导未完成时不在此弹：QingliOnboardingFlow 末页自带 QingliProtoPaywallView 承接，
         // 此处再弹会 fullScreenCover 盖住引导页（实测：reset 后 bootCount>=1 的
         // 状态下订阅墙挡死引导页，测试「下一步不可点」）。
         if needsOnboarding { return }
@@ -338,14 +378,73 @@ struct ShellRootView: View {
         //   ② 非首次启动（bootCount>=1）且未订阅 → 补弹（含引导期关闭过订阅页的）；
         //   ③ 无引导页配置的首启 → 直接弹（没有引导末页订阅页承接）。
         //   有引导页配置的首启（bootCount==0 && hasOnboarding）→ 不在此弹，
-        //   由引导末页自带的 ProtoPaywallView 承接，避免订阅墙盖住引导页。
+        //   由引导末页自带的 QingliProtoPaywallView 承接，避免订阅墙盖住引导页。
         markBootedIfNeeded()
         let isFirstLaunchWithOnboarding = hasOnboarding && bootCount == 0
         if capabilities.pay.hasSubscriptionHistory || bootCount >= 1
             || (!seenPaywall && !isFirstLaunchWithOnboarding) {
             didTriggerPaywall = true
+            // 归因门（移植文档 §6）：sale 功能开启时等首个归因结果（最多 3s）——
+            // 归因先回来零等待；超时按非广点通先弹常规墙（后续靠落盘+原地刷新纠正）。
+            // 未配置中台 / sale 关闭 → 门直接放行，行为与现状完全一致。
+            if spec.monetization.isSaleEnabled && capabilities.zhongtai.isConfigured
+                && !attributionResolved {
+                NSLog("[Paywall] 判定 归因门=未决 武装3s超时")
+                armAttributionTimeoutOnce()
+                return   // 等 resolveAttributionGate() 或归因通知补触发
+            }
             presentPaywallWhenSplashDone()
         }
+    }
+
+    /// 解除归因门并补一次弹墙判定（通知与超时双信号，先到先解除；移植文档 §6 规则9）
+    private func resolveAttributionGate() {
+        guard !attributionResolved else { return }
+        attributionResolved = true
+        // 只在「墙本来就该弹但被归因门挂起」时补弹（didTriggerPaywall 已置位即挂起中）
+        if didTriggerPaywall, !showPaywall, !needsOnboarding {
+            presentPaywallWhenSplashDone()
+        }
+    }
+
+    /// 3s 超时兜底，只武装一次（§6：先到先解除并补调弹墙判定）
+    private func armAttributionTimeoutOnce() {
+        guard !attributionTimeoutArmed else { return }
+        attributionTimeoutArmed = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            guard !attributionResolved else { return }
+            NSLog("[Paywall] 归因门 超时 → 按非广点通弹常规墙")
+            resolveAttributionGate()
+        }
+    }
+
+    /// 弹墙瞬间的渠道判定（移植文档 §6 + §6.1 修复3）：
+    /// sale 功能开启 且 归因平台命中 sale_platforms。每次弹墙读实时值，单一判定点。
+    /// platform 为 nil/空串/未预期平台一律不命中；先 trim 精确命中，再 contains("广点通") 兜底
+    /// （上游可能返回「广点通-信息流」等带前后缀变体，精确比较会漏）。
+    private var isSaleAttributed: Bool {
+        let mon = spec.monetization
+        guard mon.isSaleEnabled else { return false }
+        guard let platform = capabilities.zhongtai.marketingPlatform?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+              !platform.isEmpty else { return false }
+        if mon.sale_platforms.contains(platform) { return true }
+        return mon.sale_platforms.contains { $0.contains("广点通") } && platform.contains("广点通")
+    }
+
+    /// 归因未决加载态（移植文档 §6.2）：sale 开启且已配中台但归因还没落地 →
+    /// 订阅墙价格区显示占位、禁购——任何渠道用户都见不到错误金额（12-03 终修：
+    /// 「落盘+原地切墙」只保证最终变对，不保证从不闪错）。
+    /// 未开 sale / 未配中台恒 false：自然量与旧配置包价格立即显示，零延迟。
+    private var pendingGate: Bool {
+        spec.monetization.isSaleEnabled
+            && capabilities.zhongtai.isConfigured
+            && !attributionResolved
+    }
+
+    /// 只读 Binding：传给订阅页的 pricePending（宿主解除时 onReceive 触发重渲染）
+    private var pricePendingBinding: Binding<Bool> {
+        Binding(get: { pendingGate }, set: { _ in })
     }
 
     /// row47：订阅墙等 splash 真正结束后再弹（事件驱动）。
@@ -370,7 +469,7 @@ struct ShellRootView: View {
             fired = true
             showPaywall = true
         }
-        // 通知监听（splash 淡出时 FactoryApp 广播）
+        // 通知监听（splash 淡出时 QingliFactoryApp 广播）
         let observer = NotificationCenter.default.addObserver(
             forName: .splashSequenceDidFinish, object: nil, queue: .main) { _ in
             fire()
@@ -388,7 +487,7 @@ struct ShellRootView: View {
             // 首次启动：本次不补弹（引导末页有订阅页），计数在引导完成时落 1；
             // 若无引导页配置则立即落 1。
             if spec.onboarding?.pages?.isEmpty ?? true {
-                UserDefaults.standard.set(1, forKey: "appBootCount")
+                UserDefaults.standard.set(1, forKey: "ql.appBootCount")
             }
         }
     }
@@ -399,19 +498,36 @@ struct ShellRootView: View {
     private var shouldOfferRetention: Bool {
         // UI 测试钩子：-uitest-no-paywall 一并跳过挽留页（限时特惠）
         if ProcessInfo.processInfo.arguments.contains("-uitest-no-paywall") { return false }
-        return paywallConfig.retentionEnabled && !hasPurchasedRetention
+        return paywallConfig.retentionEnabled && !purchasedRetentionOnce
             && !capabilities.pay.hasSubscriptionHistory
     }
 
-    private var paywallConfig: PaywallConfig {
+    /// 常规订阅墙配置（挽留页复用它的价格/协议字段）。
+    private var paywallConfig: QingliPaywallConfig { paywallConfig(sale: false) }
+
+    /// 构造订阅墙配置（移植文档 §6）：
+    /// sale=true = 渠道低价墙（广点通首周 ¥1.8，独立订阅组）。两堵墙版式/文案相同，
+    /// 只有首期价与购买商品不同（续费价沿用 weekly_renew，sale 商品续费价同主商品）。
+    /// §6.1 修复4 说明：本仓底部价格说明是 QingliPaywallView.priceText 从价格数据源现拼的
+    ///（无静态 plan_note 文案字段），取价已按 isSaleWall 切换 → 文案金额天然随墙替换。
+    private func paywallConfig(sale: Bool) -> QingliPaywallConfig {
         let mon = spec.monetization
         let isTrial = mon.strategy == "free_trial"
-        return PaywallConfig(appName: spec.identity.name,
+        // Double 格式化去尾零（1.8 → "¥1.8"）
+        let intro: String
+        if isTrial {
+            intro = ""
+        } else if sale {
+            intro = formattedCNY(mon.sale_weekly_intro)
+        } else {
+            intro = "¥\(mon.weekly_intro)"
+        }
+        return QingliPaywallConfig(appName: spec.identity.name,
                       plusName: spec.brand.plus_name,
                       welcome: mon.paywall_copy.welcome,
                       features: mon.paywall_copy.features,
                       strategy: mon.strategy,
-                      introPrice: isTrial ? "" : "¥\(mon.weekly_intro)",
+                      introPrice: intro,
                       trialDays: mon.trial_days,
                       renewPrice: "¥\(mon.weekly_renew)",
                       privacyURL: URL(string: spec.compliance.privacy_url),
@@ -426,7 +542,15 @@ struct ShellRootView: View {
                       showTerms: mon.paywall_copy.show_terms ?? true,
                       showRestore: mon.paywall_copy.show_restore ?? true,
                       privacyHTML: spec.compliance.legal?.privacy?.html?.nonEmptyOrNil,
-                      termsHTML: spec.compliance.legal?.terms?.html?.nonEmptyOrNil)
+                      termsHTML: spec.compliance.legal?.terms?.html?.nonEmptyOrNil,
+                      // 单一分流点：sale 墙传 sale 商品 id，常规墙 nil（买主商品）
+                      purchaseProductID: sale ? mon.sale_product_id : nil)
+    }
+
+    /// Double 金额 → "¥1.8" 形态（去尾零：1.8→"¥1.8"，整 2.0→"¥2"）
+    private func formattedCNY(_ value: Double) -> String {
+        let v = value.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(value)) : String(value)
+        return "¥" + v
     }
 
     /// 为插件构建上下文（说明书配置段 + 能力层）

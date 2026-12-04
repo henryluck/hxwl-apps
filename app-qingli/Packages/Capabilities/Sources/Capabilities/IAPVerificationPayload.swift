@@ -18,6 +18,8 @@ enum IAPVerificationPayload {
             "transactionId": transactionId,
             "xcludeOldTransactions": true,
             "simulatesAskToBuyInSandbox": isSandbox,
+            // 文档 309-601：platform 可选，固定 ios
+            "platform": "ios",
         ]
         if let orderId { data["orderId"] = orderId }
         if let userId { data["identifier"] = userId }

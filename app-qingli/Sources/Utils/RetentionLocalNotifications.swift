@@ -60,7 +60,7 @@ enum RetentionLocalNotifications {
     /// 幂等：同条件重复调用直接跳过（排班指纹没变不重排）。
     /// 注意：任何 `-uitest` 前缀参数下整体跳过（见类型注释），唯一例外是
     /// `-uitest-retention-push`：模拟「已授权」状态走完整排班链路，供验证用。
-    static func sync(pay: (any PayService)?) async {
+    static func sync(pay: (any QingliPayService)?) async {
         if let running = inFlight {
             await running.value
             return
@@ -71,7 +71,7 @@ enum RetentionLocalNotifications {
         inFlight = nil
     }
 
-    private static func syncImpl(pay: (any PayService)?) async {
+    private static func syncImpl(pay: (any QingliPayService)?) async {
         let args = ProcessInfo.processInfo.arguments
         let testAuthorized = args.contains("-uitest-retention-push")
         // UI 测试：任何 -uitest 参数下都不调度（保持测试环境确定性）

@@ -5,7 +5,7 @@ import CoreKit
 // Notification.Name.pluginSubpageDepth 已上移到 CoreKit（r22 个人中心二级页共用）
 // openSubscribedPage 仍在此处（仅 CleanKit 与壳层用）
 extension Notification.Name {
-    /// 打开「已订阅页面」（ProtoSubscribedView）——首页已订阅会员入口用
+    /// 打开「已订阅页面」（QingliProtoSubscribedView）——首页已订阅会员入口用
     public static let openSubscribedPage = Notification.Name("openSubscribedPage")
 }
 import SwiftUI
@@ -67,8 +67,8 @@ struct CleanHomeTab: View {
     /// row39修复：直接观察 pay 的 objectWillChange，StoreKit 异步恢复购买后
     /// 首页会员标识立即刷新（原 _ = refresh 脆弱模式在某些 SwiftUI 版本下
     /// 不触发重算，导致冷启动已订阅但首页显示未开通）。
-    /// context.pay 运行时是 AnyPayService（ObservableObject），用 @ObservedObject 观察。
-    @ObservedObject private var payObserver: AnyPayService
+    /// context.pay 运行时是 QingliAnyPayService（ObservableObject），用 @ObservedObject 观察。
+    @ObservedObject private var payObserver: QingliAnyPayService
 
     /// 当前是否已订阅（每次 body 重算，直接读 pay.isPro）
     private var isProNow: Bool {
@@ -78,8 +78,8 @@ struct CleanHomeTab: View {
     init(context: PluginContext, onDepthChange: ((Bool) -> Void)? = nil) {
         self.context = context
         self.onDepthChange = onDepthChange
-        // 工厂装配时 pay 一定是 AnyPayService（Capabilities.swift 里创建的）
-        self._payObserver = ObservedObject(wrappedValue: context.pay as! AnyPayService)
+        // 工厂装配时 pay 一定是 QingliAnyPayService（Capabilities.swift 里创建的）
+        self._payObserver = ObservedObject(wrappedValue: context.pay as! QingliAnyPayService)
     }
 
     fileprivate func reportDepth(_ depth: Bool) {
@@ -113,7 +113,7 @@ struct CleanHomeTab: View {
                           },
                           openSubscriptionManage: {
                               // Bug表r24（用户确认）：已订阅点右上角会员图标 → 打开「已订阅页面」
-                              // （ProtoSubscribedView，展示会员权益生效中 + 管理订阅入口）
+                              // （QingliProtoSubscribedView，展示会员权益生效中 + 管理订阅入口）
                               NotificationCenter.default.post(name: .openSubscribedPage, object: nil)
                           })
                 .navigationDestination(for: Route.self) { route in

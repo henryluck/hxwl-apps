@@ -12,7 +12,7 @@ public struct CleanDetailView: View {
     @State private var localSummary: ScanSummary
     let onCleaned: () -> Void          // 清理完成回调（刷新扫描结果）
     /// 订阅门：未订阅点「清理N项/转为静态」→ 弹订阅页（需求：核心功能拉订阅）
-    var pay: (any PayService)? = nil
+    var pay: (any QingliPayService)? = nil
 
     @State private var selected: Set<String> = []
     @State private var groupSelection: [String: Bool] = [:]   // 组级全选（相似照片组勾选）
@@ -22,7 +22,7 @@ public struct CleanDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     public init(kind: CleanKind, summary: ScanSummary, onCleaned: @escaping () -> Void,
-                pay: (any PayService)? = nil) {
+                pay: (any QingliPayService)? = nil) {
         self.kind = kind
         self._localSummary = State(initialValue: summary)
         self.onCleaned = onCleaned

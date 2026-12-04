@@ -45,6 +45,11 @@ public enum JSONValue: Codable, Equatable {
         return nil
     }
 
+    public var boolValue: Bool? {
+        if case .bool(let v) = self { return v }
+        return nil
+    }
+
     public var arrayValue: [JSONValue]? {
         if case .array(let v) = self { return v }
         return nil

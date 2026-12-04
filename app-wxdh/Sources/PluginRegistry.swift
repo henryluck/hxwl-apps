@@ -8,6 +8,7 @@ enum PluginRegistry {
     static func plugin(for id: String) -> (any AppPlugin.Type)? {
         switch id {
         case "nav_kit": return NavPlugin.self
+        case "field_arwalk": return ARWalkPlugin.self
         default: return nil
         }
     }

@@ -11,6 +11,12 @@ xcuserdata/
 # 恢复方法：从高德开放平台重新下载，或见 README「SDK 放置」一节
 Vendor/
 
+# 百度步骑行 SDK 二进制（BaiduSDKs.a 设备409M+模拟器319M，超 GitHub 100M 单文件限制）
+# 恢复方法：从百度地图开放平台下载 StepNavi SDK，放入
+# Packages/BaiduMapKit/Frameworks/BaiduSDKs.xcframework/ 对应切片目录
+Packages/BaiduMapKit/Frameworks/BaiduSDKs.xcframework/ios-arm64/BaiduSDKs.a
+Packages/BaiduMapKit/Frameworks/BaiduSDKs.xcframework/ios-arm64-simulator/BaiduSDKs.a
+
 # OS
 .DS_Store
 Thumbs.db

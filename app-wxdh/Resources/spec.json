@@ -4,8 +4,8 @@
     "id": "qnzndh",
     "name": "智能卫星定位",
     "bundle_id": "com.hxwl.wxdh",
-    "version": "1.0.2",
-    "build": 3
+    "version": "1.0.3",
+    "build": 4
   },
   "brand": {
     "accent": "2A9D8F",
@@ -18,8 +18,12 @@
       "config": {
         "privacy_url": "https://znwxdh.gzhuanxiwl.com/daohang/privacy.html",
         "terms_url": "https://znwxdh.gzhuanxiwl.com/daohang/terms.html",
-        "support_email": "developer@gzhuanxiwl.com"
+        "support_email": "developer@gzhuanxiwl.com",
+        "baidu_enabled": true
       }
+    },
+    {
+      "id": "field_arwalk"
     }
   ],
   "content": {
@@ -70,6 +74,12 @@
       "config": {},
       "verified": false,
       "tested_at": ""
+    },
+    "baidu": {
+      "ak": "GQwu6nGyq5XHXEuczWMenwgvgnTNxVkK",
+      "ttsAppId": "124795606",
+      "ttsApiKey": "UYUchUBrRxSkUzGXKT6k08AU",
+      "ttsSecretKey": "5NVJwCuh3QqcifJ5x1rINjvOnr4xdCzm"
     }
   },
   "monetization": {
@@ -87,12 +97,18 @@
     "retention_enabled": false,
     "retention_price": 1,
     "paywall_copy": {
-      "welcome": "卫星科技，智引前路",
+      "welcome": "卫星定位，实景指路",
       "features": [
-        "目的地搜索，多条路线轻松对比",
-        "驾车、步行、骑行，按需选择",
-        "完整罗盘，方位、磁场、经纬度",
-        "24小时与7天预报，提前掌握天气"
+        "AR实景导航 · 步行箭头指路",
+        "精准卫星定位 · 看清当前位置",
+        "多方式导航 · 驾车、步行、骑行",
+        "户外工具 · 指南针、海拔、天气"
+      ],
+      "startup_highlights": [
+        "AR实景导航",
+        "精准卫星定位",
+        "智能路线规划",
+        "户外出行工具"
       ]
     },
     "weekly_plans": {

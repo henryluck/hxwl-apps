@@ -1,5 +1,8 @@
 import BaseComponents
 import Capabilities
+#if canImport(BaiduMapKit)
+import BaiduMapKit
+#endif
 import CoreKit
 import Network
 import SwiftUI
@@ -45,6 +48,8 @@ struct FactoryApp: App {
     private let spec: AppSpec
     /// 广点通转化服务（壳层共享：ShellRootView 初始化、归因 CAID、购买上报）
     private let gdtConversion: GDTConversionService
+    /// 巨量引擎（穿山甲）归因采集服务（文档 361-645 / §8.4.2）
+    private let bdaSignal: BDASignalService
     /// 数盟可信 ID 服务（CDID/IDFA 补位/风控标签；§8.3）——init 里建共享实例
     private let digitalUnion: DigitalUnionService
     /// 中台客户端（回前台补报 $AppStart 用；init 里赋值）
@@ -54,6 +59,8 @@ struct FactoryApp: App {
     @Environment(\.scenePhase) private var scenePhase
     /// 进入后台的时刻（回前台超 30s 补报 $AppStart；文档 361-617 §8.6.2）
     @State private var backgroundedAt: Date?
+    /// 【文档 §0】回前台归因补调节流：上次成功归因时刻（进程内静态，冷启/回前台共用）。
+    private static var lastAttributionAt: Date?
     private let capabilities: CapabilitySet
     @StateObject private var pay: AnyPayService
     @StateObject private var strategyStore: PaywallStrategyStore
@@ -72,6 +79,10 @@ struct FactoryApp: App {
         // 广点通转化服务：先建共享实例（ShellRootView 同意后初始化 + 归因/购买注入）
         let gdtConversion = GDTConversionService()
         self.gdtConversion = gdtConversion
+        // 巨量引擎：启动即初始化（延时上报，隐私同意后由 ShellRootView 放行）
+        let bdaSignal = BDASignalService()
+        self.bdaSignal = bdaSignal
+        bdaSignal.initialize()
         // 数盟：隐私同意后预热（bootstrapZhongtai 的数盟上报前调）
         let digitalUnion = DigitalUnionService()
         self.digitalUnion = digitalUnion
@@ -89,6 +100,27 @@ struct FactoryApp: App {
         } else {
             Log.warn("[AMap] spec.integrations.amap.key 缺失，规划/检索将静默失败")
         }
+        // 百度地图 SDK（AR 步行导航）：隐私同意后启动引擎；AK 走 spec integrations.baidu；
+        // 门控纯函数见 Capabilities.BaiduGate（可单测）。start 内全局设 GCJ-02 口径。
+        // 本 App 隐私同意标志 = onboarding 完成（hasFinishedOnboarding），语义对齐源 App 的
+        // field.privacyAgreed；未完成时 SDK 不启动，用户走完引导也不会补启（下次冷启生效）。
+        #if canImport(BaiduMapKit)
+        if let baiduAK = spec.integrations?.baidu?.ak, !baiduAK.isEmpty,
+           BaiduGate.shouldStart(privacyAgreed: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"),
+                                 ak: baiduAK) {
+            BaiduMapSDK.start(ak: baiduAK)
+            Log.info("[Baidu] 引擎启动（AR 步行导航装配，GCJ02 口径）")
+            // TTS 鉴权一次性 start（spec 三键；无键则静默跳过——语音不可用但视觉诱导不受影响）
+            if let tts = spec.integrations?.baidu,
+               let appID = tts.ttsAppId, let apiKey = tts.ttsApiKey, let secret = tts.ttsSecretKey,
+               !appID.isEmpty, !apiKey.isEmpty, !secret.isEmpty {
+                WalkTTS.start(appID: appID, apiKey: apiKey, secretKey: secret)
+                Log.info("[Baidu] TTS 鉴权完成 appID=\(appID)")
+            }
+        } else {
+            Log.info("[Baidu] SDK 未启动（AK 缺失或隐私未同意；AR Tab 将不渲染）")
+        }
+        #endif
         // 中台（ios-server AES 代理）：先建，便于注入 IAP 验单与启动流程
         let zhongtaiClient: ZhongtaiClient? = {
             guard let zt = spec.integrations?.zhongtai,
@@ -99,10 +131,25 @@ struct FactoryApp: App {
                 appVersion: spec.identity.version,
                 appVersionCode: spec.identity.build,
                 caidProvider: { [weak gdtConversion] in gdtConversion?.caidMap },
-                digitalUnionProvider: { [weak digitalUnion] in await digitalUnion?.cdid() })
+                digitalUnionProvider: { [weak digitalUnion] in await digitalUnion?.cdid() },
+                // 【文档 §5/§6】IDFA 同步读预热缓存（请求头 phoneId/imei + 神策 idfa）
+                idfaProvider: { [weak digitalUnion] in digitalUnion?.cachedIDFA ?? "" },
+                attAuthorizedProvider: { PermissionService.trackingStatus == .allowed },
+                clickIDProvider: { [weak bdaSignal] in bdaSignal?.clickID })
         }()
         let zhongtai: any ZhongtaiService = zhongtaiClient ?? NullZhongtaiService()
         self.zhongtaiClient = zhongtaiClient
+
+        // 【文档 §8.6.2】数盟 SessionID 就绪后上报 get_media_token 事件（media=数盟）
+        // 闭包捕获局部 z（已初始化），异步回调触发时直接上报，不依赖 self 初始化完成。
+        if let z = zhongtaiClient {
+            digitalUnion.setSessionIDHandler { _, durationMs in
+                Task {
+                    try? await z.reportEvent(name: "get_media_token",
+                                             params: ["media": "数盟", "duration_media": durationMs])
+                }
+            }
+        }
 
         // 免费 App（未配 product_id）→ NullPayService（isPro=true，全解锁）；否则 StoreKit 2
         // 多策略分流：spec.weekly_plans 非空时注入全部周商品（全量放权，换策略不掉 Pro）
@@ -291,6 +338,8 @@ struct FactoryApp: App {
     private static func postLoginFlow(_ z: ZhongtaiClient, store: PaywallStrategyStore) async {
         try? await z.reportDigitalUnion()
         try? await z.reportAttribution()
+        // 【文档 §0】记录归因时刻，供回前台 ≥5min 补调节流使用
+        Self.lastAttributionAt = Date()
         // 【8.6.3 用户属性】基础档：平台/系统版本/首启时间/app 版本。
         // create=false（可覆盖）；后续用户行为属性按需追加。
         await z.reportUserProfileOnce()
@@ -373,7 +422,8 @@ struct FactoryApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ShellRootView(spec: spec, capabilities: capabilities, gdtConversion: gdtConversion)
+                ShellRootView(spec: spec, capabilities: capabilities, gdtConversion: gdtConversion,
+                              bdaSignal: bdaSignal)
                     .environmentObject(pay)
                     .environment(\.paywallStrategy, strategyStore)
                     .environment(\.weeklyPlanDisplays, planDisplays)
@@ -446,6 +496,24 @@ struct FactoryApp: App {
                             await TelemetryEventQueue.shared.report(eventName: "$AppStart",
                                                                     params: ["$resume_from_background": true]) { name, params in
                                 (try? await z.reportEvent(name: name, params: params)) != nil
+                            }
+                        }
+                    }
+                    // 【文档 §0】归因补调（≥5min 节流）→ 成功后刷新策略决策：
+                    // 天枢点击数据常晚到几分钟，首访决策可能只拿到兜底 B；
+                    // 回前台补调归因拿到真实 strategyId 后必须再刷一次决策，
+                    // 否则真实套餐一直出不来（与 1117「兜底→真实」同一目标）。
+                    if let z = zhongtaiClient,
+                       let last = Self.lastAttributionAt,
+                       Date().timeIntervalSince(last) >= 5 * 60 {
+                        Task {
+                            do {
+                                try await z.reportAttribution()
+                                Self.lastAttributionAt = Date()
+                                await strategyStore.refresh()
+                                Log.info("[Zhongtai] 回前台归因补调 + 决策刷新完成")
+                            } catch {
+                                Log.error("[Zhongtai] 回前台归因补调失败（维持现状）: \(error.localizedDescription)")
                             }
                         }
                     }

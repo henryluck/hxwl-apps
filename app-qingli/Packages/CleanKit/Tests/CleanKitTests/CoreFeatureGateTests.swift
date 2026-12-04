@@ -28,8 +28,8 @@ final class CoreFeatureGateTests: XCTestCase {
 
     @objc private func onPaywall() { notified = true }
 
-    /// 最小 PayService stub：只实现 isPro 相关只读属性
-    private final class StubPayService: PayService {
+    /// 最小 QingliPayService stub：只实现 isPro 相关只读属性
+    private final class StubPayService: QingliPayService {
         let isPro: Bool
         init(isPro: Bool) { self.isPro = isPro }
         var isIntroEligible: Bool { false }

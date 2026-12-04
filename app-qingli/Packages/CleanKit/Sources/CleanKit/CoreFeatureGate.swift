@@ -8,7 +8,7 @@ import Foundation
 // 功能页本身可浏览（看到能清理什么/效果预览），点执行按钮时拦截。
 //
 // 实现：gate() 返回 false 表示已放行（isPro）；返回 true 表示已拦截并已
-// 发出 proto.open.paywall 通知（壳层监听后弹 ProtoPaywallView）。
+// 发出 proto.open.paywall 通知（壳层监听后弹 QingliProtoPaywallView）。
 
 public enum CoreFeatureGate {
     /// 通知名与壳层 ShellRootView.protoOpenPaywall 一致
@@ -23,10 +23,10 @@ public enum CoreFeatureGate {
     /// 已订阅用户（isPro=true）落入 else 被拦截但三个弹窗条件全 false，
     /// 变成「静默拦截」，点开始抠图/修复/压缩等所有门控按钮均无任何反应。
     /// 正确语义：拦截条件 = 强制拦截 || pay 未接线 || 未订阅（isPro=false）。
-    /// PayService 是 @MainActor 隔离的 ObservableObject，门控在主线程调用（UI 动作）
+    /// QingliPayService 是 @MainActor 隔离的 ObservableObject，门控在主线程调用（UI 动作）
     @MainActor
     @discardableResult
-    public static func gate(_ pay: (any PayService)?) -> Bool {
+    public static func gate(_ pay: (any QingliPayService)?) -> Bool {
         if ProcessInfo.processInfo.arguments.contains("-uitest-pro") { return false }
         // -uitest-gate-block：强制拦截（验证订阅墙链路，不受测试账号沙盒订阅状态影响）
         let forcedBlock = ProcessInfo.processInfo.arguments.contains("-uitest-gate-block")

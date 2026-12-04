@@ -9,10 +9,11 @@
 /* Begin PBXBuildFile section */
 		044F5228573C3FF686AA87FD /* Capabilities in Frameworks */ = {isa = PBXBuildFile; productRef = A817CD8E9511CFFB986F0396 /* Capabilities */; };
 		051645EDB1103A0BA72748CE /* spec.json in Resources */ = {isa = PBXBuildFile; fileRef = 401BF06EE0A2E44336BCDF1C /* spec.json */; };
+		0EDF5C367CDEA892CB44AB1B /* BDASignalUtility.m in Sources */ = {isa = PBXBuildFile; fileRef = 74E067BDA69CEBE797A85B5E /* BDASignalUtility.m */; };
 		191B520274DFA70FFADC1481 /* PermissionPrimer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61E131EDFDEFDC1F3D9F4BFA /* PermissionPrimer.swift */; };
 		29F31F99DD6832E96F273451 /* ColorMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10F0BB21CF56A44DD0ABED9 /* ColorMath.swift */; };
+		2BC06F0D69AF19D3403BDB9F /* BDASignalManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 4FA6291B6A1BAF23FDC3848C /* BDASignalManager.m */; };
 		336A6416EF4AF4CE0A255C18 /* DateUtil.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9678CC45E481EF6083D55CD9 /* DateUtil.swift */; };
-		40BCD23B05C9BB301B0B9EE5 /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = D1260E783552432AADAF462F /* catalog.json */; };
 		4FA1E3FFC8F2295A950082BE /* FormatHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67A070B574C4D6ED76D6B81C /* FormatHelper.swift */; };
 		4FDF8D1EF0C283ACC22AA2D4 /* AppIcon.bin in Resources */ = {isa = PBXBuildFile; fileRef = 9FE750049BB3EA3D31770147 /* AppIcon.bin */; };
 		51A443145F4FDC03544449B8 /* CleanActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358BBEE62B1552FE701E13AE /* CleanActivityAttributes.swift */; };
@@ -21,8 +22,8 @@
 		553ED5EEB8A438B1726C090C /* RetentionLocalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC97A7C6F8AB0951B2784B66 /* RetentionLocalNotifications.swift */; };
 		579C18DFF050E30C846D37C0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 75A1DA93BB43F5FAE859C5CC /* Assets.xcassets */; };
 		586F4E61AAF9960E7988A811 /* ShellRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604AE856C00AE4A71E6A5F3F /* ShellRootView.swift */; };
-		5C9E353209F1481331C1405E /* Themes in Resources */ = {isa = PBXBuildFile; fileRef = E67DDFA684800A61AD2EF506 /* Themes */; };
 		615F74897C5F74EA82E86DD1 /* ProtoTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 767B3F3FA39316A045BF3615 /* ProtoTabBar.swift */; };
+		6CDBE6F6AEFE168AD47AD157 /* BDASignalDefinitions.m in Sources */ = {isa = PBXBuildFile; fileRef = EB1A626CA385B27C3DEA80F7 /* BDASignalDefinitions.m */; };
 		8641456B2B9AF9493AC90142 /* AppSpec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33292DED9E150D3BA35CA61E /* AppSpec.swift */; };
 		947F3157E2AC0F96C317BB8B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 41C7212ABFC18E2096FF2E1A /* Assets.xcassets */; };
 		96199C02E58D9DB7C9E16B56 /* FactoryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BBC19FA488DFC709B5BDAA /* FactoryApp.swift */; };
@@ -72,12 +73,15 @@
 		358BBEE62B1552FE701E13AE /* CleanActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanActivityAttributes.swift; sourceTree = "<group>"; };
 		374C1BCB2150DAB7A778A3A2 /* CoreKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CoreKit; path = Packages/CoreKit; sourceTree = SOURCE_ROOT; };
 		401BF06EE0A2E44336BCDF1C /* spec.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = spec.json; sourceTree = "<group>"; };
+		41A1A22BE692B580A7ED729C /* BDASignalManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BDASignalManager.h; sourceTree = "<group>"; };
 		41C7212ABFC18E2096FF2E1A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4FA6291B6A1BAF23FDC3848C /* BDASignalManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BDASignalManager.m; sourceTree = "<group>"; };
 		558E6EBCCD4C9931D83AAF4B /* theme-packs */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "theme-packs"; path = "Resources/theme-packs"; sourceTree = SOURCE_ROOT; };
 		604AE856C00AE4A71E6A5F3F /* ShellRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellRootView.swift; sourceTree = "<group>"; };
 		61E131EDFDEFDC1F3D9F4BFA /* PermissionPrimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionPrimer.swift; sourceTree = "<group>"; };
 		67A070B574C4D6ED76D6B81C /* FormatHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatHelper.swift; sourceTree = "<group>"; };
 		6B3D304289CFEB240050C5F2 /* CrashBugly */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CrashBugly; path = Packages/Integrations/CrashBugly; sourceTree = SOURCE_ROOT; };
+		74E067BDA69CEBE797A85B5E /* BDASignalUtility.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BDASignalUtility.m; sourceTree = "<group>"; };
 		75A1DA93BB43F5FAE859C5CC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		767B3F3FA39316A045BF3615 /* ProtoTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtoTabBar.swift; sourceTree = "<group>"; };
 		7901CBCF8D4DF567681D1A99 /* CleanLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanLiveActivity.swift; sourceTree = "<group>"; };
@@ -86,16 +90,18 @@
 		9C994F39CF5D619402CB6906 /* BaseComponents */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BaseComponents; path = Packages/BaseComponents; sourceTree = SOURCE_ROOT; };
 		9DA3EE51B6E974507BDB5777 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = Resources/assets; sourceTree = SOURCE_ROOT; };
 		9FE750049BB3EA3D31770147 /* AppIcon.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = AppIcon.bin; sourceTree = "<group>"; };
+		A398140FF173AF8F69906B88 /* BDASignalUtility.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BDASignalUtility.h; sourceTree = "<group>"; };
 		A71C57DED626A27335917DA8 /* LaIconData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaIconData.swift; sourceTree = "<group>"; };
 		ACE980FA606F6745E183D7A3 /* FactoryCore.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = FactoryCore.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C10F0BB21CF56A44DD0ABED9 /* ColorMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorMath.swift; sourceTree = "<group>"; };
-		D1260E783552432AADAF462F /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
+		D0F7606B1D9CDE69A44D77F3 /* BDASignalDefinitions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BDASignalDefinitions.h; sourceTree = "<group>"; };
 		D23A2FAAFC1EA5AB451ED0E6 /* CleanLiveActivityExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CleanLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		DC97A7C6F8AB0951B2784B66 /* RetentionLocalNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetentionLocalNotifications.swift; sourceTree = "<group>"; };
 		E3D196DDE846C94F693A8437 /* CleanKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CleanKit; path = Packages/CleanKit; sourceTree = SOURCE_ROOT; };
-		E67DDFA684800A61AD2EF506 /* Themes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Themes; path = Resources/Themes; sourceTree = SOURCE_ROOT; };
+		EB1A626CA385B27C3DEA80F7 /* BDASignalDefinitions.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BDASignalDefinitions.m; sourceTree = "<group>"; };
 		F4729617C8E813FE51A0091A /* AttributionSDK.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AttributionSDK.swift; sourceTree = "<group>"; };
 		F6AD590F4C7C1D07C147F7ED /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		FAE449BF9534FDC1B61798EE /* BDASignalSDK.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BDASignalSDK.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -159,12 +165,27 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		95F17A03DB550B045F9AB3B1 /* Classes */ = {
+			isa = PBXGroup;
+			children = (
+				D0F7606B1D9CDE69A44D77F3 /* BDASignalDefinitions.h */,
+				EB1A626CA385B27C3DEA80F7 /* BDASignalDefinitions.m */,
+				41A1A22BE692B580A7ED729C /* BDASignalManager.h */,
+				4FA6291B6A1BAF23FDC3848C /* BDASignalManager.m */,
+				FAE449BF9534FDC1B61798EE /* BDASignalSDK.h */,
+				A398140FF173AF8F69906B88 /* BDASignalUtility.h */,
+				74E067BDA69CEBE797A85B5E /* BDASignalUtility.m */,
+			);
+			name = Classes;
+			path = Vendor/BDASignalSDK/Classes;
+			sourceTree = "<group>";
+		};
 		B1525EFE34B30058E8C734A8 = {
 			isa = PBXGroup;
 			children = (
 				9DA3EE51B6E974507BDB5777 /* assets */,
 				558E6EBCCD4C9931D83AAF4B /* theme-packs */,
-				E67DDFA684800A61AD2EF506 /* Themes */,
+				95F17A03DB550B045F9AB3B1 /* Classes */,
 				FE19FEB9FF44878CCB69AAC2 /* Packages */,
 				DD925AF25D88465732936B87 /* Resources */,
 				7860AECC77A63FB83B46169F /* Sources */,
@@ -190,7 +211,6 @@
 			isa = PBXGroup;
 			children = (
 				75A1DA93BB43F5FAE859C5CC /* Assets.xcassets */,
-				D1260E783552432AADAF462F /* catalog.json */,
 				401BF06EE0A2E44336BCDF1C /* spec.json */,
 			);
 			path = Resources;
@@ -311,9 +331,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				579C18DFF050E30C846D37C0 /* Assets.xcassets in Resources */,
-				5C9E353209F1481331C1405E /* Themes in Resources */,
 				A4CD1A41197112922ECF91C9 /* assets in Resources */,
-				40BCD23B05C9BB301B0B9EE5 /* catalog.json in Resources */,
 				051645EDB1103A0BA72748CE /* spec.json in Resources */,
 				A57A3FF556CB31CC34766E32 /* theme-packs in Resources */,
 			);
@@ -368,6 +386,9 @@
 			files = (
 				8641456B2B9AF9493AC90142 /* AppSpec.swift in Sources */,
 				A6C75B32FCF9BB7E47878E72 /* AttributionSDK.swift in Sources */,
+				6CDBE6F6AEFE168AD47AD157 /* BDASignalDefinitions.m in Sources */,
+				2BC06F0D69AF19D3403BDB9F /* BDASignalManager.m in Sources */,
+				0EDF5C367CDEA892CB44AB1B /* BDASignalUtility.m in Sources */,
 				29F31F99DD6832E96F273451 /* ColorMath.swift in Sources */,
 				336A6416EF4AF4CE0A255C18 /* DateUtil.swift in Sources */,
 				995B4EC87731BCB34D2FD9E9 /* DigitalUnionService.swift in Sources */,
@@ -422,14 +443,16 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = 363GQLCMXG;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64";
 				INFOPLIST_FILE = "FactoryCore-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.1.8;
 				ONLY_ACTIVE_ARCH = YES;
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = "-ObjC -lresolv $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "-ObjC -lresolv -framework BDASignalRequestLib $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a";
 				PRODUCT_BUNDLE_IDENTIFIER = com.hxwl.qlzs;
 				PRODUCT_NAME = "垃圾清理助手";
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -451,14 +474,16 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = 363GQLCMXG;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64";
 				INFOPLIST_FILE = "FactoryCore-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.1.8;
 				ONLY_ACTIVE_ARCH = YES;
-				"OTHER_LDFLAGS[sdk=iphoneos*]" = "-ObjC -lresolv $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a";
+				"OTHER_LDFLAGS[sdk=iphoneos*]" = "-ObjC -lresolv -framework BDASignalRequestLib $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a";
 				PRODUCT_BUNDLE_IDENTIFIER = com.hxwl.qlzs;
 				PRODUCT_NAME = "垃圾清理助手";
 				SWIFT_COMPILATION_MODE = wholemodule;

@@ -41,6 +41,9 @@ public final class LocationService: NSObject, ObservableObject {
     @Published public private(set) var isContinuous = false
 
     private let manager = CLLocationManager()
+    /// 最近一次原始定位（AR 步行导航喂百度引擎用：需要 CLLocation 的海拔/精度/速度等完整字段）。
+    /// snapshot 是纯值结构，够不着这些；这里保留原始对象，随 snapshot 同步更新。
+    @Published public private(set) var lastLocation: CLLocation?
     /// 单次定位在途的等待者（可多个并发复用同一结果）
     private var singleFixContinuations: [CheckedContinuation<LocationSnapshot?, Never>] = []
     private var singleFixTimeout: Task<Void, Never>?
@@ -249,6 +252,7 @@ extension LocationService: CLLocationManagerDelegate {
         Task { @MainActor in
             let snap = LocationSnapshot(location)
             self.snapshot = snap
+            self.lastLocation = location   // AR 步行导航：保留原始 CLLocation（WGS-84）
             if self.isLocating {
                 // 无论新值新鲜与否都结束本轮等待：调用方拿到最新数据后按 isUsable 自行分流，
                 // 避免旧缓存把等待者挂死到超时

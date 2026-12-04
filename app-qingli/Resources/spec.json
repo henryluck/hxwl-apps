@@ -10,7 +10,7 @@
   "brand": {
     "accent": "2A9D8F",
     "plus_name": "Plus",
-    "theme_pack": "mint"
+    "theme_pack": "ql-green-fresh"
   },
   "plugins": [
     {
@@ -29,14 +29,14 @@
     "asset_recipe": null
   },
   "onboarding": {
-    "splash": "assets/splash.png",
-    "splash_video": "assets/splash.mp4",
+    "splash": "assets/ql-splash.png",
+    "splash_video": "assets/ql-splash.mp4",
     "pages": [
-      "assets/guide-1.png",
-      "assets/guide-2.png",
-      "assets/guide-3.png"
+      "assets/ql-onboard-1.png",
+      "assets/ql-onboard-2.png",
+      "assets/ql-onboard-3.png"
     ],
-    "paywall_bg": "assets/paywall-bg.png",
+    "paywall_bg": "assets/ql-paywall-bg.png",
     "continue_label": "下一步"
   },
   "integrations": {
@@ -75,7 +75,7 @@
       "tested_at": ""
     },
     "attribution": {
-      "provider": "gdt",
+      "provider": "both",
       "config": {
         "actionSetId": "1225907546",
         "secretKey": "ea75405734693f357884a377fc15d893"
@@ -88,6 +88,12 @@
     "weekly_renew": 48,
     "trial_days": 3,
     "product_id": "com.hxwl.qlzs.weekly",
+    "sale_weekly_intro": 1.8,
+    "sale_product_id": "com.hxwl.qlzs.weekly.deal",
+    "sale_platforms": [
+      "广点通",
+      "自投广点通"
+    ],
     "retention_enabled": true,
     "retention_price": 1,
     "retention_product_id": "com.hxwl.qlzs.weekly.sale",

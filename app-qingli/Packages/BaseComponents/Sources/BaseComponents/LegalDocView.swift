@@ -51,7 +51,7 @@ public struct LegalDocView: UIViewRepresentable {
 
 /// 协议文档标识：订阅墙/我的页共用，驱动 sheet(item:) 弹出 LegalDocView。
 /// html 为外层判空后的非空正文；title 写死两处一致（「隐私政策」「用户协议」）。
-public struct LegalDoc: Identifiable, Equatable {
+public struct QingliLegalDoc: Identifiable, Equatable {
     public enum Kind: String { case privacy, terms }
 
     public let kind: Kind
