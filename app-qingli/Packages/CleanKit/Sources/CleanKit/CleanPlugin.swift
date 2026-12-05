@@ -207,26 +207,24 @@ struct CleanToolboxTab: View {
     enum Route: Hashable {
         case cacheGuideList
         case cacheGuideDetail(CacheApp)
-        case compress(CompressToolView.Mode)
         case photoRepair
         case photoCutout
         case liveToStill
+        case calendarClean
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ToolboxView(onOpenTool: { kind in
                 switch kind {
-                case .photoCompress: path.append(Route.compress(.photo))
-                case .videoCompress: path.append(Route.compress(.video))
                 case .photoFix: path.append(Route.photoRepair)
                 case .photoCutout: path.append(Route.photoCutout)
                 case .liveToStill: path.append(Route.liveToStill)
                 }
-            }, onOpenGuide: { app in
-                path.append(Route.cacheGuideDetail(app))
             }, onOpenAllGuides: {
                 path.append(Route.cacheGuideList)
+            }, onOpenCalendarClean: {
+                path.append(Route.calendarClean)
             })
             .navigationDestination(for: Route.self) { route in
                 destination(route)
@@ -252,14 +250,14 @@ struct CleanToolboxTab: View {
             // Bug表修复：detail 里 @Environment(\.dismiss) 在 R7 新结构（Group 条件切换 tab）
             // 下会 pop 掉整个 NavigationStack 回首页；改为显式 path.pop 只退一层回列表。
             CacheGuideDetailView(app: app) { path.removeLast() }
-        case .compress(let mode):
-            CompressToolView(mode: mode, pay: context.pay)
         case .photoRepair:
             PhotoRepairView(pay: context.pay)
         case .photoCutout:
             PhotoCutoutView(pay: context.pay)
         case .liveToStill:
             LivePhotoToStillView(pay: context.pay)
+        case .calendarClean:
+            CalendarCleanView(pay: context.pay)
         }
     }
 }

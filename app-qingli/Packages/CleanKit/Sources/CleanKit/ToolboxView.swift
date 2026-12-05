@@ -21,26 +21,25 @@ public final class CleanCenter: ObservableObject {
     }
 }
 
-/// 百宝箱页：图片与视频工具 + 常用清理（指引列表）。
-/// 原型：宫格四工具（照片修复/抠图/压缩×2）+ Live转静态横条 + 缓存指引入口。
+/// 百宝箱页（1205 需求2/3 新布局，原型「百宝箱页面.svg」）：
+/// Live转静态横条 → 宫格两工具（照片修复/照片抠图，压缩已拆为一级 Tab）
+/// → 「更多清理」：日历日程清理入口 + APP缓存清理入口（缓存指引全部移入二级页）。
 public struct ToolboxView: View {
     let onOpenTool: (ToolKind) -> Void
-    let onOpenGuide: (CacheApp) -> Void
     let onOpenAllGuides: () -> Void
+    let onOpenCalendarClean: () -> Void
 
     public init(onOpenTool: @escaping (ToolKind) -> Void,
-                onOpenGuide: @escaping (CacheApp) -> Void,
-                onOpenAllGuides: @escaping () -> Void) {
+                onOpenAllGuides: @escaping () -> Void,
+                onOpenCalendarClean: @escaping () -> Void) {
         self.onOpenTool = onOpenTool
-        self.onOpenGuide = onOpenGuide
         self.onOpenAllGuides = onOpenAllGuides
+        self.onOpenCalendarClean = onOpenCalendarClean
     }
 
     public enum ToolKind: String, CaseIterable {
         case photoFix = "照片修复"
         case photoCutout = "照片抠图"
-        case photoCompress = "照片压缩"
-        case videoCompress = "视频压缩"
         case liveToStill = "Live Photo转静态"
     }
 
@@ -49,26 +48,15 @@ public struct ToolboxView: View {
             CleanPalette.pageBackground.ignoresSafeArea()
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("图片与视频工具")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color(hex: "1A1A1A"))
-                        .padding(.top, 6)
-
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                              spacing: 12) {
-                        toolCell(.photoFix, icon: "tool_repair.png", desc: "让旧照片清晰如新")
-                        toolCell(.photoCutout, icon: "tool_cutout.png", desc: "一键去除背景")
-                        toolCell(.photoCompress, icon: "tool_photo_compress.png", desc: "画质与大小都可控")
-                        toolCell(.videoCompress, icon: "tool_video_compress.png", desc: "释放更多视频空间")
-                    }
-
-                    // Live Photo 转静态横条（独立功能页，不再跳图片压缩）
+                    // Live Photo 转静态横条（原型位于页面最上方）
+                    // 1205 二版：卡片高度加大 30%（padding 18→28，图标 32→42），
+                    // 视觉上与其他入口拉开层级
                     Button {
                         onOpenTool(.liveToStill)
                     } label: {
                         CleanCard {
                             HStack(spacing: 14) {
-                                ToolboxIcon("tool_live.png", size: 32)
+                                ToolboxIcon("tool_live.png", size: 42)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("Live Photo转静态")
                                         .font(.system(size: 17, weight: .semibold))
@@ -82,35 +70,35 @@ public struct ToolboxView: View {
                                     .font(.system(size: 13))
                                     .foregroundStyle(Color(hex: "C9CDD4"))
                             }
-                            .padding(18)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 28)
+                            .frame(minHeight: 88)
                         }
                     }
                     .accessibilityIdentifier("tool.Live Photo转静态")
 
-                    // 常用清理
-                    HStack {
-                        Text("常用清理")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color(hex: "1A1A1A"))
-                        Spacer()
-                        Button(action: onOpenAllGuides) {
-                            HStack(spacing: 2) {
-                                Text("查看更多")
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(Color(hex: "9AA09C"))
-                                Image(systemName: "chevron.right")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(Color(hex: "C9CDD4"))
-                            }
-                        }
+                    Text("图片与视频工具")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(hex: "1A1A1A"))
+                        .padding(.top, 6)
+
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                              spacing: 12) {
+                        toolCell(.photoFix, icon: "tool_repair.png", desc: "让旧照片清晰如新")
+                        toolCell(.photoCutout, icon: "tool_cutout.png", desc: "一键去除背景")
                     }
-                    .padding(.top, 10)
+
+                    // 更多清理（原型：日历日程清理 + APP缓存清理，均为二级页入口）
+                    Text("更多清理")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(hex: "1A1A1A"))
+                        .padding(.top, 10)
 
                     CleanCard {
                         VStack(spacing: 0) {
-                            guideRow(.wechat)
+                            calendarRow
                             Divider().padding(.leading, 52)
-                            guideRow(.qq)
+                            cacheRow
                         }
                     }
                 }
@@ -122,6 +110,60 @@ public struct ToolboxView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(CleanPalette.navBarGreen, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
+    }
+
+    /// 日历日程清理入口（原型：日历图标 + 标题 + 副文案「清理过期日程与提醒事项」）
+    private var calendarRow: some View {
+        Button {
+            onOpenCalendarClean()
+        } label: {
+            HStack(spacing: 14) {
+                ToolboxIcon("ql-tool-calendar.png", size: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("日历日程清理")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(hex: "1A1A1A"))
+                    Text("批量清理过期日程与提醒事项")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: "9AA09C"))
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color(hex: "C9CDD4"))
+            }
+            .padding(18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tool.日历日程清理")
+    }
+
+    /// APP缓存清理入口（1205 需求2：原首页面的 App 缓存指引全部移入此二级页）
+    private var cacheRow: some View {
+        Button {
+            onOpenAllGuides()
+        } label: {
+            HStack(spacing: 14) {
+                ToolboxIcon("ql-tool-cache.png", size: 32)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("APP缓存清理")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(hex: "1A1A1A"))
+                    Text("微信/QQ等缓存清理操作指引")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: "9AA09C"))
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color(hex: "C9CDD4"))
+            }
+            .padding(18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tool.APP缓存清理")
     }
 
     private func toolCell(_ kind: ToolKind, icon: String, desc: String) -> some View {
@@ -146,37 +188,6 @@ public struct ToolboxView: View {
             }
         }
         .accessibilityIdentifier("tool.\(kind.rawValue)")
-    }
-
-    private func guideRow(_ app: CacheApp) -> some View {
-        Button {
-            onOpenGuide(app)
-        } label: {
-            HStack(spacing: 12) {
-                AppIconBadge(app: app)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(app.name)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color(hex: "1A1A1A"))
-                    Text("操作路径:\(app.path)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color(hex: "9AA09C"))
-                        .lineLimit(1)
-                }
-                Spacer()
-                Text("清理指引")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(CleanPalette.green)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(CleanPalette.greenPale))
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("guide.row.\(app.rawValue)")
     }
 }
 

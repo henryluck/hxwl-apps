@@ -56,6 +56,11 @@ targets:
           - UIInterfaceOrientationPortrait
         NSPhotoLibraryAddUsageDescription: 保存素材到你的相册
         NSPhotoLibraryUsageDescription: 扫描相似照片、截图与模糊照片，帮你清理手机空间
+        # 日历日程清理（1205 需求3）：列出并删除过期日程/过期提醒事项
+        NSCalendarsUsageDescription: 列出并清理日历中已过期的日程
+        NSCalendarsFullAccessUsageDescription: 列出并清理日历中已过期的日程
+        NSRemindersUsageDescription: 列出并清理已过期的提醒事项
+        NSRemindersFullAccessUsageDescription: 列出并清理已过期的提醒事项
         # ATT（App 跟踪）必需：缺失时调 requestTrackingAuthorization 直接 crash
         NSUserTrackingUsageDescription: 你的数据将用于广告归因与个性化推荐，不会与第三方共享你的身份信息
         NSSupportsLiveActivities: true
@@ -89,8 +94,15 @@ targets:
         # 包装层 BDASignalManager.m 经 <BDASignalRequestLib/…-Swift.h> 引 Swift 头，
         # FRAMEWORK_SEARCH_PATHS 指进 xcframework 对应切片；-ObjC 使包装层类
         # 全量进入二进制（AttributionSDK 运行时 NSClassFromString 依赖类符号存在）。
-        OTHER_LDFLAGS[sdk=iphoneos*]: "-ObjC -lresolv -framework BDASignalRequestLib $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a"
+        # ⚠️ 关键（1205 修复 "'BDASignalRequestLib/BDASignalRequestLib-Swift.h' file not found"）：
+        # 必须按 SDK 条件分别给对应切片路径——静态 framework 不能靠搜索路径自动挑切片
+        # （双路径同时给时 ld 先枚举到平台不符的那个直接报 built for 'iOS'）。
+        # 此前只写了 [sdk=iphoneos*] 条件，真机 scheme 被选模拟器 destination 时条件不生效
+        # → 头文件都找不到。现在两个 SDK 条件都补齐，真机/模拟器各自命中自己的切片。
+        OTHER_LDFLAGS: "-ObjC -lresolv -framework BDASignalRequestLib"
+        OTHER_LDFLAGS[sdk=iphoneos*]: "$(inherited) $(SRCROOT)/Vendor/GDT/libGDTActionSDK.a"
         FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]: "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64"
+        FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]: "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator"
         SWIFT_INCLUDE_PATHS[sdk=iphoneos*]: "$(SRCROOT)/Vendor/GDT"
         # 巨量包装层 ObjC 源码用 __weak——必须 ARC（xcodegen 模板默认 MRC 会报错）
         CLANG_ENABLE_OBJC_ARC: YES

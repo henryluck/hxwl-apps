@@ -1,5 +1,5 @@
 {
-  "revision": 1793263885,
+  "revision": 1796454152,
   "identity": {
     "id": "qnsjgj",
     "name": "垃圾清理助手",
@@ -15,6 +15,10 @@
   "plugins": [
     {
       "id": "clean_kit",
+      "config": {}
+    },
+    {
+      "id": "compress_kit",
       "config": {}
     },
     {

@@ -2,6 +2,29 @@ import XCTest
 
 /// 订阅门验证 + 指引整页长图验证
 final class GateVerifyTests: XCTestCase {
+    /// 1205 补充：归因门 3s 超时会补弹订阅墙（skip-onboarding 置位 didTriggerPaywall
+    /// 被归因门解读为「墙挂起中」），故启动后需循环关墙/挽留，与 RestructureVerifyTests 一致。
+    @MainActor
+    private func dismissOverlays(_ app: XCUIApplication) {
+        let size = app.frame.size
+        for _ in 0..<3 {
+            if app.buttons["flashSale.close"].waitForExistence(timeout: 2) {
+                app.buttons["flashSale.close"].tap()
+                sleep(2)
+                continue
+            }
+            if app.staticTexts["会员权益"].exists || app.buttons["立即解锁权益"].exists {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 35.0 / size.width,
+                                                              dy: 80.0 / size.height)).tap()
+                sleep(2)
+                let later = app.buttons["我再想想"]
+                if later.waitForExistence(timeout: 4) { later.tap(); sleep(2) }
+                continue
+            }
+            break
+        }
+    }
+
     /// 未订阅点「开始修复」应弹出订阅墙（会员权益）
     @MainActor
     func testPaywallGateBlocksRepair() throws {
@@ -20,11 +43,7 @@ final class GateVerifyTests: XCTestCase {
         }
 
         XCTAssertTrue(app.buttons["tab.百宝箱"].waitForExistence(timeout: 12), "主界面未出现")
-        let close = app.buttons["flashSale.close"]
-        if close.waitForExistence(timeout: 2) {
-            close.tap()
-            sleep(1)
-        }
+        dismissOverlays(app)
 
         app.buttons["tab.百宝箱"].tap()
         XCTAssertTrue(app.buttons["tool.照片修复"].waitForExistence(timeout: 8), "百宝箱未出现")
@@ -55,15 +74,11 @@ final class GateVerifyTests: XCTestCase {
         }
 
         XCTAssertTrue(app.buttons["tab.百宝箱"].waitForExistence(timeout: 12), "主界面未出现")
-        let close = app.buttons["flashSale.close"]
-        if close.waitForExistence(timeout: 2) {
-            close.tap()
-            sleep(1)
-        }
+        dismissOverlays(app)
 
         app.buttons["tab.百宝箱"].tap()
-        XCTAssertTrue(app.buttons["查看更多"].waitForExistence(timeout: 8), "百宝箱未出现")
-        app.buttons["查看更多"].tap()
+        XCTAssertTrue(app.buttons["tool.APP缓存清理"].waitForExistence(timeout: 8), "百宝箱未出现")
+        app.buttons["tool.APP缓存清理"].tap()
         XCTAssertTrue(app.buttons["guide.open.wechat"].waitForExistence(timeout: 8), "指引列表未出现")
         app.buttons["guide.open.wechat"].tap()
         XCTAssertTrue(app.staticTexts["微信清理指引"].waitForExistence(timeout: 8), "指引详情未出现")

@@ -17,6 +17,13 @@ public struct CompressToolView: View {
 
     /// 订阅门：未订阅点「开始压缩」→ 弹订阅页
     var pay: (any QingliPayService)? = nil
+    /// 1205 需求1：inline=true 时作为压缩一级 Tab 主体嵌入（无 navigationTitle，
+    /// 顶部由宿主 QingliCompressHomeView 自绘「压缩」标题 + 分段按钮）。
+    /// 默认 false 保持百宝箱二级页行为不变。
+    var inline: Bool = false
+
+    /// 1205 需求1：inline=true 时由宿主注入的顶部内容（照片/视频分段切换器）
+    var header: AnyView? = nil
 
     enum Strength: String, CaseIterable {
         case light = "轻度压缩"
@@ -85,9 +92,12 @@ public struct CompressToolView: View {
         let isVideo: Bool
     }
 
-    public init(mode: Mode, pay: (any QingliPayService)? = nil) {
+    public init(mode: Mode, pay: (any QingliPayService)? = nil,
+                inline: Bool = false, header: AnyView? = nil) {
         self.mode = mode
         self.pay = pay
+        self.inline = inline
+        self.header = header
     }
 
     public var body: some View {
@@ -95,6 +105,11 @@ public struct CompressToolView: View {
             CleanPalette.pageBackground.ignoresSafeArea()
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 12) {
+                    // 1205 需求1：一级 Tab 嵌入时把「照片压缩/视频压缩」分段器插在内容顶部
+                    //（原型：分段器在页面最上，其下才是强度卡）。放在 ScrollView 内可随页面滚动。
+                    if inline {
+                        header.map { $0 }
+                    }
                     strengthCard
                     if picked.isEmpty {
                         addCard
@@ -115,6 +130,8 @@ public struct CompressToolView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(CleanPalette.navBarGreen, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
+        // 1205 需求1：一级 Tab 嵌入时隐藏系统导航栏（宿主自绘标题）
+        .navigationBarHidden(inline)
         .safeAreaInset(edge: .bottom) {
             // 完成页有自己的「保留/删除原始照片」按钮 → 底部操作按钮隐藏
             if done == nil {

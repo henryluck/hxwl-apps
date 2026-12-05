@@ -43,6 +43,7 @@
 		C58277AF694818AB543DB7D4 /* DigitalUnionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 710F9335EA162BAFB2692C2A /* DigitalUnionService.swift */; };
 		C6D3BB1F83A098A48FA9557D /* SimilarityScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6409846417565D74299735A /* SimilarityScreenshotTests.swift */; };
 		CA65A2CAA7A9299121C1735B /* DateUtil.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AEA228FF9CEE6E1675EA796 /* DateUtil.swift */; };
+		CDBE897F86AA525F319A6F28 /* RestructureVerifyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7771847ACC37CBC00662D23E /* RestructureVerifyTests.swift */; };
 		D6CA4BCD76EF7804A0C98B17 /* CleanSyncVerifyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF3A0A686B6E925BEB322A0 /* CleanSyncVerifyTests.swift */; };
 		D6DD9051B62DE1C2ED6C5222 /* AppIcon.bin in Resources */ = {isa = PBXBuildFile; fileRef = F9CAC9F7585ECC10FAEED1EA /* AppIcon.bin */; };
 		D74BC982A1F6506D58AE2F8F /* FreshLaunchButtonStaticTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E489CE928422EEDB9748AB6 /* FreshLaunchButtonStaticTests.swift */; };
@@ -109,6 +110,7 @@
 		6E5138E37BAE3FC94F88C4E7 /* ScreenCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCaptureTests.swift; sourceTree = "<group>"; };
 		6F1DEAED0947A8F88A89B295 /* BaseComponents */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BaseComponents; path = Packages/BaseComponents; sourceTree = SOURCE_ROOT; };
 		710F9335EA162BAFB2692C2A /* DigitalUnionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DigitalUnionService.swift; sourceTree = "<group>"; };
+		7771847ACC37CBC00662D23E /* RestructureVerifyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RestructureVerifyTests.swift; sourceTree = "<group>"; };
 		7BDE25F687B854C8EE00FE58 /* ShellRootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellRootView.swift; sourceTree = "<group>"; };
 		7D05EE6DCF96A7EDA73397A4 /* FactoryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactoryApp.swift; sourceTree = "<group>"; };
 		7F14F384C2267B24C5F45F17 /* ColorMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorMath.swift; sourceTree = "<group>"; };
@@ -171,6 +173,7 @@
 				1C74C9E8E3EDF8D31B617206 /* LiveActivityIconTests.swift */,
 				D47A8AF25C1907A8B7C18430 /* ProtoScreenCaptureTests.swift */,
 				F141B2E276228A6455AA11D6 /* RepairSizeVerifyTests.swift */,
+				7771847ACC37CBC00662D23E /* RestructureVerifyTests.swift */,
 				E5FFFBC1C242A1844FC6F215 /* SaleWallPendingGateTests.swift */,
 				6E5138E37BAE3FC94F88C4E7 /* ScreenCaptureTests.swift */,
 				B6409846417565D74299735A /* SimilarityScreenshotTests.swift */,
@@ -433,6 +436,7 @@
 				7E09FED4AA76A9543851A1AA /* LiveActivityIconTests.swift in Sources */,
 				0E7A4D2A5141B3B8412C35A0 /* ProtoScreenCaptureTests.swift in Sources */,
 				1FC2480DF2F1DA28FF4C0AD8 /* RepairSizeVerifyTests.swift in Sources */,
+				CDBE897F86AA525F319A6F28 /* RestructureVerifyTests.swift in Sources */,
 				34FCC1082875B101B4F932CD /* SaleWallPendingGateTests.swift in Sources */,
 				1674EA0332C005CB53FD9CA0 /* ScreenCaptureTests.swift in Sources */,
 				C6D3BB1F83A098A48FA9557D /* SimilarityScreenshotTests.swift in Sources */,
@@ -568,7 +572,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CURRENT_PROJECT_VERSION = 42;
-				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator";
 				INFOPLIST_FILE = "FactoryCoreSim-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.1.8;
@@ -590,7 +595,8 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CURRENT_PROJECT_VERSION = 42;
-				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64";
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator";
 				INFOPLIST_FILE = "FactoryCoreSim-Info.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.1.8;

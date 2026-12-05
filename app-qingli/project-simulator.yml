@@ -58,6 +58,11 @@ targets:
           - UIInterfaceOrientationPortrait
         NSPhotoLibraryAddUsageDescription: 保存素材到你的相册
         NSPhotoLibraryUsageDescription: 扫描相似照片、截图与模糊照片，帮你清理手机空间
+        # 日历日程清理（1205 需求3）：列出并删除过期日程/过期提醒事项
+        NSCalendarsUsageDescription: 列出并清理日历中已过期的日程
+        NSCalendarsFullAccessUsageDescription: 列出并清理日历中已过期的日程
+        NSRemindersUsageDescription: 列出并清理已过期的提醒事项
+        NSRemindersFullAccessUsageDescription: 列出并清理已过期的提醒事项
         # ATT（App 跟踪）必需：缺失时调 requestTrackingAuthorization 直接 crash
         NSUserTrackingUsageDescription: 你的数据将用于广告归因与个性化推荐，不会与第三方共享你的身份信息
         NSSupportsLiveActivities: true
@@ -88,8 +93,12 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 巨量 BDASignalRequestLib（模拟器切片 ios-arm64_x86_64-simulator）：
         # -ObjC 使包装层 ObjC 类全量进二进制（AttributionSDK 运行时查找依赖类符号）
+        # ⚠️ FRAMEWORK_SEARCH_PATHS 按 SDK 条件各给各的切片（与 project.yml 同口径）：
+        # 静态 framework 不能靠搜索路径自动挑切片，双路径同给会链接到平台不符切片报错。
+        # 本工程若被选真机 destination，也能命中 ios-arm64 切片正常编译。
         OTHER_LDFLAGS: "-ObjC -framework BDASignalRequestLib"
-        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator"
+        FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]: "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64_x86_64-simulator"
+        FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]: "$(SRCROOT)/Vendor/BDASignalSDK/BDASignalRequestLib.xcframework/ios-arm64"
         # 包装层 ObjC 源码（BDASignalManager.m 等）用 __weak——必须 ARC
         # （pod use_frameworks! 默认 ARC；xcodegen 模板默认 MRC 会报
         #  "cannot create __weak reference in file using manual reference counting"）

@@ -26,6 +26,25 @@ final class FourItemsVerifyTests: XCTestCase {
         _ = app.buttons["home.primaryAction"].waitForExistence(timeout: 12)
         sleep(8)
 
+        // 浮层兜底（1205：归因门 3s 超时会补弹订阅墙，循环清干净）
+        let size0 = app.frame.size
+        for _ in 0..<3 {
+            if app.buttons["flashSale.close"].waitForExistence(timeout: 2) {
+                app.buttons["flashSale.close"].tap()
+                sleep(2)
+                continue
+            }
+            if app.staticTexts["会员权益"].exists || app.buttons["立即解锁权益"].exists {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 35.0 / size0.width,
+                                                              dy: 80.0 / size0.height)).tap()
+                sleep(2)
+                let later = app.buttons["我再想想"]
+                if later.waitForExistence(timeout: 4) { later.tap(); sleep(2) }
+                continue
+            }
+            break
+        }
+
         // 需求4 前置：已订阅（-uitest-pro）点右上角会员图标 → 应弹「已订阅页」
         let subEntry = app.buttons["home.subscription.manage"]
         if subEntry.waitForExistence(timeout: 4) {
@@ -113,9 +132,9 @@ final class FourItemsVerifyTests: XCTestCase {
             sleep(1)
         }
 
-        // ---- 需求3：压缩页添加区域尺寸 ----
-        if app.buttons["tool.照片压缩"].waitForExistence(timeout: 4) {
-            app.buttons["tool.照片压缩"].tap()
+        // ---- 需求3：压缩页添加区域尺寸（1205：压缩独立 Tab，入口 tab.压缩）----
+        if app.buttons["tab.压缩"].waitForExistence(timeout: 4) {
+            app.buttons["tab.压缩"].tap()
             sleep(2)
             let add = app.buttons["compress.addPhoto"]
             if add.waitForExistence(timeout: 4) {

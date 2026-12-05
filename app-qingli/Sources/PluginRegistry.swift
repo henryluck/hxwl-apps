@@ -8,6 +8,8 @@ enum PluginRegistry {
     static func plugin(for id: String) -> (any AppPlugin.Type)? {
         switch id {
         case "clean_kit": return CleanPlugin.self
+        // 1205 需求1：压缩拆为独立一级 Tab
+        case "compress_kit": return QingliCompressPlugin.self
         case "toolbox_kit": return CleanToolboxPlugin.self
         default: return nil
         }

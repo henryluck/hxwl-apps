@@ -87,6 +87,8 @@ struct ProtoTabBar: View {
     private func assetName(for title: String) -> String {
         switch title {
         case "首页": return "tab_home"
+        // 1205 需求1：压缩升级为一级 Tab（新原型切图 ql-tab-compress.png）
+        case "压缩": return "ql-tab-compress"
         case "百宝箱": return "tab_toolbox"
         default: return "tab_profile"
         }

@@ -39,10 +39,18 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>列出并清理日历中已过期的日程</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>列出并清理日历中已过期的日程</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>保存素材到你的相册</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>扫描相似照片、截图与模糊照片，帮你清理手机空间</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>列出并清理已过期的提醒事项</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>列出并清理已过期的提醒事项</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSUserTrackingUsageDescription</key>

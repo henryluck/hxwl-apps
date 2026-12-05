@@ -1,8 +1,9 @@
 import XCTest
 
 /// 临时用例：验证「视频压缩」完成页显示压缩后的视频预览（播放器）而非静态图。
-/// 流程：百宝箱 → 视频压缩 → 选刚导入的视频 → 开始压缩（-uitest-pro 跳订阅门）
+/// 流程：压缩 Tab → 视频压缩分段 → 选刚导入的视频 → 开始压缩（-uitest-pro 跳订阅门）
 /// → 完成页截图（应出现 VideoPlayer 而非 AssetThumb 静态网格）。
+/// 1205 更新：压缩从百宝箱拆为独立一级 Tab（tab.压缩），分段按钮 compress.segment.视频压缩。
 final class VideoCompressVerifyTests: XCTestCase {
 
     override func setUpWithError() throws {
@@ -24,26 +25,26 @@ final class VideoCompressVerifyTests: XCTestCase {
         _ = app.buttons["home.primaryAction"].waitForExistence(timeout: 12)
         sleep(10)
 
-        // 进百宝箱
-        let toolbox = app.buttons["tab.百宝箱"]
-        if toolbox.waitForExistence(timeout: 5) {
-            toolbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
+        // 1205：进压缩 Tab（独立一级 Tab）
+        let compress = app.buttons["tab.压缩"]
+        if compress.waitForExistence(timeout: 5) {
+            compress.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap()
         } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.948)).tap()
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.375, dy: 0.948)).tap()
         }
         sleep(2)
-        let toolboxTitle = app.staticTexts["图片与视频工具"]
-        if !toolboxTitle.waitForExistence(timeout: 4) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.948)).tap()
+        let segment = app.buttons["compress.segment.视频压缩"]
+        if !segment.waitForExistence(timeout: 4) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.375, dy: 0.948)).tap()
             sleep(2)
         }
-        snap("t1-百宝箱")
+        snap("t1-压缩Tab")
 
-        // 进视频压缩
+        // 切到视频压缩分段
         var entered = false
-        let videoCell = app.buttons["tool.视频压缩"]
-        if videoCell.waitForExistence(timeout: 4), videoCell.isHittable {
-            videoCell.tap(); entered = true
+        let videoSeg = app.buttons["compress.segment.视频压缩"]
+        if videoSeg.waitForExistence(timeout: 4), videoSeg.isHittable {
+            videoSeg.tap(); entered = true
         } else {
             let byText = app.staticTexts["视频压缩"]
             if byText.waitForExistence(timeout: 3) { byText.tap(); entered = true }

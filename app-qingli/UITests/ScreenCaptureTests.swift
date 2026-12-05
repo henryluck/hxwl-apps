@@ -96,20 +96,26 @@ final class ScreenCaptureTests: XCTestCase {
             back(app)
         }
 
-        // MARK: 百宝箱
-        app.tabBars.buttons["百宝箱"].tap()
+        // MARK: 百宝箱（1205：压缩已拆独立 Tab，此 Tab 用自绘 ProtoTabBar）
+        tapText(app, "百宝箱")
         sleep(2)
         attach(app, "07-百宝箱")
 
-        if tapText(app, "照片压缩") {
-            sleep(2)
-            attach(app, "08-照片压缩")
-            back(app)
-        }
-
+        // MARK: 压缩 Tab（独立一级 Tab：照片压缩默认态）
+        tapText(app, "压缩")
+        sleep(2)
+        attach(app, "08-压缩Tab-照片")
         if tapText(app, "视频压缩") {
             sleep(2)
-            attach(app, "09-视频压缩")
+            attach(app, "09-压缩Tab-视频")
+        }
+
+        // 回百宝箱 → 日历日程清理
+        tapText(app, "百宝箱")
+        sleep(2)
+        if tapText(app, "日历日程清理") {
+            sleep(2)
+            attach(app, "09b-日历日程清理")
             back(app)
         }
 
@@ -119,19 +125,25 @@ final class ScreenCaptureTests: XCTestCase {
             back(app)
         }
 
-        if tapText(app, "查看更多") {
+        if tapText(app, "APP缓存清理") {
             sleep(2)
             attach(app, "11-清理指引列表")
+            sleep(1)
+            if tapText(app, "微信缓存") {
+                sleep(2)
+                attach(app, "11b-指引详情")
+                back(app)
+            }
             back(app)
         }
 
         // MARK: 我的
-        app.tabBars.buttons["我的"].tap()
+        tapText(app, "个人中心")
         sleep(2)
         attach(app, "12-我的")
 
         // MARK: 清理完成页（回首页 → 相似照片 → 全选 → 清理）
-        app.tabBars.buttons["首页"].tap()
+        tapText(app, "首页")
         sleep(2)
         if tapID(app, "home.kind.similar_photos") {
             sleep(2)

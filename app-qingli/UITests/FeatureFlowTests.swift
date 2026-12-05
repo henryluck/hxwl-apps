@@ -45,11 +45,23 @@ final class FeatureFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["tab.百宝箱"].waitForExistence(timeout: 12),
                       "主界面 TabBar 未出现（开机序列或订阅墙挡住了）")
 
-        // 挽留/限时特惠浮层兜底：出现就关掉，避免吞点击
-        let close = app.buttons["flashSale.close"]
-        if close.waitForExistence(timeout: 2) {
-            close.tap()
-            sleep(1)
+        // 挽留/限时特惠/订阅墙浮层兜底（1205：归因门 3s 超时会补弹墙，循环清干净）
+        for _ in 0..<3 {
+            if app.buttons["flashSale.close"].waitForExistence(timeout: 2) {
+                app.buttons["flashSale.close"].tap()
+                sleep(2)
+                continue
+            }
+            if app.staticTexts["会员权益"].exists || app.buttons["立即解锁权益"].exists {
+                let size = app.frame.size
+                app.coordinate(withNormalizedOffset: CGVector(dx: 35.0 / size.width,
+                                                              dy: 80.0 / size.height)).tap()
+                sleep(2)
+                let later = app.buttons["我再想想"]
+                if later.waitForExistence(timeout: 4) { later.tap(); sleep(2) }
+                continue
+            }
+            break
         }
         return app
     }
@@ -163,8 +175,8 @@ final class FeatureFlowTests: XCTestCase {
         snap("feature_live_to_still")
         tap(app.buttons["tool.nav.back"], "Live 页返回")
 
-        // --- 4. 查看更多 → 清理指引 → 详情 ---
-        tap(app.buttons["查看更多"], "常用清理-查看更多")
+        // --- 4. APP缓存清理 → 清理指引 → 详情（1205：缓存指引移入二级页）---
+        tap(app.buttons["tool.APP缓存清理"], "APP缓存清理入口")
         assertExists(app.buttons["guide.open.wechat"], "清理指引列表-微信行")
         tap(app.buttons["guide.open.wechat"], "微信清理指引行")
         assertExists(app.staticTexts["微信清理指引"], "微信指引详情标题")
