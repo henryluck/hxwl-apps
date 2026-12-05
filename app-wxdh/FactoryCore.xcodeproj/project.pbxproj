@@ -62,7 +62,7 @@
 		9C994F39CF5D619402CB6906 /* BaseComponents */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BaseComponents; path = Packages/BaseComponents; sourceTree = SOURCE_ROOT; };
 		9DA3EE51B6E974507BDB5777 /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = Resources/assets; sourceTree = SOURCE_ROOT; };
 		9FE616A39B4BDA9AF37CE6B7 /* AMapNaviKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AMapNaviKit.xcframework; path = Vendor/AMap/AMapNaviKit.xcframework; sourceTree = "<group>"; };
-		ACE980FA606F6745E183D7A3 /* 智能卫星定位.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "智能卫星定位.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		ACE980FA606F6745E183D7A3 /* wxdh.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = wxdh.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0FC39DF938F41931642B33D /* GDTConversionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GDTConversionService.swift; sourceTree = "<group>"; };
 		C86D33AB45A33D7D2E94CBB1 /* AMapNavi.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = AMapNavi.bundle; sourceTree = "<group>"; };
 		D1260E783552432AADAF462F /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
@@ -131,7 +131,7 @@
 		7DA23C2CBE1AD814EDB4D7BD /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				ACE980FA606F6745E183D7A3 /* 智能卫星定位.app */,
+				ACE980FA606F6745E183D7A3 /* wxdh.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -223,7 +223,7 @@
 				886769D5441D5EBD3D8A7B4A /* BaiduMapKit */,
 			);
 			productName = FactoryCore;
-			productReference = ACE980FA606F6745E183D7A3 /* 智能卫星定位.app */;
+			productReference = ACE980FA606F6745E183D7A3 /* wxdh.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -339,7 +339,7 @@
 					"$(SRCROOT)/Vendor/GDT/libGDTActionSDK.a",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hxwl.wxdh;
-				PRODUCT_NAME = "智能卫星定位";
+				PRODUCT_NAME = wxdh;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/GDT";
 				SWIFT_OPTIMIZATION_LEVEL = "-Osize";
@@ -381,7 +381,7 @@
 					"$(SRCROOT)/Vendor/GDT/libGDTActionSDK.a",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.hxwl.wxdh;
-				PRODUCT_NAME = "智能卫星定位";
+				PRODUCT_NAME = wxdh;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				"SWIFT_INCLUDE_PATHS[sdk=iphoneos*]" = "$(SRCROOT)/Vendor/GDT";
 				SWIFT_OPTIMIZATION_LEVEL = "-Osize";

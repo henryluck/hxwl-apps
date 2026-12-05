@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "E2DBB0BE28C64DCF66C159CB"
-               BuildableName = "&#x667a;&#x80fd;&#x536b;&#x661f;&#x5b9a;&#x4f4d;.app"
+               BuildableName = "wxdh.app"
                BlueprintName = "FactoryCore"
                ReferencedContainer = "container:FactoryCore.xcodeproj">
             </BuildableReference>
@@ -31,7 +31,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "E2DBB0BE28C64DCF66C159CB"
-            BuildableName = "&#x667a;&#x80fd;&#x536b;&#x661f;&#x5b9a;&#x4f4d;.app"
+            BuildableName = "wxdh.app"
             BlueprintName = "FactoryCore"
             ReferencedContainer = "container:FactoryCore.xcodeproj">
          </BuildableReference>
@@ -54,7 +54,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "E2DBB0BE28C64DCF66C159CB"
-            BuildableName = "&#x667a;&#x80fd;&#x536b;&#x661f;&#x5b9a;&#x4f4d;.app"
+            BuildableName = "wxdh.app"
             BlueprintName = "FactoryCore"
             ReferencedContainer = "container:FactoryCore.xcodeproj">
          </BuildableReference>
@@ -71,7 +71,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "E2DBB0BE28C64DCF66C159CB"
-            BuildableName = "&#x667a;&#x80fd;&#x536b;&#x661f;&#x5b9a;&#x4f4d;.app"
+            BuildableName = "wxdh.app"
             BlueprintName = "FactoryCore"
             ReferencedContainer = "container:FactoryCore.xcodeproj">
          </BuildableReference>

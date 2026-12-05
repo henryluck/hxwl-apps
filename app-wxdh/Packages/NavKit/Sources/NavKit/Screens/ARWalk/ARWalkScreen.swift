@@ -426,6 +426,7 @@ public struct ARWalkScreen: View {
 
     /// 「AR步行导航」引导卡（原型 .ar-intro-card）：左标题+说明，右实景预览小窗（手机框+箭头），
     /// 底部全宽青绿主按钮「开启AR实景导航」。
+    /// 【2026-12-05 用户反馈】卡片加高（预览窗 118→168）、加 iPhone 外壳（深色机身+灵动岛+底部横条）。
     private var introCard: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
@@ -440,11 +441,11 @@ public struct ARWalkScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
-                // 原型右图列宽 41%（≈137pt）、高 clamp(113,22dvh,194)；实机与左列文字高度平衡取 ~120pt，
+                // 原型右图列宽 41%（≈137pt）、高 clamp(113,22dvh,194)；用户要求加高卡片给
+                // iPhone 外壳留完整机身比例：118 → 168（外壳在上，120pt 屏窗装竖版实景图），
                 // scaledToFill 必须配 .clipped()——否则竖版街景图按宽撑开溢出卡片（2026-12-04 用户反馈）
                 streetPreviewFramed
-                    .frame(width: 122, height: 118)
-                    .clipped()
+                    .frame(width: 122, height: 168)
             }
             Button {
                 openSearchFromIntro()
@@ -468,21 +469,52 @@ public struct ARWalkScreen: View {
         .shadow(color: ARWalkPalette.shadow.opacity(0.2), radius: 16, y: 6)
     }
 
-    /// 实景预览小窗（原型 .ar-preview-phone）：真实街景图 + 顶部听筒条 + 「直行 180 米」提示
-    /// + 上行箭头串 + 底部迷你地图（浅绿带 + 斜路线 + 白圆上箭头）。图为打包素材（视觉意象）。
+    /// 实景预览小窗（原型 .ar-preview-phone）：iPhone 外壳 + 真实街景图 + 顶部听筒条（灵动岛）
+    /// + 「直行 180 米」提示 + 上行箭头串 + 底部迷你地图（浅绿带 + 斜路线 + 白圆上箭头）。
+    /// 【2026-12-05 用户反馈】换成真机感外壳：深色金属边框包整块屏窗（图满铺），
+    /// 内部保留原型 AR 元素；外壳自带灵动岛 + 底部 Home 横条。
     private var streetPreviewFramed: some View {
+        // iPhone 机身外壳：深色边框（原型 ::before 的 #222927 描边加宽成真机感），
+        // 顶部灵动岛胶囊，底部 Home 指示条；屏窗内是原 AR 合成内容
+        streetPreviewScreen
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color(hex: "222927"), lineWidth: 4))
+            .overlay(alignment: .top) {
+                // 灵动岛（原型听筒条的当代形态）：黑胶囊居中贴顶
+                Capsule()
+                    .fill(Color(hex: "0B0F0E"))
+                    .frame(width: 56, height: 14)
+                    .offset(y: 5)
+            }
+            .overlay(alignment: .bottom) {
+                // Home 指示条：白色圆角横条
+                Capsule()
+                    .fill(Color.white.opacity(0.85))
+                    .frame(width: 40, height: 3)
+                    .offset(y: -3)
+            }
+            .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
+    }
+
+    /// iPhone 屏窗内容（外壳内）：真实街景图满铺 + AR 合成元素
+    private var streetPreviewScreen: some View {
         ZStack {
-            // 真实街景图（原型 ar-walk-street-v01.jpg；object-fit cover + position 50% 56%）
+            // 真实街景图（打包素材 assets/ar-walk-street-v01.jpg，2026-12-05 已换用户指定新图；
+            // object-fit cover，scaledToFill 配 clipShape 裁边）
             if let street = BundleImageLoader.uiImage(named: "assets/ar-walk-street-v01.jpg") {
-                Image(uiImage: street)
-                    .resizable()
-                    .scaledToFill()
-                    .clipped()
+                GeometryReader { geo in
+                    Image(uiImage: street)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                }
             } else {
                 LinearGradient(colors: [Color(hex: "DCE5D2"), Color(hex: "C8D8BE")],
                                startPoint: .top, endPoint: .bottom)
             }
-            // 「直行 180 米」提示牌（原型 .ar-mini-turn：深绿底白字，top 16% 居中）
+            // 「直行 180 米」提示牌（原型 .ar-mini-turn：深绿底白字，顶部居中，避开灵动岛）
             Text("直行 180 米")
                 .font(.system(size: 8, weight: .semibold))
                 .foregroundColor(.white)
@@ -490,8 +522,8 @@ public struct ARWalkScreen: View {
                 .padding(.vertical, 2)
                 .background(RoundedRectangle(cornerRadius: 3).fill(NavTheme.accentDeep))
                 .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, 12)
-            // 上行箭头串（原型 .ar-street-arrows：4 根渐宽箭头，位于底部 21% 上方）
+                .padding(.top, 26)
+            // 上行箭头串（原型 .ar-street-arrows：4 根渐宽箭头，位于迷你地图上方）
             VStack(spacing: 1) {
                 ForEach(0..<4, id: \.self) { i in
                     Image(systemName: "arrow.up")
@@ -502,8 +534,8 @@ public struct ARWalkScreen: View {
                 }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
-            .padding(.bottom, 26)
-            // 迷你地图条（原型 .ar-mini-map：高 18%，浅绿底 + 斜路线 + 白圆上箭头）
+            .padding(.bottom, 30)
+            // 迷你地图条（原型 .ar-mini-map：浅绿底 + 斜路线 + 白圆上箭头）
             VStack(spacing: 0) {
                 Spacer()
                 ZStack {
@@ -520,15 +552,6 @@ public struct ARWalkScreen: View {
                 }
                 .frame(height: 16)
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(hex: "222927"), lineWidth: 3))
-        // 顶部听筒条（原型 ::after：宽 54% 高 8px 深色圆角条）
-        .overlay(alignment: .top) {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(Color(hex: "222927"))
-                .frame(width: 46, height: 5)
-                .offset(y: 0)
         }
     }
 

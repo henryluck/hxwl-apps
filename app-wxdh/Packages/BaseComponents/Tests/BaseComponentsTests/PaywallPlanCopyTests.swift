@@ -30,9 +30,9 @@ final class PaywallPlanCopyTests: XCTestCase {
                                                    eligible: true,
                                                    storeKitIntro: nil, storeKitRenew: nil,
                                                    fallbackIntro: "¥5.8", fallbackRenew: "¥58")
-        // 【R-075-04】模板对齐 v0.34 原型：标题「首周优惠」、价格大字「首周 1.8」
+        // 【2026-12-05】价格大字口径「¥1.8」：去「首周」前缀、加货币符号（标题仍含优惠语义）
         XCTAssertEqual(copy.title, "首周优惠")
-        XCTAssertEqual(copy.price, "首周 1.8")
+        XCTAssertEqual(copy.price, "¥1.8")
         XCTAssertEqual(copy.subtitle, "之后 ¥48/周，自动续费")
         XCTAssertEqual(copy.tag, "新人优惠")
     }
@@ -92,7 +92,8 @@ final class PaywallPlanCopyTests: XCTestCase {
                                                    eligible: true,
                                                    storeKitIntro: "¥8", storeKitRenew: "¥48.00",
                                                    fallbackIntro: "¥5.8", fallbackRenew: "¥58")
-        XCTAssertEqual(copy.price, "首周 8")
+        // 【2026-12-05】价格大字口径「¥8」（去「首周」加货币符号）
+        XCTAssertEqual(copy.price, "¥8")
         XCTAssertEqual(copy.subtitle, "之后 ¥48.00/周，自动续费")
     }
 
@@ -130,7 +131,7 @@ final class PaywallPlanCopyTests: XCTestCase {
                                                    eligible: true,
                                                    storeKitIntro: "¥0.00", storeKitRenew: "¥0.00",
                                                    fallbackIntro: "¥5.8", fallbackRenew: "¥58")
-        XCTAssertEqual(copy.price, "首周 5.8")
+        XCTAssertEqual(copy.price, "¥5.8")
         XCTAssertFalse(copy.price.contains("0.00"))
         XCTAssertEqual(copy.subtitle, "之后 ¥58/周，自动续费")
     }

@@ -478,7 +478,9 @@ public struct PaywallView: View {
                                    startPoint: .top, endPoint: .bottom)
                 }
             }
-            .padding(.horizontal, -24)      // 反向抵消 → 渐变区全宽
+            // 【2026-12-05 用户反馈】负边距抵消只在启动场景生效（图标带/渐变需全宽）；
+            // 解锁场景（双价格方案卡）不再抵消——否则方案框顶到屏幕左右边，两侧无留白
+            .padding(.horizontal, showsStartupHighlightBand ? -24 : 0)
         }
         .padding(.horizontal, 24)
         .padding(.top, 4)
@@ -684,12 +686,13 @@ public struct PaywallView: View {
 
     /// 启动场景的价格行（场景 01/03）。
     /// 【R-075-02/05】01 与 03 显示相同版式和文字：统一价文案以 B 策略的新人优惠为展示口径
-    /// 「新人优惠首周￥5.8，之后￥58/周」，常规字重 15pt；省略单价下附加说明。
+    /// 「新人优惠首周￥5.8，之后￥58/周」；省略单价下附加说明。
+    /// 【2026-12-05 用户反馈】字号对齐底部隐私协议行（consentRow 11.5pt），不再是 15pt。
     /// 展示口径与真实扣款相互独立：实际购买按可用策略、StoreKit 商品与用户资格核验，
     /// 无资格按正式金额（StoreKit 自动跳过首期优惠），发起购买前由系统支付面板展示实付金额。
     /// 分流模式保留既有规则：A 试用套餐仍显示试用文案（D1 升级链路不变），C/D 按生效套餐价。
     private var startupPriceLine: Text {
-        let size: CGFloat = 15
+        let size: CGFloat = 11.5
         let ink = Ink.body              // 深绿正文色（原型 .paywall-start-price 继承 #173e31）
 
         // 生效价格：分流模式取决策套餐（A 试用 / B 5.8 / C 8 / D 1.8）；否则全局配置
@@ -1062,9 +1065,9 @@ public struct PaywallView: View {
     private func planPrice(_ target: PaywallPlan) -> String {
         guard target == .weekly else { return lifetimePriceText }
         if envSplitEnabled { return weeklyCopy.price }
-        // 【R-075-04】对齐原型「首周 5.8」大字（标题已含「首周优惠」，价格保留首周语义、
-        // 不带货币符号）；无资格口径显示续费价「¥58」
-        if introAvailable { return "首周 \(introDigits)" }
+        // 【2026-12-05 用户反馈】价格大字改「¥5.8」：去「首周」前缀（标题「首周优惠」已含语义）、
+        // 加货币符号；无资格口径显示续费价「¥58」不变
+        if introAvailable { return "¥\(introDigits)" }
         return renewPrice
     }
 

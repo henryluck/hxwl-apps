@@ -1,0 +1,51 @@
+# ===== 全局 =====
+.DS_Store
+Thumbs.db
+*.lock
+
+# ===== Xcode 构建产物（巨大，绝不入库）=====
+DerivedData*/
+build/
+dist/
+*.xcresult/
+*.xcuserstate
+xcuserdata/
+.swiftpm/
+.build/
+
+# ===== SDK 二进制（超大，超 GitHub 100M 限制，见各 README 恢复方法）=====
+app-wxdh/Vendor/
+app-wxdh/Packages/BaiduMapKit/Frameworks/BaiduSDKs.xcframework/ios-arm64/BaiduSDKs.a
+app-wxdh/Packages/BaiduMapKit/Frameworks/BaiduSDKs.xcframework/ios-arm64-simulator/BaiduSDKs.a
+
+# ===== 运行时数据 / 敏感信息 =====
+.workbuddy-ai/
+.env
+.env.local
+keys/
+data/
+*.db
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+.venv-local/
+.venv313/
+venv/
+.pytest_cache/
+.pytest_tmp/
+
+# ===== IDE / AI 工具运行时 =====
+.vscode/
+.idea/
+.omc/
+.claude/
+.trae/
+.superpowers/
+
+# ===== 归档包 =====
+归档.zip
+*.zip

@@ -31,7 +31,7 @@ public struct WeeklyPlanDisplay {
 public struct PaywallPlanCopy: Equatable {
     public let title: String            // 卡标题：「新人优惠首周」/「周会员」
     public let subtitle: String         // 卡说明：「之后¥58/周，自动续费」
-    public let price: String            // 价格大字：「首周 5.8」/「¥58」
+    public let price: String            // 价格大字：「¥5.8」/「¥58」
     public let tag: String?             // 角标（nil = 不显示）
 }
 
@@ -124,9 +124,11 @@ public enum PaywallPlanCopyResolver {
         "之后 \(renewText)/周，自动续费"
     }
 
-    /// 【R-075-04】价格大字对齐原型：「首周 5.8」（不带货币符号，标题已含优惠语义）
+    /// 【2026-12-05 用户反馈】价格大字对齐：「¥5.8」——去「首周」前缀、加货币符号
+    /// （标题「首周优惠」已含首周语义）；试用套餐仍显示试用天数文案
     static func defaultPrice(isTrial: Bool, trialDays: Int, intro: String, renewText: String) -> String {
-        isTrial ? "免费试用\(trialDays)天" : "首周 \(intro.replacingOccurrences(of: "¥", with: "").replacingOccurrences(of: "￥", with: ""))"
+        let digits = intro.replacingOccurrences(of: "¥", with: "").replacingOccurrences(of: "￥", with: "")
+        return isTrial ? "免费试用\(trialDays)天" : "¥\(digits)"
     }
 
     static func defaultTag(isTrial: Bool) -> String? {
