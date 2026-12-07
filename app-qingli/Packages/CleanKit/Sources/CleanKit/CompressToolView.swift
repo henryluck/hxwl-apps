@@ -24,6 +24,10 @@ public struct CompressToolView: View {
 
     /// 1205 需求1：inline=true 时由宿主注入的顶部内容（照片/视频分段切换器）
     var header: AnyView? = nil
+    /// 1207 修复「开始压缩按钮被一级 Tab 的 ProtoTabBar 盖住」：inline=true 时宿主传
+    /// TabBar 占位高度（56pt 条 + 10pt 上padding + 34pt 底部安全区 = 100），
+    /// 底部按钮与滚动内容相应上抬/预留；二级页传 0（默认）行为不变。
+    var bottomBarInset: CGFloat = 0
 
     enum Strength: String, CaseIterable {
         case light = "轻度压缩"
@@ -93,11 +97,13 @@ public struct CompressToolView: View {
     }
 
     public init(mode: Mode, pay: (any QingliPayService)? = nil,
-                inline: Bool = false, header: AnyView? = nil) {
+                inline: Bool = false, header: AnyView? = nil,
+                bottomBarInset: CGFloat = 0) {
         self.mode = mode
         self.pay = pay
         self.inline = inline
         self.header = header
+        self.bottomBarInset = bottomBarInset
     }
 
     public var body: some View {
@@ -116,14 +122,21 @@ public struct CompressToolView: View {
                     } else {
                         estimateCard
                         pickedList
-                    }
-                    if working {
-                        progressCard
+                        // 1207：开始压缩按钮移入滚动内容，跟随页面滚动（位于已选预览下方）；
+                        // 空态（未选媒体）不显示按钮；完成页有独立 overlay。
+                        if working {
+                            progressCard
+                        }
+                        if done == nil {
+                            CleanPrimaryButton(workButtonTitle, enabled: canStart) { start() }
+                                .padding(.top, 4)
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 110)
+                // 底部留白：一级 Tab 时给 ProtoTabBar（overlay 不进 safe area，需手动避让）
+                .padding(.bottom, 24 + bottomBarInset)
             }
         }
         .navigationTitle(mode.rawValue)
@@ -132,15 +145,9 @@ public struct CompressToolView: View {
         .toolbarColorScheme(.light, for: .navigationBar)
         // 1205 需求1：一级 Tab 嵌入时隐藏系统导航栏（宿主自绘标题）
         .navigationBarHidden(inline)
-        .safeAreaInset(edge: .bottom) {
-            // 完成页有自己的「保留/删除原始照片」按钮 → 底部操作按钮隐藏
-            if done == nil {
-                CleanPrimaryButton(workButtonTitle, enabled: canStart) { start() }
-                    .padding(.horizontal, 40)
-                    .padding(.vertical, 12)
-                    .background(Color.white.opacity(0.96))
-            }
-        }
+        // 1207：开始压缩按钮已移入滚动内容（已选预览下方、随页滚动），
+        // 且未选媒体时不显示——safeAreaInset 固定底栏方案废弃，避免按钮被
+        // 一级 Tab 的 ProtoTabBar 盖住（TabBar overlay 高度不进 safe area）。
         .sheet(item: $pickerToken) { token in
             MediaPickerSheet(isVideo: token.isVideo) { items in
                 // row48修复：取消选择（items 为空）时不清空已有选择，
@@ -281,6 +288,9 @@ public struct CompressToolView: View {
         pickerToken = PickerToken(isVideo: mode == .video)
     }
 
+    /// 1207 二版对齐原型：白卡片内**垂直居中**，从上到下：
+    /// 图标 → 提示语 → 绿底白字「+添加视频/照片」按钮；卡片拉高。
+    /// （卡片外不再有任何提示语。）
     private var addCard: some View {
         Button {
             // 需求3：未开启相册权限 → 提示弹窗引导去设置（不静默请求）
@@ -292,26 +302,51 @@ public struct CompressToolView: View {
             presentPicker()
         } label: {
             CleanCard {
-                VStack(spacing: 0) {
-                    HStack {
-                        Text(mode == .video ? "添加视频" : "添加照片")
-                            .font(.system(size: 15))
-                            .foregroundStyle(Color(hex: "6B7078"))
-                        Spacer()
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 14)
-                    // Bug表r31+需求3：添加区域整体加大，加号水平垂直居中（标题只占顶部，加号独占剩余空间居中）
-                    Image(systemName: "plus")
-                        .font(.system(size: 40, weight: .light))
-                        .foregroundStyle(Color(hex: "B9BDC4"))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .frame(minHeight: 250)
+                VStack(spacing: 18) {
+                    addRegionIcon
+                    Text(mode == .video
+                         ? "请先选择视频后进行压缩，节省更多手机空间"
+                         : "请先选择照片后进行压缩，节省更多手机空间")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color(hex: "666666"))
+                        .multilineTextAlignment(.center)
+                    // 绿底白字按钮（原型同款：全宽胶囊，高约52pt）
+                    Text("+\(mode == .video ? "添加视频" : "添加照片")")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(
+                            Capsule().fill(CleanPalette.green)
+                        )
+                        .padding(.horizontal, 24)
                 }
-                .frame(minHeight: 310)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 56)
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier(mode == .video ? "compress.addVideo" : "compress.addPhoto")
+    }
+
+    /// 添加区中央图标：视频模式灰色圆角矩形 + 播放三角（原型灰块）；照片模式灰色照片块
+    private var addRegionIcon: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(hex: "C0C0C0"))
+            if mode == .video {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(Color.white)
+            } else {
+                Image(systemName: "photo")
+                    .font(.system(size: 26))
+                    .foregroundStyle(Color.white)
+            }
+        }
+        .frame(width: 88, height: 72)
     }
 
     // MARK: - 预估卡
@@ -383,26 +418,27 @@ public struct CompressToolView: View {
                         .contentShape(Rectangle())
                         .accessibilityIdentifier("compress.repick")
                 }
-                // Bug表r32：已选内容大图居中展示——单张大图（宽撑满、高 320），
-                // 多张横向滑动逐张查看（TabView 页签式居中翻页），不再 64pt 小缩略图条
+                // Bug表r32：已选内容大图居中展示——单张大图（宽撑满），
+                // 多张横向滑动逐张查看（TabView 页签式居中翻页）。
+                // 1207 需求：预览高度 320→200，压缩按钮不用滚动就在首屏可见。
                 if picked.count == 1, let only = picked.first {
                     AssetThumb(assetID: only.id, isVideo: only.isVideo)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 320)
+                        .frame(height: previewHeight)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else {
                     TabView(selection: $pickedPage) {
                         ForEach(Array(picked.enumerated()), id: \.element.id) { idx, item in
                             AssetThumb(assetID: item.id, isVideo: item.isVideo)
                                 .frame(maxWidth: .infinity)
-                                .frame(height: 320)
+                                .frame(height: previewHeight)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 .tag(idx)
                                 .padding(.horizontal, 2)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .automatic))
-                    .frame(height: 320)
+                    .frame(height: previewHeight)
                 }
             }
             .padding(14)
@@ -413,6 +449,10 @@ public struct CompressToolView: View {
         // 需求：进度条样式与照片修复页一致（ToolProgress：白底胶囊 + 绿色进度 + 滑动圆点 + 状态文案）
         ToolProgress(value: progressValue, label: "正在压缩…")
     }
+
+    /// 1207：已选媒体预览高度。320 → 200，让「开始压缩」按钮在选中媒体后
+    /// 无需滚动即可见（强度卡 + 预估卡 + 200pt 预览 + 按钮合计在首屏内）。
+    private var previewHeight: CGFloat { 200 }
 
     // MARK: - 执行
 

@@ -18,7 +18,7 @@ public enum NavTab: String, CaseIterable, Identifiable {
     public var title: String {
         switch self {
         case .navigate: return "导航"
-        case .compass: return "罗盘"
+        case .compass: return "指南针"
         case .altitude: return "海拔"
         case .weather: return "天气"
         case .arwalk: return "AR导航"

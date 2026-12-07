@@ -108,7 +108,10 @@ struct QingliCompressHomeView: View {
             CompressToolView(mode: mode == .photo ? .photo : .video,
                              pay: pay,
                              inline: true,
-                             header: AnyView(modeSwitcher))
+                             header: AnyView(modeSwitcher),
+                             // 1207：一级 Tab 页外层 ProtoTabBar 高度（56+10+34），
+                             // 底部「开始压缩」按钮与滚动内容需避让，否则被 TabBar 盖住
+                             bottomBarInset: 100)
                 .id(mode.rawValue)
         }
         .navigationBarHidden(true)

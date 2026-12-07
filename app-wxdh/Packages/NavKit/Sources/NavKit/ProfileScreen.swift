@@ -112,8 +112,8 @@ struct ProfileScreen: View {
                     Text(model.isUnlocked ? "会员已生效" : "尚未开通会员")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(NavTheme.ink)
-                    Text(model.isUnlocked ? "导航、罗盘、海拔与天气预报已解锁"
-                                          : "解锁目的地检索、路线导航、周边与完整罗盘")
+                    Text(model.isUnlocked ? "导航、指南针、海拔与天气预报已解锁"
+                                          : "解锁目的地检索、路线导航、周边与完整指南针")
                         .font(.system(size: 12))
                         .foregroundStyle(NavTheme.inkSoft)
                         .fixedSize(horizontal: false, vertical: true)

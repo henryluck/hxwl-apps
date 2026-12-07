@@ -132,14 +132,18 @@ final class FourItemsVerifyTests: XCTestCase {
             sleep(1)
         }
 
-        // ---- 需求3：压缩页添加区域尺寸（1205：压缩独立 Tab，入口 tab.压缩）----
+        // ---- 需求3：压缩页添加区域尺寸（1205：压缩独立 Tab，入口 tab.压缩；
+        //  1207 二版布局 = 图标+提示语+绿底「+添加照片」按钮的居中卡片）----
         if app.buttons["tab.压缩"].waitForExistence(timeout: 4) {
             app.buttons["tab.压缩"].tap()
             sleep(2)
             let add = app.buttons["compress.addPhoto"]
             if add.waitForExistence(timeout: 4) {
                 let f = add.frame
-                XCTAssertGreaterThan(f.height, 300, "添加照片区域高度应 >300pt（加大后）")
+                // 新布局卡片（图标72+提示语+按钮52+padding）≈260pt；未选媒体时无「开始压缩」
+                XCTAssertGreaterThan(f.height, 250, "添加照片卡片高度应 >250pt（1207 居中布局）")
+                XCTAssertFalse(app.buttons["开始压缩"].exists,
+                               "未选媒体时不应显示「开始压缩」按钮")
                 snap("v1-压缩添加区（\(Int(f.width))x\(Int(f.height))）")
             }
         }

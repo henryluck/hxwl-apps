@@ -7,7 +7,7 @@ public enum NavPlugin: AppPlugin {
         id: "nav_kit",
         name: "卫星导航",
         version: "1.0.0",
-        summary: "真实地图导航、周边检索、罗盘、海拔与天气",
+        summary: "真实地图导航、周边检索、指南针、海拔与天气",
         minIOS: "16.0",
         needsWidgetExtension: false,
         tabTitle: "导航",

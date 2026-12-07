@@ -395,15 +395,23 @@ struct WeatherScreen: View {
         .frame(minHeight: 150, alignment: .top)
     }
 
-    /// 原型 gentle-hour：时间 16pt 灰绿 / 图标绿色 / 温度 20pt medium 深墨色
+    /// 原型 gentle-hour：时间 16pt 灰绿 / 图标绿色 / 温度 20pt medium 深墨色。
+    /// 【2026-12-07 用户反馈】不同天气图标（阴/雨/风等 SF Symbol）字形高度不一，
+    /// 图标行实际高度随字形浮动 → 同行图标偏行、下面温度行错位。
+    /// 修法：图标固定 30pt 高的容器居中（字形缩到 22pt 留余量），行高恒定，
+    /// 整列时间/图标/温度三行严格对齐。
     private func hourCell(label: String, code: Int, temp: Double) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             Text(label)
                 .font(.system(size: 16))
                 .foregroundStyle(Color(hex: "615E58"))
-            Image(systemName: WeatherCode.icon(code))
-                .font(.system(size: 24))
-                .foregroundStyle(Color(hex: "159A67"))
+            Color.clear
+                .frame(height: 30)
+                .overlay {
+                    Image(systemName: WeatherCode.icon(code))
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color(hex: "159A67"))
+                }
             Text(String(format: "%.0f°", temp))
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(Color(hex: "302E2B"))

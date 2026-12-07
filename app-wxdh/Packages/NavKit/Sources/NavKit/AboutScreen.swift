@@ -18,7 +18,7 @@ struct AboutScreen: View {
                 hero
                 featuresCard
                 companyCard
-                Text("本应用提供卫星地图定位、罗盘方位与出行天气服务，"
+                Text("本应用提供卫星地图定位、指南针方位与出行天气服务，"
                      + "数据仅用于功能呈现，请遵守当地法律法规使用。")
                     .font(.system(size: 11))
                     .foregroundStyle(NavTheme.inkMute)
@@ -70,7 +70,7 @@ struct AboutScreen: View {
                 .foregroundStyle(NavTheme.ink)
             ForEach(
                 [("map.fill", "卫星地图与路线导航", "目的地检索，驾车/步行/骑行多路线"),
-                 ("safari.fill", "完整罗盘", "真实方位、真北/磁北、经纬度"),
+                 ("safari.fill", "完整指南针", "真实方位、真北/磁北、经纬度"),
                  ("mountain.2.fill", "实时海拔", "垂直精度与海拔记录"),
                  ("cloud.sun.fill", "出行天气", "实况、24 小时与 7 天预报")],
                 id: \.0

@@ -23,6 +23,24 @@ final class VideoCompressVerifyTests: XCTestCase {
         }
 
         _ = app.buttons["home.primaryAction"].waitForExistence(timeout: 12)
+        // 1205：归因门 3s 超时会补弹订阅墙/挽留页，循环清干净（与其他用例同口径）
+        let size = app.frame.size
+        for _ in 0..<3 {
+            if app.buttons["flashSale.close"].waitForExistence(timeout: 2) {
+                app.buttons["flashSale.close"].tap()
+                sleep(2)
+                continue
+            }
+            if app.staticTexts["会员权益"].exists || app.buttons["立即解锁权益"].exists {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 35.0 / size.width,
+                                                              dy: 80.0 / size.height)).tap()
+                sleep(2)
+                let later = app.buttons["我再想想"]
+                if later.waitForExistence(timeout: 4) { later.tap(); sleep(2) }
+                continue
+            }
+            break
+        }
         sleep(10)
 
         // 1205：进压缩 Tab（独立一级 Tab）
@@ -56,9 +74,9 @@ final class VideoCompressVerifyTests: XCTestCase {
         sleep(2)
         snap("t2-视频压缩页")
 
-        // 添加视频（PHPicker 系统面板：视频网格第一个单元格在左上角，
-        // PHPicker 内容不在 accessibility 树的 cells 里 → 按坐标点击）
-        let add = app.staticTexts["添加视频"]
+        // 添加视频（1207：入口文字变为卡片内"+添加视频"，直接点卡片标识）
+        let add = app.buttons["compress.addVideo"]
+        if !add.exists { let t = app.staticTexts["+添加视频"]; if t.exists { } }
         if add.waitForExistence(timeout: 4) {
             add.tap()
             sleep(3)

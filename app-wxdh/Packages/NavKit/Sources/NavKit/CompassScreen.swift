@@ -36,7 +36,7 @@ struct CompassScreen: View {
 
     enum Style: String, CaseIterable {
         case classic, fun
-        var title: String { self == .classic ? "传统罗盘" : "趣味主题" }
+        var title: String { self == .classic ? "传统指南针" : "趣味主题" }
     }
 
     private var heading: Double? { location.heading }
@@ -108,7 +108,7 @@ struct CompassScreen: View {
 
     private var titleBar: some View {
         HStack {
-            Text("罗盘")
+            Text("指南针")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Color(hex: "193E30"))
             Spacer()
@@ -157,7 +157,7 @@ struct CompassScreen: View {
 
                     // 正文三段（原型 help-body：首段大字深色，后两段小字灰色）
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("传统罗盘用于辨认手机朝向。趣味主题展示民俗日历中的方位，两者含义不同。")
+                        Text("传统指南针用于辨认手机朝向。趣味主题展示民俗日历中的方位，两者含义不同。")
                             .font(.system(size: 17, weight: .medium))
                             .foregroundStyle(Color(hex: "22392E"))
                             .lineSpacing(6)
@@ -412,7 +412,7 @@ struct CompassScreen: View {
             // 挂锁图标（原型 lucide lock-keyhole：锁体 + 锁孔 + 弓形提手）
             LockKeyholeIcon()
                 .frame(width: 34, height: 34)
-            Text("开启完整罗盘体验")
+            Text("开启完整指南针体验")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Color(hex: "386E4D"))
             Text("传统定向 · 趣味主题")
@@ -422,7 +422,7 @@ struct CompassScreen: View {
             Button {
                 _ = model.requireMembership()
             } label: {
-                Text("开通会员查看罗盘")
+                Text("开通会员查看指南针")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -443,10 +443,10 @@ struct CompassScreen: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("校准罗盘")
+                    Text("校准指南针")
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(Color(hex: "193E30"))
-                    Text("将设备画「8」字缓慢转动 3-5 圈，远离磁铁、金属与电子设备，然后回到罗盘查看方位。")
+                    Text("将设备画「8」字缓慢转动 3-5 圈，远离磁铁、金属与电子设备，然后回到指南针查看方位。")
                         .font(.system(size: 15))
                         .foregroundStyle(Color(hex: "54705B"))
                         .lineSpacing(4)
@@ -574,7 +574,7 @@ struct CompassScreen: View {
 
     private var lunarSummary: String {
         let shan = shanName(heading)
-        return "今日二十四山当值「\(shan)」，方位以罗盘实时读数为参照。"
+        return "今日二十四山当值「\(shan)」，方位以指南针实时读数为参照。"
     }
 }
 
@@ -688,7 +688,7 @@ struct TraditionalCompassDial: View {
             }
         }
         .frame(width: 300, height: 300)
-        .accessibilityLabel(valid ? "罗盘，当前朝向\(Int(heading ?? 0))度" : "罗盘，等待校准")
+        .accessibilityLabel(valid ? "指南针，当前朝向\(Int(heading ?? 0))度" : "指南针，等待校准")
     }
 
     private func compassLabel(_ text: String, offset: CGSize, color: Color) -> some View {
