@@ -346,18 +346,23 @@ public struct CleanPrimaryButton: View {
     }
 }
 
-// MARK: - 清理按钮「扫光」动效（11-24 深夜需求：只留扫光，呼吸已按要求去掉）
+// MARK: - 清理按钮「扫光」动效（11-24 深夜需求：只留扫光，呼吸已按要求去掉；
+//        12-08 需求：扫光为竖向长方形宽光条（16% 宽、1.1s 提速），
+//        呼吸缩放加大到 1.04）
 
-/// 首页清理按钮扫光：高光带周期性从左向右掠过，按钮本身不动。
+/// 首页清理按钮扫光：竖向宽光条周期性从左向右掠过，按钮本身不动。
 /// 实现要点（此前踩过的坑，别改回去）：
 /// - **必须用 Canvas + TimelineView 纯绘制**：不能换回 overlay + LinearGradient +
 ///   offset 子视图——光带子视图会被并进按钮的 accessibilityFrame，
 ///   HomeButtonStaticTests 抓到过 minX 漂 245pt（=光带 ±0.75×按钮宽的摆幅）；
 /// - Canvas 无子视图，不参与布局与 accessibility 计算；
+/// - 12-08 定稿：单条竖向长方形宽光条（宽 16%），不旋转斜切，速度 1.1s；
+///   （当日先试过「两条窄光条」，用户看后要求改回单条加宽提速）；
 /// - 裁剪用本按钮同款圆角 r26；
 /// - allowsHitTesting(false) 不挡点击。
 /// 呼吸模式：
-/// - `.scale`：缩放 1.02（授权态「一键智能清理」沿用 row67 的效果）；
+/// - `.scale`：缩放 1.04（授权态「一键智能清理」沿用 row67 的效果，
+///   12-08 应用户要求从 1.02 加大）；
 /// - `.brightness`：亮度明暗交替（尺寸不动）；
 /// - `.none`：无呼吸（11-26 三次反馈：无权限态按钮任何呼吸都被感知为
 ///   「大幅度上下来回移动」，彻底去掉，只留扫光）。
@@ -376,33 +381,31 @@ public struct CleanBreathGlowEffect: ViewModifier {
     @State private var pulsing = false
 
     public func body(content: Content) -> some View {
-        // 扫光：斜向高光带左→右掠过（一个来回 2.4s），纯绘制不影响布局
+        // 扫光（12-08 三次调整）：单条竖向长方形宽光条，从左向右掠过，
+        // 速度加快（1.1s 一个来回）。纯绘制不影响布局。
         let swept = content.overlay(
             TimelineView(.animation) { timeline in
                 Canvas { context, size in
-                    let period = 2.4
+                    let period = 1.1
                     let t = timeline.date.timeIntervalSinceReferenceDate
                         .truncatingRemainder(dividingBy: period) / period   // 0..1
-                    let bandWidth = size.width * 0.55
-                    // 斜切感：绕中心旋转 -18°（光带斜向扫过）
-                    context.translateBy(x: size.width / 2, y: size.height / 2)
-                    context.rotate(by: .degrees(-18))
-                    context.translateBy(x: -size.width / 2, y: -size.height / 2)
-                    // 旋转后覆盖全高的竖向光带，横向从左侧带外滑到右侧带外
-                    // （行程放宽 ±bandWidth，保证首尾都在裁剪区外，无起止跳变）
-                    let travel = size.width + 3 * bandWidth
-                    let x = -1.5 * bandWidth + travel * CGFloat(t)
-                    let band = CGRect(x: x, y: -size.height,
-                                      width: bandWidth, height: size.height * 3)
+                    // 竖向长方形：宽约为按钮宽 16%，高贯穿全按钮
+                    let barWidth = size.width * 0.16
+                    // 从左侧带外滑到右侧带外
+                    // （行程放宽 ±barWidth，保证首尾都在裁剪区外，无起止跳变）
+                    let travel = size.width + 3 * barWidth
+                    let x = -1.5 * barWidth + travel * CGFloat(t)
+                    let bar = CGRect(x: x, y: 0,
+                                     width: barWidth, height: size.height)
                     let clip = Path(roundedRect: CGRect(origin: .zero, size: size),
                                     cornerRadius: 26, style: .continuous)
                     context.clip(to: clip)
                     context.fill(
-                        Path(band),
+                        Path(bar),
                         with: .linearGradient(
                             Gradient(colors: [.clear, .white.opacity(0.45), .clear]),
-                            startPoint: CGPoint(x: band.minX, y: 0),
-                            endPoint: CGPoint(x: band.maxX, y: 0))
+                            startPoint: CGPoint(x: bar.minX, y: 0),
+                            endPoint: CGPoint(x: bar.maxX, y: 0))
                     )
                 }
             }
@@ -411,7 +414,7 @@ public struct CleanBreathGlowEffect: ViewModifier {
 
         // row67：授权态加回呼吸缩放（用户要求「一键智能清理按钮没有缩放动态」）。
         // scaleEffect 是绘制级变换：不改布局 frame、无子视图、accessibilityFrame 不变。
-        // 幅度 1.02 与订阅墙按钮一致。
+        // 12-08：幅度从 1.02 加大到 1.04（用户要求「大小动画再明显一点」）。
         // 11-26 三次反馈教训：无权限态按钮任何呼吸（缩放/亮度）都被感知为「上下
         // 移动」；且 .animation(repeatForever) 在扫描指示器切换布局的同一事务里
         // 会把动画泄漏到按钮 position 上，产生大幅振荡——所以 .none 模式下
@@ -419,7 +422,7 @@ public struct CleanBreathGlowEffect: ViewModifier {
         switch breathingMode {
         case .scale:
             return AnyView(swept
-                .scaleEffect(pulsing ? 1.02 : 1.0)
+                .scaleEffect(pulsing ? 1.04 : 1.0)
                 .animation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true),
                            value: pulsing)
                 .onAppear { pulsing = true })
