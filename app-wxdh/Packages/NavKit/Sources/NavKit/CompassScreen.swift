@@ -88,6 +88,11 @@ struct CompassScreen: View {
             }
         }
         .onAppear {
+            #if DEBUG
+            // 联调/截图：debug.compassNoLocation=1 时不触发权限请求与 heading 更新
+            //（模拟器 TCC grant 对新装包不生效，权限弹窗会盖住表盘无法截图验证布局）
+            if UserDefaults.standard.bool(forKey: "debug.compassNoLocation") { return }
+            #endif
             // 罗盘 heading 依赖 WhenInUse 权限：notDetermined 时先触发系统弹窗，
             // 否则 startUpdatingHeading 永远不回调（"原地转圈方向不动"的根因之一）
             if location.authState == .notDetermined {
@@ -419,17 +424,8 @@ struct CompassScreen: View {
                 .font(.system(size: 16))
                 .foregroundStyle(Color(hex: "526E61"))
                 .padding(.bottom, 8)
-            Button {
-                _ = model.requireMembership()
-            } label: {
-                Text("开通会员查看指南针")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 54)
-                    .background(Color(hex: "087F5B"), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            }
-            .buttonStyle(.plain)
+            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
+            MemberUnlockButton { _ = model.requireMembership() }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 46)
@@ -608,43 +604,48 @@ struct TraditionalCompassDial: View {
 
     var body: some View {
         ZStack {
-            // 白底圆 + 描边
+            // 白底大圆 + 描边（外扩到 r148：外环整圈留给方位字，刻度收进盘面内圈，
+            // 刻度与文字不再同环相压——2026-12-07 用户反馈）
             Circle()
                 .fill(Color.white)
                 .overlay(Circle().stroke(Color(hex: "E0EADF"), lineWidth: 1))
-                .frame(width: 242, height: 242)   // r121
+                .frame(width: 296, height: 296)   // r148
 
-            // 内虚线圈 r100
+            // 内虚线圈 r92（刻度环内侧留白用）
             Circle()
                 .stroke(Color(hex: "E6EEE2"), style: StrokeStyle(lineWidth: 1, dash: [2, 7]))
-                .frame(width: 200, height: 200)
+                .frame(width: 184, height: 184)
 
             // 【旋转层】刻度 + 四正方位字 + 十字线随 heading 反向旋转
             Group {
-                // 40 刻度：rotate(t*9)，长刻度 v13 / 短刻度 v6；0 号刻度橙色（北）
+                // 40 刻度：rotate(t*9)，收进内圈 r100-116（长 16 / 短 7），
+                // 与文字环（r≥127）间隙 ≥11pt，刻度不再贴字；0 号刻度橙色（北）
                 ForEach(0..<40, id: \.self) { tick in
                     Capsule()
                         .fill(tick == 0 ? Color(hex: "D48E32") : Color(hex: "8CA893"))
                         .frame(width: tick % 5 == 0 ? 2 : 1,
-                               height: tick % 5 == 0 ? 13 : 6)
-                        .offset(y: -143.5 + (tick % 5 == 0 ? 6.5 : 3))
+                               height: tick % 5 == 0 ? 16 : 7)
+                        .offset(y: tick % 5 == 0 ? -108 : -112.5)
                         .rotationEffect(.degrees(Double(tick) * 9))
                 }
 
-                // 四正方位字：北上 东右 南下 西左（17pt，北橙其余青灰）
+                // 四正方位字：北上 东右 南下 西左（17pt，北橙其余青灰）。
+                // 【2026-12-07 用户反馈】字头恒正：字随盘公转到位后反向自转
+                // （offset 先公转定位，rotationEffect(-dialAngle) 绕字心抵消盘角），
+                // 盘面怎么转「东南西北」四个字都是立正的
                 Group {
-                    compassLabel("北", offset: CGSize(width: 0, height: -139), color: Color(hex: "A96320"))
-                    compassLabel("东", offset: CGSize(width: 139, height: 0), color: Color(hex: "597461"))
-                    compassLabel("南", offset: CGSize(width: 0, height: 139), color: Color(hex: "597461"))
-                    compassLabel("西", offset: CGSize(width: -139, height: 0), color: Color(hex: "597461"))
+                    compassLabel("北", offset: CGSize(width: 0, height: -137), color: Color(hex: "A96320"))
+                    compassLabel("东", offset: CGSize(width: 137, height: 0), color: Color(hex: "597461"))
+                    compassLabel("南", offset: CGSize(width: 0, height: 137), color: Color(hex: "597461"))
+                    compassLabel("西", offset: CGSize(width: -137, height: 0), color: Color(hex: "597461"))
                 }
 
-                // 十字细线
+                // 十字细线（缩到 r88：完全在刻度环内侧）
                 Path { p in
-                    p.move(to: CGPoint(x: 150, y: 16))
-                    p.addLine(to: CGPoint(x: 150, y: 284))
-                    p.move(to: CGPoint(x: 16, y: 150))
-                    p.addLine(to: CGPoint(x: 284, y: 150))
+                    p.move(to: CGPoint(x: 62, y: 150))
+                    p.addLine(to: CGPoint(x: 238, y: 150))
+                    p.move(to: CGPoint(x: 150, y: 62))
+                    p.addLine(to: CGPoint(x: 150, y: 238))
                 }
                 .stroke(Color(hex: "E0ECE3"), lineWidth: 1)
                 .frame(width: 300, height: 300)
@@ -691,11 +692,15 @@ struct TraditionalCompassDial: View {
         .accessibilityLabel(valid ? "指南针，当前朝向\(Int(heading ?? 0))度" : "指南针，等待校准")
     }
 
+    /// 方位字：offset 公转定位 + 绕自身反向自转 = 字头恒正（盘转字不歪）。
+    /// 修饰顺序即几何顺序：offset 先把字移到方位点，rotationEffect 默认绕字心旋转，
+    /// -dialAngle 精确抵消外层 Group 的盘面角。
     private func compassLabel(_ text: String, offset: CGSize, color: Color) -> some View {
         Text(text)
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(color)
             .offset(offset)
+            .rotationEffect(.degrees(-dialAngle))
     }
 }
 

@@ -132,8 +132,8 @@ targets:
         PRODUCT_NAME: "wxdh"
         TARGETED_DEVICE_FAMILY: 1
         SWIFT_VERSION: "5.9"
-        MARKETING_VERSION: "1.0.4"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "1.0.5"
+        CURRENT_PROJECT_VERSION: "6"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 广点通转化 SDK：GDT 2.1.4 fat 库 arm64 切片是设备专用（legacy 平台标记，
         # 新链接器在 arm64 模拟器上拒链）→ **仅真机构建**启用 SDK（module import +
@@ -161,3 +161,4 @@ targets:
           # 缺失时所有 #if DEBUG 代码被裁掉，SIMCTL_CHILD 环境变量入口静默失效（README 有教训记录）
           ONLY_ACTIVE_ARCH: 'YES'
           ENABLE_TESTABILITY: 'YES'
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: 'DEBUG'

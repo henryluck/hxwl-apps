@@ -11,14 +11,44 @@ struct NearbyListView: View {
             header
             categoryBar
             Divider().overlay(NavTheme.line)
-            list
+            if model.isUnlocked {
+                list
+            } else {
+                // v0.36.2 需求「导航模块不同类型地点」解锁入口（原型 nearby-category-state）：
+                // 未解锁显示分类图标 + 「查找周边{分类名}」+ 统一「立即解锁」按钮，
+                // 不再静默弹订阅页。切分类时门控页文案随之更新。
+                lockedState
+            }
         }
         .background(NavTheme.bg)
         .task {
-            if model.nearbyPlaces.isEmpty, !model.nearbyLoading {
+            if model.isUnlocked, model.nearbyPlaces.isEmpty, !model.nearbyLoading {
                 await model.loadNearbyPage(reset: true)
             }
         }
+    }
+
+    /// 未解锁门控页（原型 nearby-category-state：图标 + 标题 + 统一解锁按钮）
+    private var lockedState: some View {
+        VStack(spacing: 14) {
+            Spacer(minLength: 8)
+            Image(systemName: model.nearbyCategory?.icon ?? "location.magnifyingglass")
+                .font(.system(size: 33))
+                .foregroundStyle(Color(hex: "3E7A5C"))
+            Text("查找周边\(model.nearbyCategory?.title ?? "地点")")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color(hex: "244737"))
+            Text("开通会员后可查找周边\(model.nearbyCategory?.title ?? "地点")与详情")
+                .font(.system(size: 15))
+                .foregroundStyle(Color(hex: "6B7E72"))
+                .padding(.bottom, 10)
+            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
+            MemberUnlockButton { _ = model.requireMembership() }
+                .padding(.horizontal, 24)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 20)
     }
 
     private var header: some View {
@@ -79,8 +109,13 @@ struct NearbyListView: View {
                 HStack(spacing: 8) {
                     ForEach(NearbyCategory.allCases) { category in
                         Button {
-                            guard model.requireMembership() else { return }
-                            model.openNearby(category)
+                            // 【v0.36.2】未解锁时切分类只更新门控页文案（不再弹订阅页）；
+                            // 已解锁正常打开分类。
+                            if model.isUnlocked {
+                                model.nearbyCategory = category
+                            } else {
+                                model.openNearby(category)
+                            }
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: category.icon)

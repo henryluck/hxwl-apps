@@ -58,8 +58,11 @@ public struct CompressToolView: View {
     // 「重新选择」点了没反应）——isPresented 已复位但 UIKit presentation 层
     // 不同步，SwiftUI 拒绝再次呈现。item-based 每次 new token 强制重新呈现。
     @State private var pickerToken: PickerToken?
+    /// 1207 四修：上一个选择器 sheet 关闭完成的时刻——presentPicker 用它做
+    /// 呈现冷却（dismiss 动画未走完时新呈现请求会被 UIKit 静默丢弃）
+    @State private var lastPickerCloseAt: Date?
     @State private var picked: [PickedItem] = []
-    @State private var pickedPage = 0      // r32：多选大图轮播页码
+    @State private var pickedPageID: String?   // 多选轮播当前页（资产 id；scrollPosition 用）
     @State private var working = false
     @State private var progressValue: Double = 0
     @State private var done: DoneState?
@@ -94,6 +97,9 @@ public struct CompressToolView: View {
     struct PickerToken: Identifiable, Equatable {
         let id = UUID()
         let isVideo: Bool
+        /// 1207：重新选择时回显的已选资产 id（相册内勾选态）。
+        /// 只带相册资产（file:// 临时项无法在相册网格回显，忽略）。
+        var preselectedIDs: [String] = []
     }
 
     public init(mode: Mode, pay: (any QingliPayService)? = nil,
@@ -118,6 +124,7 @@ public struct CompressToolView: View {
                     }
                     strengthCard
                     if picked.isEmpty {
+                        // 1207：空态白框加高填充页面，提示内容框内居中（见 addCard）。
                         addCard
                     } else {
                         estimateCard
@@ -149,14 +156,27 @@ public struct CompressToolView: View {
         // 且未选媒体时不显示——safeAreaInset 固定底栏方案废弃，避免按钮被
         // 一级 Tab 的 ProtoTabBar 盖住（TabBar overlay 高度不进 safe area）。
         .sheet(item: $pickerToken) { token in
-            MediaPickerSheet(isVideo: token.isVideo) { items in
-                // row48修复：取消选择（items 为空）时不清空已有选择，
-                // 只在用户确实选了新照片时才替换。
-                if !items.isEmpty {
+            // 1207：自建相册选择器替换系统 PHPicker——iOS 26.1+ 系统预选勾选
+            // 不显示（论坛 thread/807678 系统级 bug）+ 不传 photoLibrary 时
+            // 系统不给 assetIdentifier（首次选中全是临时项无法回显），回显需求
+            // 在系统选择器上无法实现。自建网格回显/取消选中完全可控。
+            QingliMediaPicker(isVideo: token.isVideo,
+                              preselectedIDs: token.preselectedIDs) { items in
+                // 确认：以勾选结果替换已选。空结果 + 带回显进入 = 用户取消全部
+                // 勾选，语义是「清空已选」，允许；空结果 + 无回显 = 没选东西，
+                // 保持现状（row48）。
+                if !items.isEmpty || !token.preselectedIDs.isEmpty {
                     picked = items
-                    pickedPage = 0   // 重置轮播页码，从第一张开始
+                    pickedPageID = items.first?.id   // 重置轮播到第一张
                 }
+            } onCancel: {
+                // 取消：不动已选（row48 语义）
             }
+            // sheet 完全关闭（动画走完）时记录时刻，供下次呈现做冷却
+            // （item-based sheet 的 onDismiss 在 dismissal 完成后调用）
+        }
+        .onChange(of: pickerToken) { token in
+            if token == nil { lastPickerCloseAt = Date() }
         }
         .onChange(of: done) { d in
             if d != nil { working = false }
@@ -265,44 +285,76 @@ public struct CompressToolView: View {
 
     // MARK: - 添加卡
 
-    /// row48 三次修复：照片模式下「重新选择」仍偶发无响应（视频模式好的）。
-    /// 根因：照片模式的 MediaPickerSheet 回调里有 PHAsset 同步查询
-    /// （fileSize 信号量等待 ≤2s）——用户点「完成」dismiss sheet 动画期间，
-    /// 主线程被 fileSize 阻塞，sheet 的 dismissal 完成回调被推迟；
-    /// 此后立即设置新 pickerToken 呈现新 sheet，UIKit 的 presentation 层
-    /// 还持有上一个未完成的 dismiss 事务 → 新呈现请求被静默丢弃。
-    /// 修法：呈现前检查上一个 sheet 是否已完全关闭（pickerToken == nil
-    /// 表示已关闭）；从回调到用户点「重新选择」必然间隔 >0.5s，正常无感，
-    /// 仅在 dismiss 动画未完成时推迟一帧，消除呈现冲突。
+    /// 每次呈现用全新 PickerToken（id 唯一），保证 item-based sheet 必定重建。
+    /// 「取消一张后再次重新选择点不动」的真凶不是 sheet 呈现竞态，而是单选态
+    /// 预览 AssetThumb（GeometryReader）溢出预览框盖住了「重新选择」按钮——
+    /// 已在 previewThumb 里定高 + clipped + allowsHitTesting(false) 修掉。
+    /// 这里的短冷却仅作防御：连续快速点「完成」→「重新选择」时，避开
+    /// UIKit 尚未释放上一次 dismissal 事务的窗口。
     private func presentPicker() {
+        // 重新选择时把已选资产 id 带给选择器做回显（勾选态）。
+        // file:// 临时项（limited 权限兜底产物）在相册网格中无对应资产，跳过。
+        let preselected = picked.map { $0.id }.filter { !$0.hasPrefix("file://") }
+        let makeToken = { PickerToken(isVideo: self.mode == .video, preselectedIDs: preselected) }
         if pickerToken != nil {
-            // 上一个 sheet 还在屏幕上（理论不可达，防御）——先收起
-            // （CompressToolView 是 struct，闭包捕获拷贝即可，无 weak 语义）
+            // 上一个 sheet 还在屏幕上——先收起再延时补呈
             pickerToken = nil
-            let isVideo = (mode == .video)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                self.pickerToken = PickerToken(isVideo: isVideo)
+                self.pickerToken = makeToken()
             }
             return
         }
-        pickerToken = PickerToken(isVideo: mode == .video)
+        // 上一个 sheet 刚关闭不久（dismiss 动画未走完）：延时到动画结束后再呈现
+        if let closedAt = lastPickerCloseAt, Date().timeIntervalSince(closedAt) < 0.5 {
+            let remain = 0.5 - Date().timeIntervalSince(closedAt)
+            DispatchQueue.main.asyncAfter(deadline: .now() + remain + 0.1) {
+                self.pickerToken = makeToken()
+            }
+            return
+        }
+        pickerToken = makeToken()
     }
 
     /// 1207 二版对齐原型：白卡片内**垂直居中**，从上到下：
     /// 图标 → 提示语 → 绿底白字「+添加视频/照片」按钮；卡片拉高。
-    /// （卡片外不再有任何提示语。）
+    /// 1207 三版：白框最小高度 = 屏高 − 分段器 − 强度卡 − 留白（addCardMinHeight），
+    /// 撑满首屏剩余空间，提示内容在白框内垂直居中（Spacer 吸收富余高度）。
     private var addCard: some View {
         Button {
-            // 需求3：未开启相册权限 → 提示弹窗引导去设置（不静默请求）
-            let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-            guard status == .authorized || status == .limited else {
-                showAuthAlert = true
+            // UI 测试钩子：-uitest-photo-granted 直接放行（xcodebuild test 每次重装
+            // App 都会重置 TCC 授权，模拟器系统权限面板的自动化点击不可靠——
+            // 面板点完后 TCC 落库了但 App 回调时序仍收不到 authorized，反复弹
+            // 权限 alert 导致用例失败。与 -uitest-skip-onboarding 等钩子同口径。）
+            if ProcessInfo.processInfo.arguments.contains("-uitest-photo-granted") {
+                presentPicker()
                 return
             }
-            presentPicker()
+            // 需求3：权限分流——notDetermined（首次使用）直接请求系统授权弹窗，
+            // denied/restricted 才提示去设置；authorized/limited 直接进选择器。
+            // 1208 修正：此前 notDetermined 也弹「去设置」alert，首次使用者会被
+            // 误导跳系统设置（那里根本没有本 App 的权限开关可开）。
+            let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+            if status == .authorized || status == .limited {
+                presentPicker()
+                return
+            }
+            if status == .notDetermined {
+                PHPhotoLibrary.requestAuthorization(for: .readWrite) { newStatus in
+                    DispatchQueue.main.async {
+                        if newStatus == .authorized || newStatus == .limited {
+                            presentPicker()
+                        } else {
+                            showAuthAlert = true
+                        }
+                    }
+                }
+                return
+            }
+            showAuthAlert = true
         } label: {
             CleanCard {
                 VStack(spacing: 18) {
+                    Spacer(minLength: 0)
                     addRegionIcon
                     Text(mode == .video
                          ? "请先选择视频后进行压缩，节省更多手机空间"
@@ -320,15 +372,22 @@ public struct CompressToolView: View {
                             Capsule().fill(CleanPalette.green)
                         )
                         .padding(.horizontal, 24)
+                    Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity)
+                .frame(minHeight: addCardMinHeight)
                 .padding(.horizontal, 18)
-                .padding(.vertical, 56)
             }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(mode == .video ? "compress.addVideo" : "compress.addPhoto")
+    }
+
+    /// 空态白框最小高度：视口高 − 分段器(53+上边距) − 强度卡(约150) − 页面留白，
+    /// 让白框填满首屏剩余空间；小屏也不会低于内容自身高度（Spacer 弹性吸收）。
+    private var addCardMinHeight: CGFloat {
+        UIScreen.main.bounds.height - 53 - 24 - 150 - 40
     }
 
     /// 添加区中央图标：视频模式灰色圆角矩形 + 播放三角（原型灰块）；照片模式灰色照片块
@@ -419,26 +478,44 @@ public struct CompressToolView: View {
                         .accessibilityIdentifier("compress.repick")
                 }
                 // Bug表r32：已选内容大图居中展示——单张大图（宽撑满），
-                // 多张横向滑动逐张查看（TabView 页签式居中翻页）。
-                // 1207 需求：预览高度 320→200，压缩按钮不用滚动就在首屏可见。
+                // 多张横向滑动逐张查看。
+                // 1207 三修：移除 TabView(.page)——它的分页手势会波及同一
+                // ScrollView 里的其他按钮（强度选项点不动、「重新选择」偶发失灵，
+                // row48/需求1 两次吞点修复的真正根因）。
+                // 1208 六修：多选显示错乱的根因 = 多选 cell 用 maxWidth: .infinity，
+                // 在横向 ScrollView 里宽度无约束，AssetThumb 内部 GeometryReader
+                // 塌缩、cell 相互挤压（一屏挤成碎条）。恢复旧版大图轮播的视觉：
+                // 每页一张**定宽**大图 + .paging 整页吸附翻页 + 右下角页码；
+                // 不用 TabView，避开它的手势域问题。单张大图仍宽撑满。
                 if picked.count == 1, let only = picked.first {
-                    AssetThumb(assetID: only.id, isVideo: only.isVideo)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: previewHeight)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    previewThumb(only)
+                } else if #available(iOS 17.0, *) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 0) {
+                            ForEach(picked) { item in
+                                previewThumb(item)
+                            }
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .scrollTargetBehavior(.paging)
+                    .scrollPosition(id: $pickedPageID)
+                    .frame(height: previewHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    // 角标放在 clipShape 之后：不被圆角裁切
+                    .overlay(alignment: .bottomTrailing) { pageBadge }
                 } else {
-                    TabView(selection: $pickedPage) {
-                        ForEach(Array(picked.enumerated()), id: \.element.id) { idx, item in
-                            AssetThumb(assetID: item.id, isVideo: item.isVideo)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: previewHeight)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .tag(idx)
-                                .padding(.horizontal, 2)
+                    // iOS 16 退化：定宽 cell 自由横向滑动（至少版式正确）
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 0) {
+                            ForEach(picked) { item in
+                                previewThumb(item)
+                            }
                         }
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .automatic))
                     .frame(height: previewHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(alignment: .bottomTrailing) { pageBadge }
                 }
             }
             .padding(14)
@@ -453,6 +530,39 @@ public struct CompressToolView: View {
     /// 1207：已选媒体预览高度。320 → 200，让「开始压缩」按钮在选中媒体后
     /// 无需滚动即可见（强度卡 + 预估卡 + 200pt 预览 + 按钮合计在首屏内）。
     private var previewHeight: CGFloat { 200 }
+
+    /// 1208 六修：多选轮播的定宽 cell。**不能用 maxWidth: .infinity**——
+    /// 在横向 ScrollView 里宽度无约束时 GeometryReader 塌缩、cell 相互挤压，
+    /// 这是「多选显示效果不对」的直接根因。定宽 = 视口宽 − 页面水平留白，
+    /// 与卡片内容区对齐，每页恰好一张大图。
+    private var previewCellWidth: CGFloat {
+        max(0, UIScreen.main.bounds.width - 16 * 2 - 14 * 2)
+    }
+
+    private func previewThumb(_ item: PickedItem) -> some View {
+        AssetThumb(assetID: item.id, isVideo: item.isVideo)
+            .frame(height: previewHeight)
+            .frame(width: picked.count > 1 ? previewCellWidth : nil)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipped()
+            .allowsHitTesting(false)
+    }
+
+    /// 多选轮播页码角标（右下角「2/5」），半透明黑底白字，无网络请求无状态。
+    private var pageBadge: some View {
+        Text("\(pageIndex + 1)/\(picked.count)")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(.black.opacity(0.45)))
+            .padding(8)
+    }
+
+    /// 当前页索引（pickedPageID 找不到时按 0 处理，只影响角标数字）。
+    private var pageIndex: Int {
+        picked.firstIndex { $0.id == pickedPageID } ?? 0
+    }
 
     // MARK: - 执行
 
@@ -532,26 +642,27 @@ public struct CompressToolView: View {
                     .padding(.top, 22)
             }
             Spacer()
-            // 底部：主按钮「保留原始照片/视频」。
-            // row70：视频模式**去掉「删除原始视频」次按钮**——用户反馈删除后视频
-            // 仍出现在完成页（删除是异步系统确认流程，语义混乱）；视频只留保留。
+            // 底部：主按钮「保留原始照片/视频」+ 次按钮「删除原始照片/视频」。
+            // 1207：视频模式补回「删除原始视频」次按钮（用户要求样式与照片压缩一致）；
+            // 此前 row70 曾移除（删除是异步系统确认流程，删除后原视频短暂仍可见属正常现象）。
             VStack(spacing: 14) {
                 CleanPrimaryButton(mode == .video ? "保留原始视频" : "保留原始照片") {
                     finishDone(deleteOriginals: false)
                 }
-                if mode != .video {
-                    Button {
-                        finishDone(deleteOriginals: true)
-                    } label: {
-                        Text("删除原始照片")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(Color(hex: "1A1A1A"))
-                            .padding(.vertical, 12)
-                    }
+                Button {
+                    finishDone(deleteOriginals: true)
+                } label: {
+                    Text(mode == .video ? "删除原始视频" : "删除原始照片")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(Color(hex: "1A1A1A"))
+                        .padding(.vertical, 12)
                 }
             }
             .padding(.horizontal, 40)
-            .padding(.bottom, 24)
+            // 1207：一级 Tab（inline）时外层 ProtoTabBar 是宿主 overlay（不进 safe area，
+            // 高 56+10+34），会盖住本 overlay 里的按钮——底部留白加上 bottomBarInset 避让；
+            // 二级页（inline=false）无 TabBar，保持 24。
+            .padding(.bottom, 24 + (inline ? bottomBarInset : 0))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CleanPalette.pageBackground.ignoresSafeArea())
@@ -1014,97 +1125,3 @@ enum Compressor {
     }
 }
 
-/// 相册多选面板（PHPicker 系统样式，照片/视频按模式过滤）
-/// row65 修复（部分照片权限两个子问题）：
-///   ① limited 权限下 picker 能看到全部照片 → 根因是
-///     `PHPickerConfiguration(photoLibrary: .shared())` 传入了共享库句柄，
-///     系统 picker 按该句柄展示全库。改为默认构造（不传 photoLibrary），
-///     系统 picker 自行按当前授权态决定展示范围：limited 时只显示用户授权的照片。
-///   ② limited 权限下选中视频后无响应 → 原回调只认 assetIdentifier，
-///     limited 下系统对**未授权资产**不给 assetIdentifier（results 里
-///     assetIdentifier 为 nil），fetch 为空 → onPicked([]) → 界面无变化。
-///     修法：无 assetIdentifier 的结果走 itemProvider 读原始数据兜底
-///     （与 SingleImagePicker 同款策略），读到的临时数据直接进入压缩流程。
-struct MediaPickerSheet: UIViewControllerRepresentable {
-    let isVideo: Bool
-    let onPicked: ([CompressToolView.PickedItem]) -> Void
-
-    func makeUIViewController(context: Context) -> PHPickerViewController {
-        // 不传 photoLibrary：系统按当前授权态展示（limited 只见授权照片）
-        var config = PHPickerConfiguration()
-        config.selectionLimit = 30
-        config.filter = isVideo ? .videos : .images
-        let picker = PHPickerViewController(configuration: config)
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
-        let parent: MediaPickerSheet
-        init(_ parent: MediaPickerSheet) { self.parent = parent }
-
-        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            picker.dismiss(animated: true)
-            // 有 assetIdentifier 的走 PHAsset 直查（拿得到精确字节数）；
-            // 没有的（limited 权限下系统不给标识）走 itemProvider 读原始数据兜底
-            let ids = results.compactMap { $0.assetIdentifier }
-            if !ids.isEmpty {
-                let fetch = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-                var items: [CompressToolView.PickedItem] = []
-                fetch.enumerateObjects { asset, _, _ in
-                    items.append(CompressToolView.PickedItem(id: asset.localIdentifier,
-                                                             bytes: CleanScanner.fileSize(of: asset),
-                                                             isVideo: asset.mediaType == .video))
-                }
-                if !items.isEmpty {
-                    parent.onPicked(items)
-                    return
-                }
-            }
-            // 兜底：itemProvider 读原始数据（limited 权限资产 / iCloud 未下载）
-            loadViaItemProviders(results)
-        }
-
-        /// 无 assetIdentifier 时经 itemProvider 读数据，写入临时目录后
-        /// 作为「临时资产」进入压缩（bytes 从实际数据长度取）。
-        private func loadViaItemProviders(_ results: [PHPickerResult]) {
-            guard !results.isEmpty else {
-                parent.onPicked([])
-                return
-            }
-            let group = DispatchGroup()
-            var items: [CompressToolView.PickedItem] = []
-            let lock = NSLock()
-            for (idx, result) in results.enumerated() {
-                let provider = result.itemProvider
-                let isVideo = parent.isVideo
-                let typeID = isVideo ? UTType.movie.identifier : UTType.image.identifier
-                guard provider.hasItemConformingToTypeIdentifier(typeID) else { continue }
-                group.enter()
-                provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
-                    defer { group.leave() }
-                    guard let data, !data.isEmpty else { return }
-                    // 落临时文件（压缩流程按 PHAsset id 取数据，此处以临时文件路径为标识）
-                    let ext = isVideo ? "mov" : "jpg"
-                    let url = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("picker_\(idx)_\(Int(Date().timeIntervalSince1970)).\(ext)")
-                    try? data.write(to: url)
-                    lock.lock()
-                    items.append(CompressToolView.PickedItem(id: url.absoluteString,
-                                                             bytes: Int64(data.count),
-                                                             isVideo: isVideo))
-                    lock.unlock()
-                }
-            }
-            group.notify(queue: .main) {
-                // CompressToolView 是 struct（View），无需 weak——闭包只拷贝
-                // onPicked 回调本身，不延长视图生命周期
-                self.parent.onPicked(items)
-            }
-        }
-    }
-}

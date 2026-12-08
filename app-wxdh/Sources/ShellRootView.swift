@@ -39,6 +39,14 @@ struct ShellRootView: View {
     @State private var didTriggerPaywall = false   // 防重入：本次启动只触发一次订阅页
     @State private var entitlementReady = false    // isPro 查询完成（启动时等 StoreKit）
     @State private var splashSequenceDone = false  // 开机图/视频播完、功能页面已显示
+    /// 冷启时引导是否已完成（上次会话走完 = 复访用户）。onAppear 快照，此后
+    /// finishedOnboarding 的变化不影响它——tryTriggerPaywall 靠它区分
+    /// 「复访（应弹订阅墙）」与「本次启动刚走完引导（防二弹，不弹）」。
+    @State private var finishedOnboardingAtLaunch = false
+    /// 主界面是否已预热挂载：引导期间把 mainTabs 以透明方式垫在引导之下，
+    /// MKMapView 提前创建并下载瓦片 → 走完引导+订阅页进首页时地图已就绪（不再白屏加载）。
+    /// 复访/无引导配置时首帧即为 true（无预热概念）。
+    @State private var preloadedTabs = false
     /// 当前选中的 Tab（插件 id；nil 时自动选第一个插件）
     @State private var selectedTab: String?
     /// 法务正文（插件请求宿主用说明书正式协议渲染）
@@ -47,9 +55,20 @@ struct ShellRootView: View {
 
     var body: some View {
         ZStack {
+            // 主界面：复访/无引导配置时首帧直接挂载；首次走引导时也提前挂载（透明预热），
+            // 让首页 MKMapView 在引导/订阅页展示期间并行创建+下载瓦片，走完进首页不再白屏。
+            // 注意：条件写成「!needsOnboarding || preloadedTabs」保证引导前后同一分支命中，
+            // 视图身份不变 → MKMapView 不重建（预热成果直接保留）。
+            if !needsOnboarding || preloadedTabs {
+                mainTabs
+                    .transition(.opacity)
+                    // 预热期间不可见也不可交互（引导页/订阅页盖在上面，纯防漏光防误触）
+                    .opacity(needsOnboarding ? 0 : 1)
+                    .allowsHitTesting(!needsOnboarding)
+            }
             if needsOnboarding, let pages = spec.onboarding?.pages, !pages.isEmpty {
-                // 开机引导期间不装配 TabView：其 tab bar 会渲染到引导/订阅页之上（底部"没盖住"），
-                // 故引导流程独占整屏，走完后才切到 mainTabs。
+                // 开机引导流程独占整屏（自身带实底背景，盖住下面的预热主界面），
+                // 走完后 finishedOnboarding 置 true，主界面透明度 0→1 淡入接管。
                 OnboardingFlow(pages: pages,
                                theme: capabilities.theme,
                                paywallConfig: paywallConfig,
@@ -60,9 +79,6 @@ struct ShellRootView: View {
                                    withAnimation(.easeInOut(duration: 0.25)) { finishedOnboarding = true }
                                })
                 .transition(.opacity)
-            } else {
-                mainTabs
-                    .transition(.opacity)
             }
 
             // 挽留诱导弹窗：贴底白卡 + 遮罩，覆盖在引导页/主界面之上（非 sheet，礼物盒要溢出卡顶）
@@ -89,6 +105,12 @@ struct ShellRootView: View {
             // splash 期间等 isPro 查询就绪（StoreKit 几百 ms）
             await capabilities.pay.refreshEntitlement()
             entitlementReady = true
+            // 【价格预热】并发预拉 StoreKit 商品（不阻塞权益查询）：
+            // 此前商品只在订阅页进页面后才拉（PaywallView.task），首次启动要等
+            // 「引导页 → 订阅页 → 再发一次商品请求 → 网络往返」才出价，表现为"价格出现偏慢"。
+            // 冷启即拉，等订阅页出现时商品/资格多半已就绪（resolvedEligibility 直接命中缓存）。
+            // reloadProducts 内部刷新权益 + 重判资格，幂等安全。
+            Task { await capabilities.pay.reloadProducts() }
             #if DEBUG
             // 联调/截图：PAY_DEBUG_OPEN=1 直接拉起订阅页（绕过 isPro/引导态），仅 DEBUG 生效
             // PAY_DEBUG_VARIANT=startup 可切到启动场景（场景 01/03，默认解锁场景 02/04）
@@ -119,10 +141,20 @@ struct ShellRootView: View {
             if selectedTab == nil {
                 selectedTab = spec.plugins.first?.id ?? TabId.placeholder.rawValue
             }
+            // 【复访判定快照】冷启时引导是否已完成（上次会话走完 = 复访用户）。
+            // 引导流程 body 分支读取 needsOnboarding 是响应式的，onAppear 只跑一次，
+            // 此处快照的值就是「本会话开始时」的值，后续 finishedOnboarding 变化不影响它。
+            finishedOnboardingAtLaunch = finishedOnboarding
+            // 【地图预热】引导进行中 → 立即把主界面（含首页 MKMapView）以透明方式挂到
+            // 引导层之下预热：地图创建+瓦片下载与引导展示并行，走完进首页不再白屏。
+            if needsOnboarding {
+                preloadedTabs = true
+            }
             // 装配版本号变化（重装新包）→ 重置引导/订阅状态，重新走开机流程
             if let rev = spec.revision, lastSeenRevision != rev {
                 lastSeenRevision = rev
                 finishedOnboarding = false
+                finishedOnboardingAtLaunch = false  // 重装视为新用户：快照一并归零，防二弹逻辑保持生效
                 seenPaywall = false
                 didTriggerPaywall = false
             }
@@ -371,7 +403,10 @@ struct ShellRootView: View {
     }
 
     /// 触发订阅页（isPro 短路 + 防重入 + 双就绪门控）
-    /// 需求：未订阅用户每次冷启动，功能页面显示时拉起订阅页（解锁场景）。
+    /// 需求口径（2026-12-07）：
+    /// - 新装（冷启动）：启动图 → 启动视频 → 引导页 1/2/3 → 单价格订阅页（引导末页自带）
+    /// - 复访（已完成引导后再打开）：启动图 → 启动视频 → 单价格订阅页（未订阅时）
+    /// - 复访弹的也是 **单价格订阅页（startup 场景）**，非双价格解锁场景
     /// 门槛：① 权益查询完成（isPro 短路依赖它）② 开机序列结束（splash 期间不弹）。
     /// 引导未走完时不触发——引导末尾自带订阅页，避免一次启动弹两次。
     private func tryTriggerPaywall() {
@@ -386,11 +421,18 @@ struct ShellRootView: View {
         // 引导流程显示中不弹（引导末尾自带订阅页）；needsOnboarding 含 DEBUG 老用户覆盖。
         // 【防二弹·时序】splashSequenceDidFinish 通知可能晚于引导完成到达（低端机视频解码慢、
         // 用户快速走完引导）：此刻 needsOnboarding 已 false、didTriggerPaywall 仍 false，
-        // 冷启动订阅墙（unlock，含终身卡）会再弹一次——用户在引导后看到"终身会员订阅页"即此因。
-        // finishedOnboarding==true 说明本次启动已走过引导（末页自带订阅页），直接跳过。
-        guard !needsOnboarding, !finishedOnboarding else { return }
+        // 冷启动订阅墙会再弹一次——用户在引导后看到第二次订阅页即此因。
+        //
+        // 【复访弹订阅页·2026-12-07】区分两种情况：
+        // ① 本次启动刚走完引导（冷启时未完成，快照 false）→ finishedOnboarding 已置 true，
+        //    跳过（引导末页已展示过单价格订阅页，防二弹）；
+        // ② 复访用户（冷启时已完成，快照 true）→ 本次启动并未展示过订阅内容，放行，
+        //    弹 **startup 单价格订阅页**（需求：复访弹的与引导末页同款，非双价格解锁场景）。
+        if needsOnboarding { return }
+        if !finishedOnboardingAtLaunch && finishedOnboarding { return }
         didTriggerPaywall = true
-        paywallVariant = .unlock
+        paywallVariant = .startup
+        paywallPreferredPlan = nil
         DispatchQueue.main.async { showPaywall = true }
     }
 

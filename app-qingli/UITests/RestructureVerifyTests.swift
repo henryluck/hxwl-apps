@@ -1,3 +1,4 @@
+import EventKit
 import XCTest
 
 /// 1205 功能调整回归：压缩一级 Tab + 百宝箱新布局 + 日历日程清理。
@@ -130,6 +131,111 @@ final class RestructureVerifyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["交房租"].waitForExistence(timeout: 6),
                       "提醒「交房租」未渲染")
         snap(app, "c4-过期提醒列表")
+    }
+
+    // MARK: - 1207 回归：切后台回来列表消失 / 闪退
+
+    /// 用户反馈：在「日历日程清理」页切到别的 App 再切回来，过期日程突然变成「暂无」，
+    /// 随后 App 闪退。本用例走**真实 EventKit 链路**（不用 -uitest-seed-calendar 假数据，
+    /// 那条分支在权限申请前就 return 了，覆盖不到真实查询），断言：
+    /// ①回前台后 App 仍在前台（没被 watchdog 杀掉）；②列表条目没有消失。
+    @MainActor
+    func testCalendarCleanSurvivesBackgroundSwitch() throws {
+        seedPastCalendarEvents()
+
+        let app = launch()
+        app.buttons["tab.百宝箱"].tap()
+        XCTAssertTrue(app.buttons["tool.日历日程清理"].waitForExistence(timeout: 8),
+                      "百宝箱或日历入口未出现")
+        app.buttons["tool.日历日程清理"].tap()
+
+        // App 自身的日历/提醒权限弹窗（首次进入）
+        allowSystemPermissionIfPresent(timeout: 8)
+        sleep(3)
+
+        XCTAssertTrue(app.buttons["calendar.selectAll"].waitForExistence(timeout: 12),
+                      "应显示过期日程列表（说明真实 EventKit 查询有结果）")
+        let before = calendarItemCount(app)
+        XCTAssertGreaterThan(before, 0, "过期日程条目数为 0")
+        snap(app, "bg1-切后台前")
+
+        // 模拟「切到别的 App」：Home 键 → 停留 → 回前台
+        XCUIDevice.shared.press(.home)
+        sleep(5)
+        app.activate()
+        sleep(5)
+
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10),
+                      "回前台后 App 已退出（闪退）")
+        XCTAssertTrue(app.buttons["calendar.segment.过期日程"].exists, "回前台后已离开日历页")
+        XCTAssertTrue(app.buttons["calendar.selectAll"].waitForExistence(timeout: 10),
+                      "回前台后过期日程列表消失（页面变成空态）")
+        let after = calendarItemCount(app)
+        XCTAssertGreaterThanOrEqual(after, before,
+                                    "回前台后条目数变少：\(before) → \(after)")
+        snap(app, "bg2-切后台回来")
+
+        // 再切一次，验证重复切后台不会累积异常（用户反馈是「会」出现，可重复触发）
+        XCUIDevice.shared.press(.home)
+        sleep(5)
+        app.activate()
+        sleep(5)
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10),
+                      "第二次回前台 App 已退出（闪退）")
+        XCTAssertTrue(app.buttons["calendar.selectAll"].waitForExistence(timeout: 10),
+                      "第二次回前台列表消失")
+        snap(app, "bg3-第二次切后台回来")
+    }
+
+    @MainActor
+    private func calendarItemCount(_ app: XCUIApplication) -> Int {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "calendar.item.")).count
+    }
+
+    /// 点掉系统权限弹窗（App 请求日历权限 / 测试进程请求日历权限都用这套文案）
+    private func allowSystemPermissionIfPresent(timeout: TimeInterval) {
+        let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["允许完全访问", "Allow Full Access", "允许", "Allow", "好", "OK"] {
+            let btn = sb.buttons[label]
+            if btn.waitForExistence(timeout: timeout / 6) { btn.tap(); return }
+        }
+    }
+
+    /// 用 EventKit 往模拟器日历写入 3 条过期日程（昨天/前天/大前天）。
+    /// 走正规 API，保证 EventKit 的 OccurrenceCache 一致；按标题前缀幂等清理旧种子。
+    private func seedPastCalendarEvents() {
+        let store = EKEventStore()
+        let sem = DispatchSemaphore(value: 0)
+        if #available(iOS 17.0, *) {
+            store.requestFullAccessToEvents { _, _ in sem.signal() }
+        } else {
+            store.requestAccess(to: .event) { _, _ in sem.signal() }
+        }
+        // 请求是异步的：先让它把弹窗弹出来，点掉后再等回调
+        sleep(1)
+        allowSystemPermissionIfPresent(timeout: 10)
+        _ = sem.wait(timeout: .now() + 15)
+
+        let calendars = store.calendars(for: .event).filter { $0.allowsContentModifications }
+        guard let cal = store.defaultCalendarForNewEvents ?? calendars.first else {
+            XCTFail("模拟器没有可写日历，无法灌种子")
+            return
+        }
+        // 清旧种子
+        let pred = store.predicateForEvents(withStart: Date().addingTimeInterval(-60 * 86400),
+                                            end: Date(), calendars: nil)
+        for e in store.events(matching: pred) where (e.title ?? "").hasPrefix("UITest过期") {
+            try? store.remove(e, span: .thisEvent, commit: false)
+        }
+        for i in 0..<3 {
+            let e = EKEvent(eventStore: store)
+            e.calendar = cal
+            e.title = "UITest过期\(i)"
+            e.startDate = Date().addingTimeInterval(-Double(86400 * (i + 1)))
+            e.endDate = e.startDate.addingTimeInterval(1800)
+            try? store.save(e, span: .thisEvent, commit: false)
+        }
+        try? store.commit()
     }
 
     // MARK: - Helpers

@@ -1,6 +1,5 @@
 import Capabilities
 import CoreKit
-import EventKit
 import SwiftUI
 
 // MARK: - 日历日程清理（1205 需求3，原型「日历日程清理页面/*.svg」）
@@ -15,7 +14,7 @@ import SwiftUI
 //   → 空态：居中图标 +「暂无」+「暂无待清理项」
 
 /// 日历清理数据模型：一条过期项（日程或提醒事项）
-struct QingliCalendarItem: Identifiable, Equatable {
+struct QingliCalendarItem: Identifiable, Equatable, Sendable {
     /// 统一标识："event:<EKidentifier>" / "reminder:<EKidentifier>"
     let id: String
     let title: String
@@ -62,12 +61,18 @@ struct QingliCalendarCleanBody: View {
 
     /// 分段：0=过期日程 1=过期提醒事项（原型两个绿底/白底分段按钮）
     @State private var segment: QingliCalendarSegment = .events
-    /// 三类数据：授权状态、过期日程、过期提醒
-    @State private var authStatus: EKAuthorizationStatus?
+    /// 数据：过期日程 / 过期提醒（全部由 QingliCalendarCleanService 在后台线程查好后回填）
     @State private var expiredEvents: [QingliCalendarItem] = []
     @State private var expiredReminders: [QingliCalendarItem] = []
     @State private var selectedIDs: Set<String> = []
+    /// 首次加载（转圈）；回前台静默刷新时不动这个，避免列表「突然变空」
     @State private var isLoading = false
+    /// 权限被拒（日历或提醒事项任一）
+    @State private var authDenied = false
+    /// 查询失败（保留旧数据，只给重试入口）
+    @State private var loadFailed = false
+    /// 防重入：`.task` 与回前台通知可能同时触发
+    @State private var loadInFlight = false
     @State private var deleting = false
     @State private var showAuthDeniedTip = false
     @State private var toast: String?
@@ -92,8 +97,10 @@ struct QingliCalendarCleanBody: View {
                     Spacer()
                     ProgressView()
                     Spacer()
-                } else if authStatus == .denied || authStatus == .restricted {
+                } else if authDenied {
                     deniedView
+                } else if loadFailed && items.isEmpty {
+                    failedView
                 } else if items.isEmpty {
                     emptyView
                 } else {
@@ -101,21 +108,23 @@ struct QingliCalendarCleanBody: View {
                 }
                 deleteButton
                     .padding(.horizontal, 40)
-                    .padding(.bottom, 12)
+                    // 1207：与同类页面对齐——按钮离底部留出与顶部等量的呼吸空间
+                    //（此前 12pt 挨着屏幕底缘，视觉上挤在块区边缘）
+                    .padding(.vertical, 12)
             }
         }
         .navigationTitle("日历日程清理")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(CleanPalette.navBarGreen, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar)
-        .task { await load() }
-        // 权限弹窗期间 App 仍在加载态（弹窗挂起授权回调）；用户点「允许」回前台后
-        // 重查一次——否则首次进入授权后页面停留在加载转圈/空态，需退出重进。
+        .task { await load(showSpinner: true) }
+        // 回前台静默刷新：用户在系统日历/提醒事项里改过数据、或刚去设置开了权限，
+        // 回来要能看到最新结果。关键点：
+        // ①不显示转圈、不清空现有列表（以前回前台会把列表刷成空态）；
+        // ②不再重新申请授权（已授权时重复申请会失败并把页面判成无权限）；
+        // ③查询失败保留旧数据，只有真正查到结果才替换。
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            // 已有数据说明授权后已完成加载，不重复查
-            guard !isLoading, expiredEvents.isEmpty, expiredReminders.isEmpty else { return }
-            guard authStatus != .denied && authStatus != .restricted else { return }
-            Task { await load() }
+            Task { await load(showSpinner: false) }
         }
         .overlay(alignment: .top) {
             if let toast {
@@ -324,6 +333,34 @@ struct QingliCalendarCleanBody: View {
         }
     }
 
+    /// 查询失败且无历史数据：给重试入口（有历史数据时不打扰，直接沿用旧列表）
+    private var failedView: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 48))
+                .foregroundStyle(Color(hex: "C9CDD4"))
+            Text("读取失败")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color(hex: "1A1A1A"))
+            Text("暂时读不到日历数据，请稍后重试")
+                .font(.system(size: 14))
+                .foregroundStyle(Color(hex: "9AA09C"))
+            Button {
+                Task { await load(showSpinner: true) }
+            } label: {
+                Text("重试")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 36)
+                    .padding(.vertical, 12)
+                    .background(Capsule().fill(CleanPalette.green))
+            }
+            Spacer()
+        }
+        .accessibilityIdentifier("calendar.failed")
+    }
+
     // MARK: - 底部删除按钮（原型：圆角大按钮；无选中项时 CleanPrimaryButton 置灰不可点）
 
     private var deleteButton: some View {
@@ -336,128 +373,72 @@ struct QingliCalendarCleanBody: View {
 
     // MARK: - 数据加载
 
-    private func load() async {
-        isLoading = true
-        defer { isLoading = false }
+    /// 统一加载入口。
+    /// - Parameter showSpinner: 首次进入 true（转圈）；回前台静默刷新 false
+    ///   （不转圈、不清列表，避免「过期日程突然不见了」的观感）。
+    ///
+    /// EventKit 的活全在 QingliCalendarCleanService 的后台线程里做，主线程不阻塞：
+    /// 之前在主线程查 3 年窗口，日历多的账号回前台时会被 watchdog 杀掉（闪退）。
+    private func load(showSpinner: Bool) async {
+        guard !loadInFlight else { return }
+        loadInFlight = true
+        if showSpinner { isLoading = true }
+        defer {
+            loadInFlight = false
+            isLoading = false
+        }
 
         // DEBUG 测试钩子：-uitest-seed-calendar 灌 4 条过期日程 + 2 条过期提醒，
         // 用于 UI 测试验证列表/全选/删除链路（真实 EventKit 空库也能测删除流）
         if ProcessInfo.processInfo.arguments.contains("-uitest-seed-calendar") {
             let fmt = DateFormatter()
             fmt.dateFormat = "yyyy.M.d"
-            expiredEvents = [("开会", "2026.9.10"), ("出去玩", "2026.9.1"),
-                             ("点喂猫", "2026.8.15"), ("明天点拿书", "2026.7.2")]
-                .map { QingliCalendarItem(id: "event:seed-\($0.0)", title: $0.0,
-                                          dueDate: fmt.date(from: $0.1) ?? Date(), isReminder: false) }
-            expiredReminders = [("交房租", "2026.6.1"), ("还书", "2026.5.20")]
-                .map { QingliCalendarItem(id: "reminder:seed-\($0.0)", title: $0.0,
-                                          dueDate: fmt.date(from: $0.1) ?? Date(), isReminder: true) }
-            authStatus = .authorized
+            apply(events: [("开会", "2026.9.10"), ("出去玩", "2026.9.1"),
+                           ("点喂猫", "2026.8.15"), ("明天点拿书", "2026.7.2")]
+                    .map { QingliCalendarItem(id: "event:seed-\($0.0)", title: $0.0,
+                                              dueDate: fmt.date(from: $0.1) ?? Date(), isReminder: false) },
+                  reminders: [("交房租", "2026.6.1"), ("还书", "2026.5.20")]
+                    .map { QingliCalendarItem(id: "reminder:seed-\($0.0)", title: $0.0,
+                                              dueDate: fmt.date(from: $0.1) ?? Date(), isReminder: true) })
             return
         }
 
-        let store = EKEventStore()
-
-        // iOS 14+ 分权限申请：日历与提醒事项分开授权
-        if #available(iOS 17.0, *) {
-            guard await requestStoreAccess(store, type: .event) else { return }
-            guard await requestStoreAccess(store, type: .reminder) else { return }
-        } else {
-            guard await requestLegacyAccess(store, entityType: .event) else { return }
-            guard await requestLegacyAccess(store, entityType: .reminder) else { return }
-        }
-
-        // 授权都拿到后再读状态（任意一个被拒时给出对应视图提示）
-        let calStatus = EKEventStore.authorizationStatus(for: .event)
-        let remStatus = EKEventStore.authorizationStatus(for: .reminder)
-        if calStatus == .denied || calStatus == .restricted
-            || remStatus == .denied || remStatus == .restricted {
-            authStatus = .denied
-            return
-        }
-        authStatus = calStatus
-
-        expiredEvents = await fetchExpiredEvents(store: store)
-        expiredReminders = await fetchExpiredReminders(store: store)
-        NSLog("[CalendarClean] 加载完成: 过期日程=%d 过期提醒=%d",
-              expiredEvents.count, expiredReminders.count)
-        // 默认全不选（原型默认态）
-        selectedIDs = []
-    }
-
-    @available(iOS 17.0, *)
-    private func requestStoreAccess(_ store: EKEventStore, type: EKEntityType) async -> Bool {
-        do {
-            switch type {
-            case .event:
-                return try await store.requestFullAccessToEvents()
-            case .reminder:
-                return try await store.requestFullAccessToReminders()
-            @unknown default:
-                return false
+        let outcome = await QingliCalendarCleanService.load()
+        switch outcome {
+        case .ready(let events, let reminders):
+            // 回前台首次查询可能拿到空（EventKit daemon 重连中）：
+            // 之前有数据却查回 0 条时，隔 0.8s 重试一次，仍为空才接受
+            // （用户确实清空了日历）。这是「切 App 回来日程不见了」的直接兜底。
+            if events.isEmpty, reminders.isEmpty,
+               !expiredEvents.isEmpty || !expiredReminders.isEmpty {
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                if case .ready(let retryEvents, let retryReminders) = await QingliCalendarCleanService.load(),
+                   !(retryEvents.isEmpty && retryReminders.isEmpty) {
+                    apply(events: retryEvents, reminders: retryReminders)
+                    return
+                }
             }
-        } catch {
-            NSLog("[CalendarClean] 权限申请失败(\(type.rawValue)): \(error.localizedDescription)")
-            return false
+            apply(events: events, reminders: reminders)
+
+        case .denied:
+            authDenied = true
+
+        case .failed:
+            // 关键：查询失败绝不清空已有列表，只标记失败态
+            loadFailed = true
+            NSLog("[CalendarClean] 刷新失败，保留已有数据（日程=%d 提醒=%d）",
+                  expiredEvents.count, expiredReminders.count)
         }
     }
 
-    private func requestLegacyAccess(_ store: EKEventStore, entityType: EKEntityType) async -> Bool {
-        await withCheckedContinuation { cont in
-            store.requestAccess(to: entityType) { granted, _ in
-                cont.resume(returning: granted)
-            }
-        }
-    }
-
-    /// 过期日程：结束时间早于今天 0 点（用户视角"已经过去的日子"）。
-    /// 实测：查询窗口起点用「3 年前」而非 distantPast——EventKit 对超大窗口
-    /// （distantPast→now 跨数百年）会内部截断导致查询空结果。
-    private func fetchExpiredEvents(store: EKEventStore) async -> [QingliCalendarItem] {
-        let windowStart = Calendar.current.date(byAdding: .year, value: -3, to: Date()) ?? .distantPast
-        let predicate = store.predicateForEvents(withStart: windowStart,
-                                                 end: startOfToday(),
-                                                 calendars: nil)
-        let events = store.events(matching: predicate)
-        // 按结束时间倒序（最近过期在前）
-        let items = events
-            .filter { $0.endDate < startOfToday() }
-            .sorted { $0.endDate > $1.endDate }
-            .map { QingliCalendarItem(id: "event:\($0.eventIdentifier)",
-                                      title: $0.title ?? "",
-                                      dueDate: $0.endDate,
-                                      isReminder: false) }
-        // 日程可能很多（几年积累数千条），原型展示风格是平铺列表，限量 200 条保性能
-        return Array(items.prefix(200))
-    }
-
-    /// 过期提醒事项：已设置到期时间、到期早于今天 0 点、且未完成。
-    private func fetchExpiredReminders(store: EKEventStore) async -> [QingliCalendarItem] {
-        let calendars = store.calendars(for: .reminder)
-        guard !calendars.isEmpty else { return [] }
-        let predicate = store.predicateForReminders(in: calendars)
-        let reminders: [EKReminder] = await withCheckedContinuation { cont in
-            store.fetchReminders(matching: predicate) { list in
-                cont.resume(returning: list ?? [])
-            }
-        }
-        let cutoff = startOfToday()
-        return reminders
-            .filter { !$0.isCompleted }
-            .filter { ($0.dueDateComponents?.date ?? nil).map { $0 < cutoff } ?? false }
-            .sorted { ($0.dueDateComponents?.date ?? .distantPast) > ($1.dueDateComponents?.date ?? .distantPast) }
-            .prefix(200)
-            .map { r in
-                let date = r.dueDateComponents?.date ?? Date()
-                return QingliCalendarItem(id: "reminder:\(r.calendarItemIdentifier)",
-                                          title: r.title ?? "",
-                                          dueDate: date,
-                                          isReminder: true)
-            }
-    }
-
-    private func startOfToday() -> Date {
-        Calendar.current.startOfDay(for: Date())
+    /// 只有真正拿到结果才覆盖列表；顺手清掉已经不存在的选中项。
+    private func apply(events: [QingliCalendarItem], reminders: [QingliCalendarItem]) {
+        expiredEvents = events
+        expiredReminders = reminders
+        authDenied = false
+        loadFailed = false
+        let alive = Set(events.map(\.id)).union(reminders.map(\.id))
+        selectedIDs.formIntersection(alive)
     }
 
     // MARK: - 选择与删除
@@ -478,56 +459,16 @@ struct QingliCalendarCleanBody: View {
         guard !ids.isEmpty else { return }
         deleting = true
         Task {
-            let store = EKEventStore()
-            var removed = 0
-            for item in ids {
-                let ok = await deleteOne(item, store: store)
-                if ok { removed += 1 }
-            }
-            await MainActor.run {
-                deleting = false
-                if removed > 0 {
-                    // 从内存列表移除已删项，清空选择
-                    expiredEvents.removeAll { selectedIDs.contains($0.id) }
-                    expiredReminders.removeAll { selectedIDs.contains($0.id) }
-                    selectedIDs.removeAll()
-                    showToast("已删除\(removed)条")
-                } else {
-                    showToast("删除失败，请重试")
-                }
-            }
-        }
-    }
-
-    /// 单条删除：日程走 eventIdentifier 查回再删；提醒走 calendarItem 查回再删。
-    /// DEBUG 种子数据（-uitest-seed-calendar 的 seed- 前缀 id）直接返回成功，
-    /// 让 UI 测试能验证「列表→全选→删除→空态」完整链路。
-    private func deleteOne(_ item: QingliCalendarItem, store: EKEventStore) async -> Bool {
-        if item.id.contains("seed-") { return true }
-        if item.isReminder {
-            let calendars = store.calendars(for: .reminder)
-            let predicate = store.predicateForReminders(in: calendars)
-            let reminders: [EKReminder] = await withCheckedContinuation { cont in
-                store.fetchReminders(matching: predicate) { list in
-                    cont.resume(returning: (list ?? []).filter { $0.calendarItemIdentifier == item.rawID })
-                }
-            }
-            guard let reminder = reminders.first else { return false }
-            do {
-                try store.remove(reminder, commit: true)
-                return true
-            } catch {
-                NSLog("[CalendarClean] 删除提醒失败: \(error.localizedDescription)")
-                return false
-            }
-        } else {
-            guard let event = store.event(withIdentifier: item.rawID) else { return false }
-            do {
-                try store.remove(event, span: .thisEvent, commit: true)
-                return true
-            } catch {
-                NSLog("[CalendarClean] 删除日程失败: \(error.localizedDescription)")
-                return false
+            let removed = await QingliCalendarCleanService.delete(ids)
+            deleting = false
+            if removed > 0 {
+                // 从内存列表移除已删项，清空选择
+                expiredEvents.removeAll { selectedIDs.contains($0.id) }
+                expiredReminders.removeAll { selectedIDs.contains($0.id) }
+                selectedIDs.removeAll()
+                showToast("已删除\(removed)条")
+            } else {
+                showToast("删除失败，请重试")
             }
         }
     }

@@ -477,27 +477,14 @@ struct WeatherScreen: View {
             .padding(.bottom, 12)
     }
 
-    /// 原型 weather-unlock-overlay：微白底 + 白底橘字「👑 解锁会员」胶囊
+    /// 原型 weather-unlock-overlay：微白底遮罩 + 统一「立即解锁」按钮（v0.36.2）
     private var unlockOverlay: some View {
         ZStack {
             Color(hex: "F4FCF7").opacity(0.22)
-            Button {
-                _ = model.requireMembership()
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "crown.fill")
-                        .font(.system(size: 15, weight: .bold))
-                    Text("解锁会员")
-                        .font(.system(size: 17, weight: .semibold))
-                }
-                .foregroundStyle(Color(hex: "B45418"))
-                .padding(.horizontal, 17)
-                .frame(minHeight: 46)
-                .background(Color.white.opacity(0.96), in: Capsule())
-                .shadow(color: Color(hex: "164C2C").opacity(0.07), radius: 16, x: 0, y: 3)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("解锁会员，查看完整预报")
+            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
+            MemberUnlockButton { _ = model.requireMembership() }
+                .padding(.horizontal, 40)
+                .accessibilityLabel("立即解锁，查看完整预报")
         }
     }
 

@@ -19,6 +19,7 @@
 		34B9467D0A069C4CA9EC2F06 /* theme-packs in Resources */ = {isa = PBXBuildFile; fileRef = B4350019A7E0C2253ABD4A6A /* theme-packs */; };
 		34FCC1082875B101B4F932CD /* SaleWallPendingGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FFFBC1C242A1844FC6F215 /* SaleWallPendingGateTests.swift */; };
 		37C1BCA081CBE3EDCECBA62B /* BDASignalManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 5813DC33541C49D03E5D873F /* BDASignalManager.m */; };
+		3C9E90DC641ED4C48354E1BA /* CompressRepickEchoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CCDAC041531B0F138969740 /* CompressRepickEchoTests.swift */; };
 		3DA13551310D70143248D8B1 /* ColorMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F14F384C2267B24C5F45F17 /* ColorMath.swift */; };
 		431B07C9494CC203F7B111D6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8368B8C6660D99432A26F271 /* Assets.xcassets */; };
 		43D38C5F7B85AFEAE6FAA9FA /* CleanLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 15A7D083436EB8FC63DA04A9 /* CleanLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -90,6 +91,7 @@
 /* Begin PBXFileReference section */
 		00F3376A0459BF1B39AA9824 /* HomeButtonStaticTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeButtonStaticTests.swift; sourceTree = "<group>"; };
 		05E93E7A9F1DCFCEE6287F81 /* BDASignalManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BDASignalManager.h; sourceTree = "<group>"; };
+		0CCDAC041531B0F138969740 /* CompressRepickEchoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressRepickEchoTests.swift; sourceTree = "<group>"; };
 		15A7D083436EB8FC63DA04A9 /* CleanLiveActivityExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CleanLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		17AFD059A4ACE1E85288E22A /* SweepEffectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SweepEffectTests.swift; sourceTree = "<group>"; };
 		19037954FB5FD863002689FF /* ProtoTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtoTabBar.swift; sourceTree = "<group>"; };
@@ -164,6 +166,7 @@
 			children = (
 				CF640B01B3AAE4310500D055 /* BatchVerifyTests.swift */,
 				EFF3A0A686B6E925BEB322A0 /* CleanSyncVerifyTests.swift */,
+				0CCDAC041531B0F138969740 /* CompressRepickEchoTests.swift */,
 				A0DE57DF2FEFC41A33E27867 /* FeatureFlowTests.swift */,
 				DEA921401B03FF9BA10B8AB6 /* FourItemsVerifyTests.swift */,
 				6E489CE928422EEDB9748AB6 /* FreshLaunchButtonStaticTests.swift */,
@@ -427,6 +430,7 @@
 			files = (
 				A79E4932BC400F877BEF91EE /* BatchVerifyTests.swift in Sources */,
 				D6CA4BCD76EF7804A0C98B17 /* CleanSyncVerifyTests.swift in Sources */,
+				3C9E90DC641ED4C48354E1BA /* CompressRepickEchoTests.swift in Sources */,
 				9B6DEA6F2355C36EACF7B40C /* FeatureFlowTests.swift in Sources */,
 				10D6DD3C5EAF8A0CD54913B3 /* FourItemsVerifyTests.swift in Sources */,
 				D74BC982A1F6506D58AE2F8F /* FreshLaunchButtonStaticTests.swift in Sources */,

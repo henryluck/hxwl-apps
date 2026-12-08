@@ -402,3 +402,38 @@ struct AccountMemberCapsule: View {
                 radius: onDarkBackground ? 16 : 10, x: 0, y: 3)
     }
 }
+
+// MARK: - 统一「立即解锁」按钮（v0.36.2 需求：四入口统一）
+/// 原型 member-unlock-cta 1:1：金色渐变胶囊 + 锁图标 + 「立即解锁」+ 右箭头。
+/// 规格：渐变 #F9D67D→#EDB04D、文字 #563711 17pt/700、高 50、圆角 999（Capsule）、
+/// 内边距水平 22、锁 19pt、箭头 18pt、投影 #BD8534 14/5。
+/// 使用场景：指南针锁定页 / 海拔锁定页 / 天气解锁遮罩 / 周边服务未解锁（导航模块地点类型）。
+/// 点击统一走 model.requireMembership()（未解锁 → 宿主弹订阅页）。
+struct MemberUnlockButton: View {
+    /// 点击动作（各页面统一传 requireMembership；独立参数便于预览/扩展）
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                Text("立即解锁")
+                    .font(.system(size: 17, weight: .bold))
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .bold))
+            }
+            .foregroundStyle(Color(hex: "563711"))
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 50)
+            .padding(.horizontal, 22)
+            .background(
+                LinearGradient(colors: [Color(hex: "F9D67D"), Color(hex: "EDB04D")],
+                               startPoint: .leading, endPoint: .trailing),
+                in: Capsule())
+            .shadow(color: Color(hex: "BD8534").opacity(0.16), radius: 14, x: 0, y: 5)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("立即解锁会员功能")
+    }
+}

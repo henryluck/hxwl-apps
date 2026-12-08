@@ -342,26 +342,8 @@ struct AltitudeScreen: View {
                 .font(.system(size: 16))
                 .foregroundStyle(Color(hex: "526E61"))
                 .padding(.bottom, 22)
-            Button {
-                _ = model.requireMembership()
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "crown.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text("解锁海拔与记录")
-                        .font(.system(size: 18, weight: .semibold))
-                }
-                .foregroundStyle(Color(hex: "533600"))
-                .frame(maxWidth: .infinity)
-                .frame(height: 54)
-                .background(Color(hex: "FFFAF2"), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .strokeBorder(Color(hex: "DDBD8C"), lineWidth: 1)
-                }
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 8)
+            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
+            MemberUnlockButton { _ = model.requireMembership() }
         }
         .padding(.horizontal, 32)
     }

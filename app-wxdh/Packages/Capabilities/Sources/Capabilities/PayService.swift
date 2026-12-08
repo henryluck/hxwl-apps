@@ -162,7 +162,9 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         self.legacyProductIDs = legacyProductIDs
         self.activeWeeklyProductID = productID
         #if DEBUG
+        // 联调/截图：PAY_DEBUG_PRO=1 视作已订阅；env 注入不可靠时用 UserDefaults(debug.pro=1) 兜底
         self.debugPro = ProcessInfo.processInfo.environment["PAY_DEBUG_PRO"] == "1"
+            || UserDefaults.standard.bool(forKey: "debug.pro")
         #else
         self.debugPro = false
         #endif

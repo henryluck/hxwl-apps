@@ -348,8 +348,15 @@ struct NavigateHomeView: View {
 
     private func nearbyButton(_ category: NearbyCategory) -> some View {
         Button {
-            guard model.requireMembership() else { return }
-            model.openNearby(category)
+            // 【v0.36.2】未解锁也放行进列表页——列表页显示「查找周边{分类}」门控页
+            // + 统一「立即解锁」按钮（原型 nearby-category-state 口径，不再静默弹订阅页）。
+            // 已解锁直接打开分类列表。
+            if model.isUnlocked {
+                model.openNearby(category)
+            } else {
+                model.nearbyCategory = category
+                model.flow = .nearby
+            }
         } label: {
             VStack(spacing: 5) {
                 Image(systemName: nearbyIcon(category))

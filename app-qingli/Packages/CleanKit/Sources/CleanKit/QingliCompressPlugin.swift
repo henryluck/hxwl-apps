@@ -173,14 +173,18 @@ struct QingliRoundedCorner: Shape {
     }
 }
 
-/// 压缩页顶部标题栏（原型：居中「压缩」二字，无返回键）
+/// 压缩页顶部标题栏（原型：居中「压缩」二字，无返回键）。
+/// 1207：加浅绿背景（与二级页导航栏 navBarGreen 一致），背景向上延伸进状态栏区域，
+/// 修复「压缩页顶部标题与其他页面不一致、无绿色背景」。
 struct QingliCompressTitleBar: View {
     var body: some View {
         Text("压缩")
-            .font(.system(size: 19, weight: .semibold))
+            .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(Color(hex: "1A1A1A"))
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+            .frame(height: 44)
+            // 背景只铺 44pt 标题栏 + 状态栏区域（ignoresSafeArea），文字仍在安全区内
+            .background(CleanPalette.navBarGreen.ignoresSafeArea(edges: .top))
             .accessibilityIdentifier("compress.title")
     }
 }
