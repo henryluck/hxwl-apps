@@ -53,20 +53,19 @@ struct CompassScreen: View {
             Color(hex: "F4F8F0").ignoresSafeArea()
 
             if !model.isUnlocked {
-                // 锁定态同样保留页头 + 视角切换 + 底部说明（原型 daily-compass 完整结构）
+                // 锁定态 = 原型 compass-locked-view：保留页头 + 视角切换 + 「手机当前朝向 —」
+                // 读数 + 表盘（中央金锁覆盖层）+ 位置预览卡；无白卡、无按钮（按钮在底部 dock）
                 VStack(spacing: 0) {
                     ScrollView {
                         VStack(spacing: 0) {
                             titleBar
                             stylePicker
-                                .padding(.top, 6)
                             lockedState
-                            helpButton
-                                .padding(.top, 14)
-                                .padding(.bottom, 18)
                         }
                         .padding(.horizontal, 20)
                     }
+                    // v0.36.2 原型 member-unlock-dock：固定在 tab 栏上方，不随页面滚动
+                    MemberUnlockDock(background: Color(hex: "F4F8F0")) { _ = model.requireMembership() }
                 }
             } else {
                 ScrollView {
@@ -410,27 +409,64 @@ struct CompassScreen: View {
         }
     }
 
-    // MARK: - 锁定态（compass-member-gate）
+    // MARK: - 锁定态（原型 compass-locked-view：读数— + 表盘中央金锁 + 位置预览卡）
 
     private var lockedState: some View {
+        // 原型 .compass-locked-view{flex:1;justify-content:space-evenly;gap:7px}
         VStack(spacing: 18) {
-            // 挂锁图标（原型 lucide lock-keyhole：锁体 + 锁孔 + 弓形提手）
-            LockKeyholeIcon()
-                .frame(width: 34, height: 34)
-            Text("开启完整指南针体验")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Color(hex: "386E4D"))
-            Text("传统定向 · 趣味主题")
-                .font(.system(size: 16))
-                .foregroundStyle(Color(hex: "526E61"))
-                .padding(.bottom, 8)
-            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
-            MemberUnlockButton { _ = model.requireMembership() }
+            // compass-reading：小字「手机当前朝向」+ 31pt 大读数「—」（h2 700 #164e38）
+            VStack(spacing: 3) {
+                Text("手机当前朝向")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color(hex: "63816D"))
+                Text("—")
+                    .font(.system(size: 31, weight: .bold))
+                    .foregroundStyle(Color(hex: "164E38"))
+            }
+            .padding(.top, 10)
+
+            // compass-dial-frame + compass-dial-lock：表盘上覆盖圆形浅底 + 金色挂锁
+            ZStack {
+                TraditionalCompassDial(heading: nil, valid: false)
+                    .frame(width: 300, height: 300)
+                CompassDialLock()
+            }
+
+            // compass-location-card compass-location-preview：当前位置 —（浅底单行卡）
+            HStack(spacing: 11) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.system(size: 20))
+                    .foregroundStyle(Color(hex: "688777"))
+                Text("当前位置")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color(hex: "66836F"))
+                Spacer()
+                Text("—")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Color(hex: "688777"))
+            }
+            .padding(.horizontal, 17)
+            .padding(.vertical, 9)
+            .frame(minHeight: 53)
+            .background(Color(hex: "FAFCF8"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color(hex: "DBE9DE"), lineWidth: 1))
+            .padding(.bottom, 8)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 46)
-        .padding(.horizontal, 24)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+    }
+
+    /// 原型 compass-dial-lock：圆形浅底（#f3f8f4e3，64% 宽）+ 金色挂锁（$e 43pt stroke 1.7 #b38342）
+    private struct CompassDialLock: View {
+        var body: some View {
+            ZStack {
+                Circle()
+                    .fill(Color(hex: "F3F8F4").opacity(0.89))
+                    .frame(width: 192, height: 192)   // 64% of 300
+                LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.7)
+                    .frame(width: 43, height: 43)
+            }
+        }
     }
 
     // MARK: - 校准面板（方位设置与校准）
@@ -715,36 +751,6 @@ struct DiamondHalf: Shape {
         path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()
         return path
-    }
-}
-
-/// 挂锁图标（原型 lucide lock-keyhole 1:1：24 viewBox 描边几何，深绿着色）
-private struct LockKeyholeIcon: View {
-    var body: some View {
-        GeometryReader { geo in
-            let s = geo.size.width / 24
-            ZStack {
-                // 锁体：rect x=3 y=10 w=18 h=12 rx=2
-                RoundedRectangle(cornerRadius: 2 * s, style: .continuous)
-                    .stroke(Color(hex: "386E4D"), lineWidth: 2 * s)
-                    .frame(width: 18 * s, height: 12 * s)
-                    .position(x: 12 * s, y: 16 * s)
-                // 锁孔：circle cx=12 cy=16 r=1
-                Circle()
-                    .fill(Color(hex: "386E4D"))
-                    .frame(width: 2.4 * s, height: 2.4 * s)
-                    .position(x: 12 * s, y: 16 * s)
-                // 弓形提手：M7 10V7a5 5 0 0 1 10 0v3
-                Path { p in
-                    p.move(to: CGPoint(x: 7 * s, y: 10 * s))
-                    p.addLine(to: CGPoint(x: 7 * s, y: 7 * s))
-                    p.addArc(center: CGPoint(x: 12 * s, y: 7 * s), radius: 5 * s,
-                             startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-                    p.addLine(to: CGPoint(x: 17 * s, y: 10 * s))
-                }
-                .stroke(Color(hex: "386E4D"), lineWidth: 2 * s)
-            }
-        }
     }
 }
 

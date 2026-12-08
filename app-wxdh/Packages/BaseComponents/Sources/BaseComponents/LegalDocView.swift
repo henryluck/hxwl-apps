@@ -46,5 +46,6 @@ public struct LegalDoc: Identifiable, Equatable {
     }
 
     public var id: String { kind.rawValue }
-    public var title: String { kind == .privacy ? "隐私政策" : "用户协议" }
+    /// 【v0.37】订阅语境统一「会员协议」（原型验收清单：协议标题/未勾选提示均用会员协议）
+    public var title: String { kind == .privacy ? "隐私政策" : "会员协议" }
 }

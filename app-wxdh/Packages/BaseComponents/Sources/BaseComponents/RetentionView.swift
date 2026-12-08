@@ -146,14 +146,14 @@ public struct RetentionView: View {
             }
             .padding(.top, 4)
 
-            // 协议行（与主订阅页同款）：隐私政策 / 用户协议 / 恢复购买
+            // 协议行（与主订阅页同款）：隐私政策 / 会员协议 / 恢复购买
             // URL 未配置且内置正文为空时隐藏对应按钮，避免外跳 example.com 占位站
             HStack(spacing: 32) {
                 if hasLegalContent(url: privacyURL, html: privacyHTML) {
                     Button("隐私政策") { openLegal(.privacy, url: privacyURL, html: privacyHTML) }
                 }
                 if hasLegalContent(url: termsURL, html: termsHTML) {
-                    Button("用户协议") { openLegal(.terms, url: termsURL, html: termsHTML) }
+                    Button("会员协议") { openLegal(.terms, url: termsURL, html: termsHTML) }
                 }
                 Button("恢复购买") {
                     Task {

@@ -416,12 +416,17 @@ struct MemberUnlockButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 15, weight: .semibold))
+                // 原型 member-unlock-lock：lucide lock-keyhole 描边锁 19×19（非实心锁）
+                LockKeyholeIcon(color: Color(hex: "563711"))
+                    .frame(width: 19, height: 19)
                 Text("立即解锁")
                     .font(.system(size: 17, weight: .bold))
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .bold))
+                // 原型右箭头：lucide chevron-right 18pt stroke 2.4
+                LucideChevronRight()
+                    .stroke(Color(hex: "563711"), style: StrokeStyle(lineWidth: 2.4 * 18 / 24,
+                                                                     lineCap: .round,
+                                                                     lineJoin: .round))
+                    .frame(width: 18, height: 18)
             }
             .foregroundStyle(Color(hex: "563711"))
             .frame(maxWidth: .infinity)
@@ -435,5 +440,79 @@ struct MemberUnlockButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("立即解锁会员功能")
+    }
+}
+
+// MARK: - lucide lock-keyhole 描边锁（原型三处锁定锁标共用）
+/// 24 viewBox 1:1：锁体 rect 3,10 18×12 rx2 + 锁孔 circle 12,16 r1（描边成实心点）+
+/// 锁弓 M7 10V7a5 5 0 0 1 10 0v3。使用处：解锁按钮 19pt（stroke 2）/ 海拔读数徽章 23pt
+///（stroke 1.8）/ 指南针表盘 43pt（stroke 1.7）。
+struct LockKeyholeIcon: View {
+    var color: Color = Color(hex: "563711")
+    /// SVG stroke-width（user-unit 口径，随 size 等比渲染）
+    var strokeWidth: Double = 2
+
+    var body: some View {
+        GeometryReader { geo in
+            let s = geo.size.width / 24
+            ZStack {
+                // 锁体：rect x=3 y=10 w=18 h=12 rx=2
+                RoundedRectangle(cornerRadius: 2 * s, style: .continuous)
+                    .stroke(color, lineWidth: strokeWidth * s)
+                    .frame(width: 18 * s, height: 12 * s)
+                    .position(x: 12 * s, y: 16 * s)
+                // 锁孔：circle cx=12 cy=16 r=1（lucide 描边渲染：外径 r+stroke/2 ≈ 实心点）
+                Circle()
+                    .fill(color)
+                    .frame(width: 2 * s * (1 + strokeWidth / 2), height: 2 * s * (1 + strokeWidth / 2))
+                    .position(x: 12 * s, y: 16 * s)
+                // 锁弓：M7 10V7a5 5 0 0 1 10 0v3
+                Path { p in
+                    p.move(to: CGPoint(x: 7 * s, y: 10 * s))
+                    p.addLine(to: CGPoint(x: 7 * s, y: 7 * s))
+                    p.addArc(center: CGPoint(x: 12 * s, y: 7 * s), radius: 5 * s,
+                             startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                    p.addLine(to: CGPoint(x: 17 * s, y: 10 * s))
+                }
+                .stroke(color, style: StrokeStyle(lineWidth: strokeWidth * s,
+                                                  lineCap: .round, lineJoin: .round))
+            }
+        }
+    }
+}
+
+/// lucide chevron-right 1:1：path「m9 18 6-6-6-6」（24 viewBox，外部 .stroke 上色）
+struct LucideChevronRight: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let s = min(rect.width, rect.height) / 24
+        let ox = rect.midX - 12 * s
+        let oy = rect.midY - 12 * s
+        p.move(to: CGPoint(x: ox + 9 * s, y: oy + 18 * s))
+        p.addLine(to: CGPoint(x: ox + 15 * s, y: oy + 12 * s))
+        p.addLine(to: CGPoint(x: ox + 9 * s, y: oy + 6 * s))
+        return p
+    }
+}
+
+// MARK: - 底部固定解锁坞（原型 member-unlock-dock）
+/// 未订阅页面的「立即解锁」按钮统一固定在底部 tab 栏上方，**不随页面滚动**：
+/// 各锁定页在 ScrollView 之外、VStack 底部挂载本组件（原型
+/// `.member-unlock-dock{flex:none;padding:10px 20px 12px}`，指南针 #f4f8f0 /
+/// 海拔 #f6faf7，天气用默认色）。此前天气页按钮是内容区 overlay，会被滚动内容
+/// 遮挡/跟随滚动，2026-12-08 用户反馈改为本坞。
+struct MemberUnlockDock: View {
+    /// 坞底背景色（与所在页面底色一致）
+    var background: Color = Color(hex: "F4F8F0")
+    /// 点击动作（统一 model.requireMembership()）
+    let action: () -> Void
+
+    var body: some View {
+        MemberUnlockButton(action: action)
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+            .padding(.bottom, 12)
+            .background(background)
+            .accessibilityLabel("立即解锁会员功能")
     }
 }

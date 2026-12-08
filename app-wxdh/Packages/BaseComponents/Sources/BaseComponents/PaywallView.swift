@@ -140,13 +140,12 @@ private enum PaywallPhase {
     case verifying    // 会员/资格核实中
 }
 
-/// 订阅页 —— 结构对齐 v0.25 原型：
-/// 顶部整幅背景图渐隐进浅绿底色 → 标题 →（权益清单）→（方案行）→ 主按钮 → 同意条款。
-/// 关闭按钮常驻左上角（软付费墙），右上角常驻「恢复购买」。
+/// 订阅页 —— 结构对齐 v0.37 原型（公路场景）：
+/// 顶部整幅公路主图渐隐进 #fbfcfc 底色 → 标题 →（权益清单）→（方案行）→ 主按钮 → 同意条款。
+/// 关闭/恢复购买为顶部半透明胶囊（软付费墙），主按钮静态青绿渐变。
 public struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     let config: PaywallConfig
     let theme: any ThemeService
@@ -170,11 +169,7 @@ public struct PaywallView: View {
     @State private var purchaseSuccess = false     // 购买成功提示
     @State private var legalDoc: LegalKind?        // 协议弹窗
     @State private var plan: PaywallPlan           // 当前选中方案
-    @State private var breathing = false           // CTA 呼吸动画相位
-    /// 【扫光动画】高光条是否在扫（false=间歇停顿）；shineX 为 0→1 的扫过进度
-    @State private var shining = false
-    @State private var shineX: CGFloat = 0
-    /// 我已阅读并同意隐私政策及会员服务协议（原型默认勾选，可取消）
+    /// 我已阅读并同意隐私政策及会员协议（原型默认勾选，可取消）
     @State private var consent = true
     /// 周套餐展示定义（分流启用时由环境注入；key=套餐代号，value=展示定义）
     @Environment(\.weeklyPlanDisplays) private var envWeeklyPlans
@@ -217,17 +212,22 @@ public struct PaywallView: View {
         _plan = State(initialValue: wantsLifetime ? .lifetime : .weekly)
     }
 
-    // MARK: - 取色（与原型 v15/v18 青绿主题一致）
+    // MARK: - 取色（v0.37 公路场景青绿主题，原型 paywall-highway 体系）
 
     private enum Ink {
-        static let title = Color(hex: "123F30")
-        static let body = Color(hex: "193E30")
-        static let soft = Color(hex: "385E4C")
-        static let consent = Color(hex: "355D49")
-        static let border = Color(hex: "659E85")
-        static let borderStrong = Color(hex: "087554")
-        static let accent = Color(hex: "087F5B")
+        static let page = Color(hex: "FBFCFC")          // 页面底色（原型 #fbfcfc）
+        static let title = Color(hex: "0C403E")          // 标题/正文主色（原型 .paywall-panel color）
+        static let body = Color(hex: "0C403E")
+        static let soft = Color(hex: "20534D")           // 亮点副文案（原型 .paywall-benefit-copy>span）
+        static let consent = Color(hex: "182B36")        // 同意条款文字（原型 .paywall-consent）
+        static let link = Color(hex: "007B64")           // 协议链接（原型 .paywall-consent button）
+        static let border = Color(hex: "A2B7B6")         // 方案卡描边（原型 1.5px #a2b7b6）
+        static let borderStrong = Color(hex: "009B79")   // 选中描边/单选点（原型 .selected #009b79）
+        static let accent = Color(hex: "009B79")         // 勾选图标（原型 .paywall-benefits svg）
         static let danger = Color(hex: "A64036")
+        /// 主按钮青绿渐变（原型 --subscription-cta-fill: 106deg #0ba37d → #007a67）
+        static let ctaGradient = [Color(hex: "0BA37D"), Color(hex: "007A67")]
+        static let ctaDisabled = Color(hex: "83A89F")    // 禁用底色（原型 :disabled #83a89f）
     }
 
     public var body: some View {
@@ -294,38 +294,8 @@ public struct PaywallView: View {
             applyFrozenPriceSnapshot()
             strategyStore.noteUpgraded()
         }
-        .onChange(of: canBreathe) { allowed in
-            // 呼吸动效：90%→110%→90%，0.8 秒 ease-in-out 循环；
-            // 处理中/覆盖弹层/后台/减少动态时恢复 100% 静态
-            withAnimation(allowed ? .easeInOut(duration: 0.4).repeatForever(autoreverses: true)
-                                  : .easeInOut(duration: 0.2)) {
-                breathing = allowed
-            }
-        }
-        // 【修复】呼吸 + 扫光统一由 task(id: canBreathe) 驱动：
-        // 此前呼吸只靠 onChange，而 canBreathe 初次挂载即为 true（无变化不触发 onChange）
-        // → breathing 恒 false，动画从未跑过。task(id:) 在初次挂载与条件变化时都会执行。
-        // 扫光节奏：每轮 0.6s 快速扫过 + 1.0s 停顿；条件失效（购买中/后台/减少动态）时 task 取消。
-        .task(id: canBreathe) {
-            guard canBreathe else {
-                shining = false
-                withAnimation(.easeInOut(duration: 0.2)) { breathing = false }
-                return
-            }
-            // 启动呼吸（初次挂载路径）
-            withAnimation(.easeInOut(duration: 0.4).repeatForever(autoreverses: true)) {
-                breathing = true
-            }
-            while !Task.isCancelled {
-                // 扫光：起始位置（-0.2 留出斜条完全在外的余量）→ 1.2 扫过
-                shineX = -0.2
-                shining = true
-                withAnimation(.easeInOut(duration: 0.6)) { shineX = 1.2 }
-                try? await Task.sleep(nanoseconds: 650_000_000)
-                shining = false
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-            }
-        }
+        // 【v0.37】主按钮动画全部移除（原型 .paywall-cta animation:none、box-shadow:none）：
+        // 呼吸与扫光仅 v0.34 前原型口径，公路场景为静态按钮
         .onChange(of: plan) { newValue in
             analytics?.track("plan_select", ["scenario": scenarioID, "plan": newValue.rawValue])
         }
@@ -338,73 +308,69 @@ public struct PaywallView: View {
 
     // MARK: - 背景（整屏主视觉 + 底部压成底色）
 
-    /// 主视觉高度占屏比：unlock 场景裁到 46% 给卖点/方案卡留完整底色；
-    /// startup 场景铺满全屏，再由 backdropScale 放大（见下）。
+    /// 主视觉高度占屏比（收敛点按 874pt 屏实测标定）：
+    /// - startup：白色收敛到权益图标带下边缘（带底 ≈0.76 屏高）→ 图框 0.72 实测白全点 0.755 ✓
+    /// - unlock：白色收敛到标题字顶上 ~2pt（字顶 ≈0.539、frame 顶 ≈0.532）→ 图框 0.530
+    ///   实测 0.521 时白全点距字顶 18pt 偏高，再延 0.009 屏高 ≈ 8pt 贴近
+    /// 图框只是背景层，面板（图标带/标题/按钮）作为前景叠在其上，延伸部分垫底不挤布局。
     private var sceneHeightRatio: CGFloat {
-        variant == .startup ? 1.0 : 0.46
+        variant == .startup ? 0.72 : 0.530
     }
 
-    /// 主视觉放大倍数：startup 场景按原型把图片放大约 1.35 倍（以顶部为锚点）——
-    /// 素材实景区（约占图高 55%）随之延伸到屏幕约 74%，图片自带渐隐过渡落在 63–74%，
-    /// 实底绿只占屏幕底部约 1/4（与设计稿一致，箭头/公路清晰可见且更大）。
-    /// 放大后左右溢出被裁掉，主视觉主体仍居中完整。
-    private var backdropScale: CGFloat {
-        variant == .startup ? 1.35 : 1.0
-    }
-
-    /// 绿幕：把「成片的绿色」压到内容区附近，并用渐变过渡避免裁切硬边。
-    /// 启动场景：图片放大后自带过渡已落在 63–74%；
-    /// 【调整】实底绿高度再缩小 1/3（原 70%起/78%实底 ≈ 底部 22% → 现 ≈ 底部 14.5%）：
-    /// 绿幕从 78% 渐显、85% 成实底，主视觉（箭头/公路）多露出约 7% 高度。
-    /// 解锁场景内容多、标题更高，起点相应上移。
+    /// 【v0.37】公路场景渐变：只在主图区域内完成（原型 scene::after inset:0）——
+    /// 顶部深蓝压暗 22% 内淡出；白色自下而上渐显、场景底边全白，把图片下缘
+    /// 无缝压进页面底色 #fbfcfc。
+    /// startup 白起 0.78（≈屏 0.56，图标带顶上方一点）：照片透过玻璃卡可见，
+    /// 卡下半随渐变磨砂，卡下缘全白；unlock 白起 0.86（原型同款斜率）。
     private var greenWash: LinearGradient {
-        let start: CGFloat = variant == .startup ? 0.78 : 0.34
-        let solid: CGFloat = variant == .startup ? 0.85 : 0.47
+        let whiteStart: CGFloat = variant == .startup ? 0.78 : 0.86
         return LinearGradient(stops: [
-            .init(color: Color(hex: "CDE8DC").opacity(0), location: 0),
-            .init(color: Color(hex: "CDE8DC").opacity(0), location: start),
-            .init(color: Color(hex: "CDE8DC").opacity(0.92), location: solid),
-            .init(color: Color(hex: "CDE8DC"), location: min(solid + 0.05, 0.95)),
-            .init(color: Color(hex: "B9DBCA"), location: 1),
+            .init(color: Color(hex: "244663").opacity(0.34), location: 0),
+            .init(color: Color(hex: "547EAA").opacity(0), location: 0.21),
+            .init(color: Color(hex: "FBFCFC").opacity(0), location: whiteStart),
+            .init(color: Color(hex: "FBFCFC"), location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }
 
     private var backdrop: some View {
         GeometryReader { geo in
             ZStack(alignment: .top) {
-                LinearGradient(colors: [Color(hex: "CDE8DC"), Color(hex: "B9DBCA")],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                // 页面底色（原型 .paywall-v18.paywall-highway background: #fbfcfc）
+                Ink.page
                 if let bg = config.backgroundImage {
-                    // 顶部对齐、按场景裁高；startup 再整体放大（顶部锚点，实景向下延伸，
-                    // 实底绿只留屏幕底部约 1/4），放大溢出部分被裁掉
+                    // 顶部对齐、按场景裁高；渐变层与图片同框叠加（对齐原型 scene::after），
+                    // 白色在场景底边完成过渡，页面其余部分保持底色
                     AssetMedia(path: bg, contentMode: .fill)
                         .frame(width: geo.size.width,
                                height: geo.size.height * sceneHeightRatio,
                                alignment: .top)
-                        .scaleEffect(backdropScale, anchor: .top)
                         .clipped()
+                        .overlay {
+                            greenWash
+                            // 顶部压暗，保证白色关闭按钮在亮图上可读
+                            LinearGradient(colors: [.black.opacity(0.16), .clear],
+                                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.3))
+                        }
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
-                greenWash
-                // 顶部压暗，保证白色关闭按钮在亮图上可读
-                LinearGradient(colors: [.black.opacity(0.16), .clear],
-                               startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.22))
             }
         }
         .ignoresSafeArea()
     }
 
     // MARK: - 顶部工具条（关闭 + 恢复购买）
+    // 【v0.37】两枚 33pt 半透明胶囊（原型 .paywall-top button：33px 高、
+    // #13372f61 底 + 白描边 1px + 白字 13px；startup 场景 padding 10/17）
 
     private var topBar: some View {
         HStack {
             Button { closePaywall() } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Color(hex: "123E30").opacity(0.14), in: Circle())
-                    .background(.ultraThinMaterial, in: Circle())
+                    .frame(width: 33, height: 33)
+                    .background(Color(hex: "13372F").opacity(0.38), in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.23), lineWidth: 1))
             }
             .disabled(purchasing || restoring)
             .accessibilityLabel("关闭订阅页")
@@ -415,43 +381,44 @@ public struct PaywallView: View {
                 Button { restoreTapped() } label: {
                     HStack(spacing: 5) {
                         if restoring {
-                            ProgressView().tint(.white).scaleEffect(0.75)
+                            ProgressView().tint(.white).scaleEffect(0.7)
                         } else {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 15, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                         }
-                        Text("恢复购买").font(.system(size: 14))
+                        Text("恢复购买").font(.system(size: 13))
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
-                    .frame(height: 44)
-                    // 无背景色：纯文字 + 图标（顶部已有压暗渐变保证可读）
-                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .frame(height: 33)
+                    .background(Color(hex: "13372F").opacity(0.38), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.23), lineWidth: 1))
+                    // 无重投影：原型胶囊自带轻描边即可压住亮图
                 }
                 .disabled(purchasing || restoring)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
+        .padding(.horizontal, 17)
+        .padding(.top, 10)
     }
 
     // MARK: - 内容面板（标题 → 权益卡 / 价格行 / 权益 + 方案）
 
     private var panel: some View {
         VStack(spacing: 0) {
-            // 【v0.34·R-075-02】启动单套餐：权益图标带在标题上方（对齐原型
-            // paywall-single-scene → h1 顺序）
+            // 【v0.37】启动单套餐：权益图标卡片仍在标题上方（原型
+            // paywall-single-scene → paywall-single-highlights → h1 顺序）
             if showsStartupHighlightBand {
                 startupHighlightBand
             }
             VStack(spacing: 0) {
                 Text(phase == .active ? "会员权益已生效" : config.welcome)
-                    .font(.system(size: 25, weight: .bold))
+                    .font(.system(size: 26, weight: .heavy))
                     .foregroundStyle(Ink.title)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
-                    .padding(.bottom, variant == .startup ? 8 : 18)
+                    .padding(.bottom, variant == .startup ? 10 : 13)
 
                 switch phase {
                 case .active:
@@ -469,17 +436,8 @@ public struct PaywallView: View {
                     }
                 }
             }
-            // 【v0.34】标题区单层浅绿渐变（原型 paywall-single-copy
-            // linear-gradient(168deg,#edf8f1,#dcefe4)）：图标带以下整片单层，
-            // 无分段、无横线；顶部从图标带尾色 #EDF8F1 直接续接
-            .background {
-                if showsStartupHighlightBand {
-                    LinearGradient(colors: [Color(hex: "EDF8F1"), Color(hex: "DCEFE4")],
-                                   startPoint: .top, endPoint: .bottom)
-                }
-            }
-            // 【2026-12-05 用户反馈】负边距抵消只在启动场景生效（图标带/渐变需全宽）；
-            // 解锁场景（双价格方案卡）不再抵消——否则方案框顶到屏幕左右边，两侧无留白
+            // 【v0.37】标题区与页面同底色 #fbfcfc（原型 panel 无独立渐变背景，
+            // 由背景渐变层自然过渡到白），去掉旧单层浅绿渐变
             .padding(.horizontal, showsStartupHighlightBand ? -24 : 0)
         }
         .padding(.horizontal, 24)
@@ -492,14 +450,17 @@ public struct PaywallView: View {
         variant == .startup && phase == .offer && !config.startupHighlights.isEmpty
     }
 
-    // MARK: - 启动场景权益图标带（v0.34 原型 paywall-single-scene 对齐）
+    // MARK: - 启动场景权益图标带（v0.37 原型 paywall-single-highlights 对齐）
 
-    /// 圆形图标描边/底色（原型 .paywall-highlight-icon：#193e34 60% 底 + #9de0c1 描边）
+    /// 图标卡片配色（原型 .paywall-highway .paywall-single-highlights /
+    /// .paywall-highlight-icon：蓝灰渐变底 + 白描边 + 蓝光内外辉光）
     private enum HighlightInk {
-        static let iconStroke = Color(hex: "9DE0C1")
-        static let iconFill = Color(hex: "193E34").opacity(0.38)
+        static let iconStroke = Color(hex: "B7CDE0")
+        static let iconFill = Color(hex: "819CB3").opacity(0.28)
         static let label = Color.white
-        static let divider = Color(hex: "DFF7E8").opacity(0.27)
+        static let divider = Color(hex: "EDF7FF").opacity(0.62)
+        /// 卡片蓝灰渐变底（原型 135deg #6485a293 → #526d8496）
+        static let cardGradient: [Color] = [Color(hex: "6485A2").opacity(0.58), Color(hex: "526D84").opacity(0.59)]
     }
 
     /// 四个 SF Symbol 对应原型四个线性图标（AR 纸飞机/卫星连线/路线/罗盘）
@@ -507,31 +468,22 @@ public struct PaywallView: View {
         ["paperplane.fill", "location.north.line.fill", "point.topleft.down.curvedto.point.bottomright.up.fill", "circle.dashed"]
     }
 
-    /// 主图下方的权益图标带（三段纵向渐变，对齐原型 paywall-single-scene::after）：
-    /// ① 图标上方：深绿渐变向上淡出融入照片（「权益标签往上」的深绿渐变）
-    /// ② 图标行：近实底深绿（#1A453C→#204C42，衔接上段尾色）
-    /// ③ 图标带底部：深绿→浅绿（#204C42→#EDF8F1）过渡，无缝衔接标题区单层浅绿渐变
+    /// 主图下方的权益图标卡片：圆角 22 蓝灰渐变 + 白描边 + 内外蓝光，
+    /// 独立浮在主图上（不再全宽通底），宽度随内容收缩居中。
     private var startupHighlightBand: some View {
-        VStack(spacing: 0) {
-            // ① 深绿渐变向上淡出（原型 #123B2C08 49% → #123B2C98 70% → #1A453CF5 85%）
-            Rectangle()
-                .fill(LinearGradient(stops: [
-                    .init(color: Color(hex: "123B2C").opacity(0), location: 0),
-                    .init(color: Color(hex: "123B2C").opacity(0.4), location: 0.55),
-                    .init(color: Color(hex: "1A453C").opacity(0.95), location: 1),
-                ], startPoint: .top, endPoint: .bottom))
-                .frame(height: 92)
-            // ② 图标行（深绿近实底，保证白色图标/标签可读）
-            startupHighlightIcons
-                .background(LinearGradient(colors: [Color(hex: "1A453C"), Color(hex: "204C42")],
-                                           startPoint: .top, endPoint: .bottom))
-            // ③ 深绿→浅绿过渡（原型 #204C42 94% → #EDF8F1 100%），无分割线
-            Rectangle()
-                .fill(LinearGradient(colors: [Color(hex: "204C42"), Color(hex: "EDF8F1")],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(height: 26)
-        }
-        .padding(.horizontal, -24)      // 抵消 panel 的水平内边距 → 全宽
+        startupHighlightIcons
+            .padding(.vertical, 9)
+            .background {
+                RoundedRectangle(cornerRadius: 22)
+                    .fill(LinearGradient(colors: HighlightInk.cardGradient,
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .overlay(RoundedRectangle(cornerRadius: 22)
+                        .strokeBorder(Color(hex: "E6F5FF"), lineWidth: 1))
+                    // 原型 box-shadow: inset 0 0 7px #beddffb0, 0 0 10px #67b9ff9c
+                    .shadow(color: Color(hex: "67B9FF").opacity(0.6), radius: 10)
+            }
+            .padding(.horizontal, -17)      // 卡片比标题区略宽（原型 scene padding 7px）
+            .padding(.bottom, 12)
     }
 
     private var startupHighlightIcons: some View {
@@ -555,15 +507,15 @@ public struct PaywallView: View {
                         .minimumScaleFactor(0.8)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
-                // 相邻图标之间的细分隔线（原型 li+li:before，1px 半透明绿白）
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                // 相邻图标之间的细分隔线（原型 li+li:before：#edf7ff9e，上 8 下 1）
                 .overlay(alignment: .leading) {
                     if index > 0 {
                         Rectangle()
                             .fill(HighlightInk.divider)
                             .frame(width: 1)
-                            .padding(.vertical, 20)
+                            .padding(.top, 8)
+                            .padding(.bottom, 1)
                     }
                 }
             }
@@ -643,22 +595,21 @@ public struct PaywallView: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Ink.accent)
-                    // 【v0.34】按「·」拆两段：前段关键词粗体（原型 .paywall-benefit-copy b 650），
-                    // 后段亮点常规字重（原型 span #355d49）；无「·」时整行粗体关键词样式
+                    // 「·」前关键词粗体（原型 b）、后段亮点常规色 #20534d
                     benefitAttributedText(feature)
                         .font(.system(size: 14))
                         .foregroundStyle(Ink.body)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 33)
+                .frame(minHeight: 24)
             }
         }
         // 整体水平居中：以最长行为宽度收缩居中，行内仍左对齐（原型 .paywall-benefits-copy）
         .fixedSize(horizontal: true, vertical: false)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 3)
-        .padding(.bottom, 16)
+        .padding(.bottom, 10)
     }
 
     /// 卖点行富文本：「关键词 · 亮点」→ 关键词加粗 + 分隔符 + 亮点常规色
@@ -685,15 +636,15 @@ public struct PaywallView: View {
     }
 
     /// 启动场景的价格行（场景 01/03）。
+    /// 【v0.37】原型 .paywall-start-price：15px、#141c21、margin-top 12。
     /// 【R-075-02/05】01 与 03 显示相同版式和文字：统一价文案以 B 策略的新人优惠为展示口径
-    /// 「新人优惠首周￥5.8，之后￥58/周」；省略单价下附加说明。
-    /// 【2026-12-05 用户反馈】字号对齐底部隐私协议行（consentRow 11.5pt），不再是 15pt。
+    /// 「新人优惠首周￥5.8，之后￥48/周」；省略单价下附加说明。
     /// 展示口径与真实扣款相互独立：实际购买按可用策略、StoreKit 商品与用户资格核验，
     /// 无资格按正式金额（StoreKit 自动跳过首期优惠），发起购买前由系统支付面板展示实付金额。
     /// 分流模式保留既有规则：A 试用套餐仍显示试用文案（D1 升级链路不变），C/D 按生效套餐价。
     private var startupPriceLine: Text {
-        let size: CGFloat = 11.5
-        let ink = Ink.body              // 深绿正文色（原型 .paywall-start-price 继承 #173e31）
+        let size: CGFloat = 15
+        let ink = Color(hex: "141C21")  // 原型 .paywall-start-price color
 
         // 生效价格：分流模式取决策套餐（A 试用 / B 5.8 / C 8 / D 1.8）；否则全局配置
         let isTrial: Bool
@@ -730,7 +681,7 @@ public struct PaywallView: View {
             .foregroundColor(ink)
     }
 
-    /// 方案行：单选圆点 + 名称/说明 + 价格（选中加粗描边）
+    /// 方案行（v0.37：51pt 高、描边 1.5/选中 2pt #009b79、价格大字 23px）
     private func planRow(_ target: PaywallPlan) -> some View {
         let selected = plan == target
         return Button {
@@ -739,7 +690,7 @@ public struct PaywallView: View {
             HStack(spacing: 11) {
                 ZStack {
                     Circle()
-                        .strokeBorder(selected ? Ink.borderStrong : Color(hex: "8CAB99"),
+                        .strokeBorder(selected ? Ink.borderStrong : Color(hex: "C3CCDA"),
                                       lineWidth: 1.5)
                         .frame(width: 20, height: 20)
                     if selected {
@@ -765,7 +716,7 @@ public struct PaywallView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Text(planPrice(target))
-                        .font(.system(size: 21, weight: .bold))
+                        .font(.system(size: 23, weight: .bold))
                     if let unit = planPriceUnit(target) {
                         Text(unit).font(.system(size: 12, weight: .medium))
                     }
@@ -773,12 +724,12 @@ public struct PaywallView: View {
                 .foregroundStyle(Ink.title)
             }
             .padding(.horizontal, 12)
-            .frame(height: 68)
+            .frame(height: 51)
             .frame(maxWidth: .infinity)
             .background {
                 RoundedRectangle(cornerRadius: 13)
                     .strokeBorder(selected ? Ink.borderStrong : Ink.border,
-                                  lineWidth: selected ? 2 : 1)
+                                  lineWidth: selected ? 2 : 1.5)
             }
         }
         .buttonStyle(.plain)
@@ -808,44 +759,20 @@ public struct PaywallView: View {
                         Text(ctaLabel)
                     }
                 }
-                .font(.system(size: variant == .startup ? 18 : 22,
-                              weight: variant == .startup ? .bold : .semibold))
+                .font(.system(size: 23, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                // 【R-075-02】单套餐场景按钮 49pt/18px（原型 paywall-single-copy CTA）；
-                // 双套餐场景保持 56pt/22px
-                .frame(height: variant == .startup ? 49 : 56)
+                // 【v0.37】两场景统一：53pt 高、青绿渐变 106deg #0ba37d → #007a67
+                // （原型 .paywall-highway .paywall-cta，字重 750 ≈ bold）
+                .frame(height: 53)
                 .background {
-                    LinearGradient(colors: ctaEnabled ? [Color(hex: "14966E"), Color(hex: "08704F")]
-                                                     : [Color(hex: "AAC9B9"), Color(hex: "AAC9B9")],
+                    LinearGradient(colors: ctaEnabled ? Ink.ctaGradient
+                                                     : [Ink.ctaDisabled, Ink.ctaDisabled],
                                    startPoint: .leading, endPoint: .trailing)
-                }
-                // 【扫光动画】白色高光斜条从左到右快速扫过（1.6s 周期，扫过约 0.6s + 停顿），
-                // 与呼吸动效叠加；处理中/后台/减少动态时暂停
-                .overlay {
-                    if shining {
-                        GeometryReader { geo in
-                            let bandWidth = geo.size.width * 0.45
-                            LinearGradient(colors: [.clear,
-                                                    .white.opacity(0.35),
-                                                    .white.opacity(0.55),
-                                                    .white.opacity(0.35),
-                                                    .clear],
-                                           startPoint: .leading, endPoint: .trailing)
-                                .frame(width: bandWidth, height: geo.size.height * 1.6)
-                                .rotationEffect(.degrees(18))
-                                .offset(x: shineX * (geo.size.width + bandWidth) - bandWidth)
-                                .blur(radius: 2)
-                        }
-                        .allowsHitTesting(false)
-                        .clipped()
-                    }
                 }
                 .clipShape(Capsule())
             }
             .disabled(!ctaEnabled || purchasing)
-            // 呼吸动效：90%→110%→90%，0.8 秒循环（原型订阅按钮规则）
-            .scaleEffect(breathing ? 1.1 : 0.9)
 
             if phase != .active {
                 consentRow
@@ -853,48 +780,41 @@ public struct PaywallView: View {
                     .padding(.top, 6)
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 14)
-        .padding(.bottom, 26)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 24)
         .readableContentWidth()
-        // 【v0.34】启动单套餐：底部区续接标题区渐变尾色 #DCEFE4，
-        // 让「标题 → 价格 → 按钮 → 同意条款」整片同底色（原型一致）
-        .background {
-            if showsStartupHighlightBand {
-                Color(hex: "DCEFE4").ignoresSafeArea(edges: .bottom)
-            }
-        }
     }
 
     private var consentRow: some View {
         HStack(spacing: 5) {
             Button { consent.toggle() } label: {
                 Image(systemName: consent ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 15))
-                    .foregroundStyle(consent ? Ink.accent : Color(hex: "8CAB99"))
+                    .font(.system(size: 14))
+                    .foregroundStyle(consent ? Color(hex: "009578") : Color(hex: "9AA6A6"))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("同意隐私政策及会员服务协议")
+            .accessibilityLabel("同意隐私政策及会员协议")
             .accessibilityAddTraits(consent ? [.isSelected] : [])
 
             Text("我已阅读并同意")
-                .font(.system(size: 11.5))
+                .font(.system(size: 13))
                 .foregroundStyle(Ink.consent)
 
             if config.showPrivacy && hasLegalContent(url: config.privacyURL, html: config.privacyHTML) {
                 Button("隐私政策") { openLegal(.privacy, url: config.privacyURL, html: config.privacyHTML) }
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Ink.accent)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Ink.link)
             }
 
             Text("及")
-                .font(.system(size: 11.5))
+                .font(.system(size: 13))
                 .foregroundStyle(Ink.consent)
 
             if config.showTerms && hasLegalContent(url: config.termsURL, html: config.termsHTML) {
-                Button("会员服务协议") { openLegal(.terms, url: config.termsURL, html: config.termsHTML) }
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Ink.accent)
+                Button("会员协议") { openLegal(.terms, url: config.termsURL, html: config.termsHTML) }
+                    .font(.system(size: 13))
+                    .foregroundStyle(Ink.link)
             }
         }
         .frame(maxWidth: .infinity)
@@ -933,13 +853,6 @@ public struct PaywallView: View {
     /// CTA 是否可点：核实中不可购买；购买/恢复进行中不可点
     private var ctaEnabled: Bool {
         phase != .verifying
-    }
-
-    /// 呼吸动效条件：可购买、未在处理、无覆盖弹层、在前台、未开启「减少动态」
-    private var canBreathe: Bool {
-        phase == .offer && !purchasing && !restoring
-            && legalDoc == nil && restoreMessage == nil && !purchaseSuccess
-            && scenePhase == .active && !reduceMotion
     }
 
     // MARK: - 策略决策（冻结后的生效值）
@@ -1104,7 +1017,7 @@ public struct PaywallView: View {
         // 已是会员（会话中途权益到账）：StoreKit 不会弹支付框，直接收起订阅页
         guard !pay.isPro else { closePaywall(); return }
         guard consent else {
-            inlineError = "请先阅读并同意隐私政策及会员服务协议。"
+            inlineError = "请先阅读并同意隐私政策及会员协议。"
             return
         }
         inlineError = nil

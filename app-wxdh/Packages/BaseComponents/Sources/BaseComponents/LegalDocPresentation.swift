@@ -1,12 +1,13 @@
 import SafariServices
 import SwiftUI
 
-/// 合规文档类型（隐私政策/用户协议）：展示标题（与我的页/订阅墙文案一致）
+/// 合规文档类型（隐私政策/会员协议）：展示标题（与我的页/订阅墙文案一致；
+/// 【v0.37】订阅内打开的标题使用「会员协议」）
 enum LegalKind: String, Identifiable {
     case privacy, terms
 
     var id: String { rawValue }
-    var title: String { self == .privacy ? "隐私政策" : "用户协议" }
+    var title: String { self == .privacy ? "隐私政策" : "会员协议" }
 }
 
 /// 在线政策链接是否已配置：nil / 空 / example.com 模板占位 → false（回退内置正文）。

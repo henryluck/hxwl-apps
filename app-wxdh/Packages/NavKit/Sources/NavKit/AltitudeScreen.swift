@@ -31,9 +31,9 @@ struct AltitudeScreen: View {
             VStack(spacing: 0) {
                 hero
                 if locked {
+                    // v0.36.2 原型 member-unlock-dock：固定在 tab 栏上方，不随页面滚动
                     Spacer(minLength: 0)
-                    gate
-                    Spacer(minLength: 0)
+                    MemberUnlockDock(background: Color(hex: "F6FAF7")) { _ = model.requireMembership() }
                 } else {
                     ScrollView {
                         content
@@ -69,51 +69,86 @@ struct AltitudeScreen: View {
                 .font(.system(size: 17))
                 .foregroundStyle(Color(hex: "38624F"))
 
-            // alt-number：68pt 大数字 + 米（深绿 #164E38）；锁定态为「——」占位横线
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Text(altitudeText)
-                    .font(.system(size: locked ? 44 : 68, weight: .semibold, design: .default))
-                    .monospacedDigit()
-                    .foregroundStyle(Color(hex: "164E38").opacity(locked ? 0.55 : 1))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+            // alt-number：68pt 大数字 + 米（深绿 #164E38）。
+            // 锁定态 = 原型 alt-number-empty：占位横线（23×3 圆角胶囊 #73998b）+「米」
+            HStack(alignment: .center, spacing: 9) {
+                if locked {
+                    // alt-reading-placeholder：短横线占位，不暴露真实海拔
+                    Capsule()
+                        .fill(Color(hex: "73998B"))
+                        .frame(width: 23, height: 3)
+                } else {
+                    Text(altitudeText)
+                        .font(.system(size: 68, weight: .semibold, design: .default))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(hex: "164E38"))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
                 Text("米")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Color(hex: "164E38").opacity(0.85))
             }
             .padding(.top, 9)
 
-            // alt-reading-note：胶囊标签「更新于 09月29日 14:32」
-            Text(readingNote)
-                .font(.system(size: 14))
-                .foregroundStyle(Color(hex: "2F5B43"))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .background(Color(hex: "F6FAF7").opacity(0.85), in: Capsule())
-                .padding(.top, 6)
+            // 原型 alt-reading-lock：46×46 白底描边圆形徽章 + 金色挂锁（未订阅时显示）；
+            // 已订阅显示「更新于 …」胶囊标签
+            if locked {
+                ZStack {
+                    Circle()
+                        .fill(Color.white.opacity(0.72))
+                    Circle()
+                        .strokeBorder(Color(hex: "DAE7DE"), lineWidth: 1)
+                    // 原型 alt-reading-lock：lucide lock-keyhole 23pt stroke 1.8 #b38342
+                    LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.8)
+                        .frame(width: 23, height: 23)
+                }
+                .frame(width: 46, height: 46)
+                .padding(.top, 17)
+                // 【2026-12-08 反馈】徽章整体下移，离数字读数远一些
+                .offset(y: 22)
+                .accessibilityLabel("海拔读数锁定")
+            } else {
+                // alt-reading-note：胶囊标签「更新于 09月29日 14:32」
+                Text(readingNote)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color(hex: "2F5B43"))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color(hex: "F6FAF7").opacity(0.85), in: Capsule())
+                    .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: 330)
         .frame(maxWidth: .infinity, alignment: .top)
         .background(
-            // alt-scene-photo：远山与云海实景，顶部对齐铺满 hero，底部渐隐进页面底色
+            // alt-scene-photo：远山与云海实景，顶部对齐铺满 hero，底部渐隐进页面底色。
+            // 【2026-12-08 反馈】背景偏实、下半白色渐变过重：照片降透明度 0.62 + blur 6 虚化，
+            // 白色渐隐层收窄（0.72→0.60 起、峰值 0.55→0.35），露出更多照片纹理
             ZStack(alignment: .top) {
                 if let ui = BundleImageLoader.uiImage(named: "assets/alt-hero-photo.jpg") {
                     Image(uiImage: ui)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
+                        .opacity(0.62)
+                        .blur(radius: 6)
+                        .padding(.horizontal, -12)   // blur 边缘发虚出血，避免两侧露底
                 } else {
                     LinearGradient(colors: [Color(hex: "EEF8F1"), Color(hex: "DCEBE4")],
                                    startPoint: .top, endPoint: .bottom)
                 }
                 LinearGradient(stops: [
                     .init(color: Color(hex: "F6FAF7").opacity(0), location: 0),
-                    .init(color: Color(hex: "F6FAF7").opacity(0), location: 0.72),
-                    .init(color: Color(hex: "F6FAF7").opacity(0.55), location: 0.86),
+                    .init(color: Color(hex: "F6FAF7").opacity(0), location: 0.60),
+                    .init(color: Color(hex: "F6FAF7").opacity(0.35), location: 0.82),
                     .init(color: Color(hex: "F6FAF7"), location: 1),
                 ], startPoint: .top, endPoint: .bottom)
             }
             .ignoresSafeArea(edges: .top)
+            // 【修复·页面中部横线】竖版大图 .fill 按宽撑满后高度超出 hero 330pt 边界，
+            // 未裁剪时图片下边缘在内容区中部露出一条 blur 接缝——裁回 hero 边界内
+            .clipped()
         )
     }
 
@@ -129,7 +164,7 @@ struct AltitudeScreen: View {
     }
 
     private var altitudeText: String {
-        // 锁定态：占位横线，不显示真实海拔（原型 alt-number 初始为 ——）
+        // 解锁态才有数字；锁定态由 hero 的占位横线呈现（原型 alt-number-empty）
         guard !locked, let snapshot else { return "——" }
         let value = Int(snapshot.altitude.rounded())
         // 原型 toLocaleString('en-US')：千分位
@@ -327,27 +362,6 @@ struct AltitudeScreen: View {
         }
     }
 
-    // MARK: - 锁定态（alt-gate：金边高亮按钮）
-
-    private var gate: some View {
-        VStack(spacing: 12) {
-            // 原型 alt-gate：金色挂锁（lucide lock 几何）
-            LockIcon(color: Color(hex: "B98A2F"))
-                .frame(width: 30, height: 34)
-                .padding(.bottom, 12)
-            Text("看看此刻，你在多高的地方")
-                .font(.system(size: 21, weight: .semibold))
-                .foregroundStyle(Color(hex: "2F5B43"))
-            Text("查看海拔、位置，留下一份出行记录")
-                .font(.system(size: 16))
-                .foregroundStyle(Color(hex: "526E61"))
-                .padding(.bottom, 22)
-            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
-            MemberUnlockButton { _ = model.requireMembership() }
-        }
-        .padding(.horizontal, 32)
-    }
-
     // MARK: - 记录 sheet
 
     private var recordSheet: some View {
@@ -534,56 +548,6 @@ private enum BundleImageLoader {
     static func uiImage(named path: String) -> UIImage? {
         guard let url = Bundle.main.resourceURL?.appendingPathComponent(path) else { return nil }
         return UIImage(contentsOfFile: url.path)
-    }
-}
-
-// MARK: - 金色挂锁图标（原型 alt-gate 的 lucide lock 几何：锁弓 + 圆角锁体描边 + 锁孔）
-
-private struct LockIcon: View {
-    var color: Color
-
-    var body: some View {
-        GeometryReader { proxy in
-            let w = proxy.size.width
-            let h = proxy.size.height
-            let bodyRect = CGRect(x: w * 0.10, y: h * 0.46, width: w * 0.80, height: h * 0.50)
-            let radius = w * 0.16
-            let lineWidth = w * 0.10
-            ZStack {
-                // 锁弓：半圆 + 两段竖线
-                ShackleShape()
-                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                // 锁体：圆角矩形描边
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(color, lineWidth: lineWidth)
-                    .frame(width: bodyRect.width, height: bodyRect.height)
-                    .position(x: bodyRect.midX, y: bodyRect.midY)
-                // 锁孔：圆点
-                Circle()
-                    .fill(color)
-                    .frame(width: w * 0.16, height: w * 0.16)
-                    .position(x: w / 2, y: bodyRect.midY - bodyRect.height * 0.08)
-            }
-        }
-    }
-
-    /// 锁弓形状：bodyRect 顶部向上拱起的倒 U
-    private struct ShackleShape: Shape {
-        func path(in rect: CGRect) -> Path {
-            var p = Path()
-            let leftX = rect.width * 0.24
-            let rightX = rect.width * 0.76
-            let topY = rect.height * 0.50
-            let radius = (rightX - leftX) / 2
-            let centerY = topY + radius
-            p.move(to: CGPoint(x: leftX, y: rect.height * 0.96))
-            p.addLine(to: CGPoint(x: leftX, y: centerY))
-            p.addArc(center: CGPoint(x: rect.width / 2, y: centerY),
-                     radius: radius,
-                     startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
-            p.addLine(to: CGPoint(x: rightX, y: rect.height * 0.96))
-            return p
-        }
     }
 }
 

@@ -37,17 +37,30 @@ struct WeatherScreen: View {
 
     private var region: WeatherRegion? { model.stores.weatherRegion }
 
+    /// 未订阅（锁定）状态：控制底部固定解锁坞与内容模糊
+    private var locked: Bool { !model.isUnlocked }
+
     var body: some View {
         ZStack {
             backgroundLayer.ignoresSafeArea()
 
-            ScrollView {
-                VStack(spacing: 0) {
-                    scenerySection
-                    contentCard
+            // v0.36.2 原型结构：滚动区（照片区 + 白卡）在上，未订阅时底部固定
+            // member-unlock-dock（tab 栏上方，不随页面滚动——此前 overlay 会
+            // 被滚动内容遮挡且跟随滚动，2026-12-08 用户反馈）
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        scenerySection
+                        contentCard
+                    }
+                }
+                .scrollIndicators(.hidden)
+
+                if locked {
+                    // 原型 member-unlock-dock 默认底色 #f4f8f0
+                    MemberUnlockDock { _ = model.requireMembership() }
                 }
             }
-            .scrollIndicators(.hidden)
         }
         .sheet(isPresented: $showRegionPicker, onDismiss: {
             // 【Bug 行17】切换地区后刷新页面：stores 非 ObservableObject，
@@ -370,7 +383,8 @@ struct WeatherScreen: View {
     // MARK: - 逐小时（免费仅现在，其余锁定；原型 gentle-hours）
 
     /// 逐小时：横向滚动展示全部 24 小时（【Bug 行19】原来固定 5 列不可拖拽）。
-    /// 免费仅「现在」可见，其余 cell 模糊 + 「解锁会员」浮层；已订阅全部可看可滑。
+    /// 免费仅「现在」可见，其余 cell 模糊；按钮在底部固定 dock（不再用 overlay，
+    /// overlay 曾被滚动内容遮挡——2026-12-08 用户反馈）。
     private func hourlyPane(_ snapshot: WeatherSnapshot) -> some View {
         let hours = snapshot.hours
         let locked = !model.isUnlocked
@@ -390,7 +404,6 @@ struct WeatherScreen: View {
             }
             .padding(.horizontal, 4)
         }
-        .overlay { if locked { unlockOverlay } }
         .padding(.vertical, 26)
         .frame(minHeight: 150, alignment: .top)
     }
@@ -439,7 +452,6 @@ struct WeatherScreen: View {
                 .blur(radius: locked ? 5 : 0)
                 .opacity(locked ? 0.55 : 1)
                 .allowsHitTesting(!locked)
-                .overlay { if locked { unlockOverlay } }
             }
         }
         .padding(.vertical, 12)
@@ -475,17 +487,6 @@ struct WeatherScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 6)
             .padding(.bottom, 12)
-    }
-
-    /// 原型 weather-unlock-overlay：微白底遮罩 + 统一「立即解锁」按钮（v0.36.2）
-    private var unlockOverlay: some View {
-        ZStack {
-            Color(hex: "F4FCF7").opacity(0.22)
-            // v0.36.2 统一「立即解锁」按钮（原型 member-unlock-cta）
-            MemberUnlockButton { _ = model.requireMembership() }
-                .padding(.horizontal, 40)
-                .accessibilityLabel("立即解锁，查看完整预报")
-        }
     }
 
     // MARK: - 数据
