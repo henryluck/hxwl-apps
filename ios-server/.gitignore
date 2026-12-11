@@ -16,6 +16,7 @@ venv/
 
 # 意见反馈本地数据库
 data/
+!data/paywall_strategy_map.json
 *.db
 
 # IDE
