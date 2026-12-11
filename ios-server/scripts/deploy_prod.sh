@@ -369,6 +369,23 @@ if [ "$CERTBOT_OK" = "1" ]; then
     echo "--- H. HTTPS 自检 ---"
     curl -s -o /dev/null -w "  https://$DEPLOY_DOMAIN/privacy.html -> %{http_code}\n" "https://$DEPLOY_DOMAIN/privacy.html" || true
     curl -s -o /dev/null -w "  http 跳转 -> %{http_code} (期望 301)\n" "http://$DEPLOY_DOMAIN/" || true
+elif [ -d "/etc/letsencrypt/live/$DEPLOY_DOMAIN" ]; then
+    # SKIP_DNS_CHECK=1 部署时上面 E 步写入的 HTTP-only 站点配置会刷掉 TLS；
+    # 线上已有证书 → 重新执行 certbot --nginx 把 443/301 配置补回来（幂等，不重新签发）。
+    echo "--- G. 检测到已有证书，重新应用 HTTPS 配置（防部署刷掉 TLS）---"
+    $SUDO mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+    printf '#!/bin/sh\n/usr/bin/systemctl reload nginx\n' | $SUDO tee /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh >/dev/null
+    $SUDO chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+    if $SUDO certbot --nginx -d "$DEPLOY_DOMAIN" \
+        --non-interactive --agree-tos --register-unsafely-without-email --redirect; then
+        $SUDO nginx -t && $SUDO systemctl reload nginx
+        $SUDO certbot certificates 2>/dev/null | grep -E "Certificate Name|Expiry Date" || true
+        curl -s -o /dev/null -w "  https://$DEPLOY_DOMAIN/privacy.html -> %{http_code}\n" "https://$DEPLOY_DOMAIN/privacy.html" || true
+        curl -s -o /dev/null -w "  http 跳转 -> %{http_code} (期望 301)\n" "http://$DEPLOY_DOMAIN/" || true
+    else
+        echo "!! certbot 重新应用失败 —— HTTPS 可能仍缺失，请手动执行:" >&2
+        echo "!!   certbot --nginx -d $DEPLOY_DOMAIN --non-interactive --agree-tos --register-unsafely-without-email --redirect" >&2
+    fi
 else
     echo "--- G. 跳过证书签发（DNS 未指向本机）---"
     echo "    DNS 就绪后单独执行（在服务器上）："
