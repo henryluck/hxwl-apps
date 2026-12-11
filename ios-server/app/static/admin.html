@@ -56,24 +56,56 @@
     background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
     border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
   }
-  .stat { font-size: 13px; color: var(--muted); margin-left: auto; }
+  .stat { font-size: 13px; color: var(--muted); margin-left: auto; font-weight: normal; }
+
+  /* 登录视图 / 配置视图切换 */
+  #login-view .card { max-width: 420px; margin: 48px auto 0; }
+  #login-view h1 { text-align: center; }
+  #login-view .sub { text-align: center; }
+  .login-error {
+    background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+    border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-top: 12px;
+  }
+  .login-ok-line { display: flex; align-items: center; gap: 10px; }
+  .login-ok-line .who { font-size: 13px; color: var(--ok); }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<div class="wrap">
+
+<!-- ===================== 视图 1：登录（令牌验证） ===================== -->
+<div class="wrap" id="login-view">
+  <h1>运营配置 · 智能卫星导航 Server</h1>
+  <div class="sub">请输入管理令牌访问配置</div>
+
+  <div class="card">
+    <h2>登录验证</h2>
+    <label for="token">ADMIN_TOKEN</label>
+    <input type="password" id="token" placeholder="输入管理令牌" autocomplete="off"
+           autofocus>
+    <div class="row">
+      <button id="login-btn" style="width:100%">确 认</button>
+    </div>
+    <div class="login-error hidden" id="login-error"></div>
+    <div class="hint">令牌由服务端管理员下发（.env 的 ADMIN_TOKEN）。连续输错不会锁定，
+      验证通过后才加载配置内容。</div>
+  </div>
+</div>
+
+<!-- ===================== 视图 2：配置（验证通过后显示） ===================== -->
+<div class="wrap hidden" id="config-view">
   <h1>运营配置 · 智能卫星导航 Server</h1>
   <div class="sub">订阅页策略分流映射表（A=0元试用3天 / B=5.8首周 / C=8首周 / D=1.8首周）· 改完即生效（热加载，无需重启）</div>
 
   <div class="warn">⚠️ 多 App 注意：策略 ID 归属要分清 —— 配前确认 strategyId 属于本 App（prdId 4115206）的投放活动，错配会污染分流。上线顺序红线：先 ASC 建商品并生效 → 北极星配 commodityId → 最后才加映射。</div>
 
   <div class="card">
-    <h2>访问令牌</h2>
-    <label for="token">ADMIN_TOKEN（.env 中配置；仅保存在本浏览器，随请求头发送）</label>
-    <input type="password" id="token" placeholder="输入管理令牌" autocomplete="off">
-  </div>
-
-  <div class="card">
-    <h2>paywall_strategy_map.json <span class="stat" id="stat"></span></h2>
+    <h2>
+      <span class="login-ok-line">paywall_strategy_map.json
+        <span class="who" id="who"></span>
+        <button id="logout" class="ghost" style="padding:4px 12px;font-size:12.5px;margin-left:auto;">退出登录</button>
+      </span>
+    </h2>
     <label for="content">映射表 JSON（整单校验：非法整单拒绝，不会半写）</label>
     <textarea id="content" spellcheck="false"></textarea>
     <div class="row">
@@ -91,32 +123,86 @@
 
 <script>
 (function () {
+  var $loginView = document.getElementById('login-view');
+  var $configView = document.getElementById('config-view');
   var $token = document.getElementById('token');
+  var $loginBtn = document.getElementById('login-btn');
+  var $loginError = document.getElementById('login-error');
+  var $who = document.getElementById('who');
+  var $logout = document.getElementById('logout');
   var $content = document.getElementById('content');
   var $msg = document.getElementById('msg');
   var $stat = document.getElementById('stat');
   var $save = document.getElementById('save');
   var $reload = document.getElementById('reload');
 
-  try { $token.value = sessionStorage.getItem('admin_token') || ''; } catch (e) {}
-  $token.addEventListener('change', function () {
-    try { sessionStorage.setItem('admin_token', $token.value); } catch (e) {}
-  });
+  var token = '';
+  try { token = sessionStorage.getItem('admin_token') || ''; } catch (e) {}
+
+  function showView(loggedIn) {
+    $loginView.classList.toggle('hidden', loggedIn);
+    $configView.classList.toggle('hidden', !loggedIn);
+  }
 
   function setMsg(text, cls) {
     $msg.textContent = text;
     $msg.className = 'msg ' + (cls || '');
   }
 
-  function load() {
-    setMsg('加载中…', '');
-    fetch('/api/v1/admin/paywall/map', { headers: { 'X-Admin-Token': $token.value } })
+  function loginError(text) {
+    $loginError.textContent = text;
+    $loginError.classList.remove('hidden');
+  }
+
+  // ---------------- 登录：单独验证令牌，通过才进配置视图 ----------------
+  function login() {
+    var v = $token.value.trim();
+    if (!v) { loginError('请输入令牌'); return; }
+    $loginBtn.disabled = true;
+    $loginBtn.textContent = '验证中…';
+    $loginError.classList.add('hidden');
+
+    fetch('/api/v1/admin/paywall/map', { headers: { 'X-Admin-Token': v } })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
       .then(function (r) {
-        if (r.status !== 200) { setMsg('加载失败：令牌错误或功能未开启（HTTP ' + r.status + '）', 'err'); return; }
+        $loginBtn.disabled = false;
+        $loginBtn.textContent = '确 认';
+        if (r.status !== 200) { loginError('令牌验证失败：令牌错误或功能未开启'); return; }
+        if (!r.j.ok) { loginError('令牌验证失败：' + r.j.message); return; }
+        // 验证通过：记住令牌，填充配置内容，切换视图
+        token = v;
+        try { sessionStorage.setItem('admin_token', v); } catch (e) {}
+        applyLoaded(r.j.result);
+        showView(true);
+      })
+      .catch(function (e) {
+        $loginBtn.disabled = false;
+        $loginBtn.textContent = '确 认';
+        loginError('网络错误：' + e);
+      });
+  }
+
+  function applyLoaded(result) {
+    $content.value = result.content || '';
+    $stat.textContent = result.exists ? '' : '（文件尚不存在，保存后创建）';
+    $who.textContent = '· 已登录';
+    setMsg('', '');
+  }
+
+  function load() {
+    setMsg('加载中…', '');
+    fetch('/api/v1/admin/paywall/map', { headers: { 'X-Admin-Token': token } })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (r) {
+        if (r.status !== 200) {
+          // 会话中途令牌失效/被改：踢回登录页
+          showView(false);
+          try { sessionStorage.removeItem('admin_token'); } catch (e) {}
+          loginError('登录状态已失效，请重新验证令牌');
+          return;
+        }
         if (!r.j.ok) { setMsg('加载失败：' + r.j.message, 'err'); return; }
-        $content.value = r.j.result.content || '';
-        $stat.textContent = r.j.result.exists ? '' : '（文件尚不存在，保存后创建）';
+        applyLoaded(r.j.result);
         setMsg('已加载', 'ok');
       })
       .catch(function (e) { setMsg('加载失败：' + e, 'err'); });
@@ -130,26 +216,68 @@
     setMsg('保存中…', '');
     fetch('/api/v1/admin/paywall/map', {
       method: 'PUT',
-      headers: { 'X-Admin-Token': $token.value, 'Content-Type': 'application/json' },
+      headers: { 'X-Admin-Token': token, 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: $content.value })
     })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
       .then(function (r) {
         $save.disabled = false;
+        if (r.status === 404) {
+          showView(false);
+          try { sessionStorage.removeItem('admin_token'); } catch (e) {}
+          loginError('登录状态已失效，请重新验证令牌');
+          return;
+        }
         if (r.status !== 200 || !r.j.ok) {
           setMsg('保存失败：' + (r.j && r.j.message ? r.j.message : 'HTTP ' + r.status), 'err');
           return;
         }
         setMsg('✔ ' + r.j.message + '（' + r.j.result.strategy_ids + ' 个策略ID / ' + r.j.result.plans + ' 个套餐）', 'ok');
-        // 保存成功后回显规范化文本（服务端原子写回的版本）
+        // 保存成功后回显规范化文本
         $content.value = JSON.stringify(raw, null, 2) + '\n';
       })
       .catch(function (e) { $save.disabled = false; setMsg('保存失败：' + e, 'err'); });
   }
 
+  function logout() {
+    token = '';
+    try { sessionStorage.removeItem('admin_token'); } catch (e) {}
+    $token.value = '';
+    $loginError.classList.add('hidden');
+    $loginBtn.disabled = false;
+    $loginBtn.textContent = '确 认';
+    showView(false);
+    $token.focus();
+  }
+
+  $loginBtn.addEventListener('click', login);
+  $token.addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+  $logout.addEventListener('click', logout);
   $reload.addEventListener('click', load);
   $save.addEventListener('click', save);
-  if ($token.value) load();
+
+  // 冷启：sessionStorage 里有令牌则静默验证一次，成功直达配置视图，失败回登录页
+  if (token) {
+    $token.value = token;
+    fetch('/api/v1/admin/paywall/map', { headers: { 'X-Admin-Token': token } })
+      .then(function (r) {
+        if (r.status !== 200) {
+          showView(false);
+          try { sessionStorage.removeItem('admin_token'); } catch (e) {}
+          return null;
+        }
+        return r.json();
+      })
+      .then(function (j) {
+        if (!j) return;
+        if (!j.ok) { showView(false); return; }
+        applyLoaded(j.result);
+        showView(true);
+      })
+      .catch(function () { showView(false); });
+  } else {
+    showView(false);
+  }
 })();
 </script>
 </body>
