@@ -67,6 +67,17 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 - 历史模式（`CHAT_HISTORY_MODE`）：`full`=全量历史发上游（默认）/ `current_only`=只发当前问题
 - 限流：每设备默认 10 次/分钟 + 200 次/天（`RATE_LIMIT_PER_MIN/DAY`），超限返回 9007
 
+### 运营配置页（paywall 策略映射表）
+
+- 页面：`https://<域名>/admin.html`（静态页，无数据；数据经 API + 令牌访问）
+- API：`GET/PUT /api/v1/admin/paywall/map`，请求头 `X-Admin-Token: <ADMIN_TOKEN>`
+- 鉴权：`.env` 的 `ADMIN_TOKEN`（生成：`python3 -c "import secrets; print(secrets.token_hex(24))"`）。
+  **空/不配置 = 管理接口全部 404（功能关闭）**，令牌错误同样 404（不暴露功能存在信号）。
+- 编辑对象：`data/paywall_strategy_map.json`（订阅页 A/B/C/D 策略分流映射）。
+  整单校验（非法整单拒绝、绝不半写）：顶层只允许 `_comment/default_plan/plans/strategy_map`；
+  plans 代号仅 A/B/C/D 且 product_id 非空；strategy_map 每行「策略ID=套餐」且套餐须在 plans 中已定义。
+- 保存即生效：原子写（tmp+replace）+ 强制 mtime 热重载，无需重启、无需 SSH。
+
 ## 错误码
 
 | code | 含义 |

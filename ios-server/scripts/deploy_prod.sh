@@ -102,6 +102,14 @@ tar czf "$TARBALL" -C "$REPO_ROOT" \
     --exclude='.pytest_cache' --exclude='.omc' --exclude='.superpowers' \
     --exclude='docs/superpowers' \
     app requirements.txt README.md scripts keys
+# 运营态文件单独打包（随发布物上传，但线上已有则保留，见远端脚本 §C）
+# —— 映射表属热编辑配置：首次部署播种默认值，之后线上热编辑版本优先，绝不回退。
+if [ -f "$REPO_ROOT/data/paywall_strategy_map.json" ]; then
+    tar czf "$WORK/paywall-map.tar.gz" -C "$REPO_ROOT" data/paywall_strategy_map.json
+    log "已打包 paywall 映射表（线上已有则保留）"
+else
+    warn "本地无 data/paywall_strategy_map.json，跳过（线上已有则不动）"
+fi
 cp "$REPO_ROOT/.env" "$ENVFILE"
 log "已打包 code $(du -h "$TARBALL" | cut -f1) / env $(du -h "$ENVFILE" | cut -f1)"
 
@@ -194,10 +202,20 @@ $SUDO id -u "$APP_USER" >/dev/null 2>&1 || \
 
 $SUDO mkdir -p "$APP_DIR/data"
 if [ -f "$APP_DIR/.env" ]; then
-    $SUDO cp -p "$APP_DIR/.env" "$APP_DIR/.env.bak.$(date +%Y%m%d%H%M%S)"
+    $SUDO cp -p "$APP_DIR/.env" "$APP_DIR/.env.bak.\$(date +%Y%m%d%H%M%S)"
 fi
 
 $SUDO tar xzf /tmp/edge-api-code.tar.gz -C "$APP_DIR"
+# 运营态文件保护：paywall_strategy_map.json 线上已有则保留（热编辑版本优先），
+# 仅首次部署（线上缺失）时用发布物播种默认值。绝不覆盖线上热编辑配置。
+if [ -f /tmp/edge-api-paywall-map.tar.gz ]; then
+    if [ -f "$APP_DIR/data/paywall_strategy_map.json" ]; then
+        echo "paywall 映射表线上已存在 → 保留线上版本（不回退）"
+    else
+        $SUDO tar xzf /tmp/edge-api-paywall-map.tar.gz -C "$APP_DIR"
+        echo "paywall 映射表首次播种：data/paywall_strategy_map.json"
+    fi
+fi
 $SUDO cp /tmp/edge-api.env "$APP_DIR/.env"
 $SUDO chmod 600 "$APP_DIR/.env"
 $SUDO find "$APP_DIR" -name '._*' -delete 2>/dev/null || true
@@ -358,15 +376,19 @@ else
 fi
 
 # 清理临时文件（含 .env 副本）
-rm -f /tmp/edge-api.env /tmp/edge-api-code.tar.gz /tmp/deploy_remote.sh
+rm -f /tmp/edge-api.env /tmp/edge-api-code.tar.gz /tmp/deploy_remote.sh /tmp/edge-api-paywall-map.tar.gz
 echo "--- 远端部署完成 ---"
 EOS
 
 # ================================================================ 3. 上传
 log "3/5 上传到 $DEPLOY_HOST:/tmp/"
-scp "${SSH_BASE[@]}" "$TARBALL" "$ENVFILE" "$REMOTE_SH" "$TARGET:/tmp/" || die "scp 上传失败"
+SCP_FILES=("$TARBALL" "$ENVFILE" "$REMOTE_SH")
+if [ -f "$WORK/paywall-map.tar.gz" ]; then
+    SCP_FILES+=("$WORK/paywall-map.tar.gz")
+fi
+scp "${SSH_BASE[@]}" "${SCP_FILES[@]}" "$TARGET:/tmp/" || die "scp 上传失败"
 ssh "${SSH_BASE[@]}" "$TARGET" \
-    "mv -f /tmp/code.tar.gz /tmp/edge-api-code.tar.gz"
+    "mv -f /tmp/code.tar.gz /tmp/edge-api-code.tar.gz; mv -f /tmp/paywall-map.tar.gz /tmp/edge-api-paywall-map.tar.gz 2>/dev/null || true"
 
 # ================================================================ 4. 远端执行
 log "4/5 远端执行（输出较多，请稍候）"

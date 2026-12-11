@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>运营配置 · 智能卫星导航 Server</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --border: #e2e5ea; --text: #1c1e21;
+    --muted: #6b7280; --accent: #2f6fed; --accent-dark: #1e56c8;
+    --ok: #16a34a; --err: #dc2626; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px; background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 15px; margin: 0 0 12px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  input[type=password] {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; outline: none;
+  }
+  input[type=password]:focus { border-color: var(--accent); }
+  textarea {
+    width: 100%; min-height: 420px; padding: 12px; border: 1px solid var(--border);
+    border-radius: 8px; font: 13px/1.55 var(--mono); outline: none; resize: vertical;
+    tab-size: 2; white-space: pre; overflow-wrap: normal; overflow-x: auto;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  button {
+    padding: 9px 18px; border: none; border-radius: 8px; font-size: 14px;
+    cursor: pointer; background: var(--accent); color: #fff;
+  }
+  button:hover { background: var(--accent-dark); }
+  button:disabled { background: #9db4e8; cursor: not-allowed; }
+  button.ghost { background: #eef1f6; color: var(--text); }
+  button.ghost:hover { background: #e0e5ee; }
+  .msg { font-size: 13px; margin-left: 4px; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--err); white-space: pre-wrap; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+  .hint code {
+    font-family: var(--mono); background: #f0f2f5; padding: 1px 5px; border-radius: 4px;
+  }
+  .warn {
+    background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412;
+    border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
+  }
+  .stat { font-size: 13px; color: var(--muted); margin-left: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>运营配置 · 智能卫星导航 Server</h1>
+  <div class="sub">订阅页策略分流映射表（A=0元试用3天 / B=5.8首周 / C=8首周 / D=1.8首周）· 改完即生效（热加载，无需重启）</div>
+
+  <div class="warn">⚠️ 多 App 注意：策略 ID 归属要分清 —— 配前确认 strategyId 属于本 App（prdId 4115206）的投放活动，错配会污染分流。上线顺序红线：先 ASC 建商品并生效 → 北极星配 commodityId → 最后才加映射。</div>
+
+  <div class="card">
+    <h2>访问令牌</h2>
+    <label for="token">ADMIN_TOKEN（.env 中配置；仅保存在本浏览器，随请求头发送）</label>
+    <input type="password" id="token" placeholder="输入管理令牌" autocomplete="off">
+  </div>
+
+  <div class="card">
+    <h2>paywall_strategy_map.json <span class="stat" id="stat"></span></h2>
+    <label for="content">映射表 JSON（整单校验：非法整单拒绝，不会半写）</label>
+    <textarea id="content" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="reload" class="ghost">重新加载</button>
+      <button id="save">保存并生效</button>
+      <span class="msg" id="msg"></span>
+    </div>
+    <div class="hint">
+      校验规则：顶层只允许 <code>_comment</code> / <code>default_plan</code> / <code>plans</code> / <code>strategy_map</code>；
+      plans 代号只允许 A/B/C/D 且 product_id 非空；strategy_map 每行「策略ID=套餐」且套餐必须在 plans 中已定义。
+      示例：<code>"16642": "A"</code>。保存后服务端立即热重载，无需重启。
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $token = document.getElementById('token');
+  var $content = document.getElementById('content');
+  var $msg = document.getElementById('msg');
+  var $stat = document.getElementById('stat');
+  var $save = document.getElementById('save');
+  var $reload = document.getElementById('reload');
+
+  try { $token.value = sessionStorage.getItem('admin_token') || ''; } catch (e) {}
+  $token.addEventListener('change', function () {
+    try { sessionStorage.setItem('admin_token', $token.value); } catch (e) {}
+  });
+
+  function setMsg(text, cls) {
+    $msg.textContent = text;
+    $msg.className = 'msg ' + (cls || '');
+  }
+
+  function load() {
+    setMsg('加载中…', '');
+    fetch('/api/v1/admin/paywall/map', { headers: { 'X-Admin-Token': $token.value } })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (r) {
+        if (r.status !== 200) { setMsg('加载失败：令牌错误或功能未开启（HTTP ' + r.status + '）', 'err'); return; }
+        if (!r.j.ok) { setMsg('加载失败：' + r.j.message, 'err'); return; }
+        $content.value = r.j.result.content || '';
+        $stat.textContent = r.j.result.exists ? '' : '（文件尚不存在，保存后创建）';
+        setMsg('已加载', 'ok');
+      })
+      .catch(function (e) { setMsg('加载失败：' + e, 'err'); });
+  }
+
+  function save() {
+    var raw;
+    try { raw = JSON.parse($content.value); }
+    catch (e) { setMsg('JSON 语法错误：' + e.message, 'err'); return; }
+    $save.disabled = true;
+    setMsg('保存中…', '');
+    fetch('/api/v1/admin/paywall/map', {
+      method: 'PUT',
+      headers: { 'X-Admin-Token': $token.value, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: $content.value })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (r) {
+        $save.disabled = false;
+        if (r.status !== 200 || !r.j.ok) {
+          setMsg('保存失败：' + (r.j && r.j.message ? r.j.message : 'HTTP ' + r.status), 'err');
+          return;
+        }
+        setMsg('✔ ' + r.j.message + '（' + r.j.result.strategy_ids + ' 个策略ID / ' + r.j.result.plans + ' 个套餐）', 'ok');
+        // 保存成功后回显规范化文本（服务端原子写回的版本）
+        $content.value = JSON.stringify(raw, null, 2) + '\n';
+      })
+      .catch(function (e) { $save.disabled = false; setMsg('保存失败：' + e, 'err'); });
+  }
+
+  $reload.addEventListener('click', load);
+  $save.addEventListener('click', save);
+  if ($token.value) load();
+})();
+</script>
+</body>
+</html>

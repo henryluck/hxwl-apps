@@ -73,6 +73,7 @@ class Settings:
     qweather_private_key_path: str  # Ed25519 私钥 PEM 路径（服务端持有，绝不下发）
     token_api_url: str  # Token provider 地址（如 https://qnsjgj.juliangshuke.com/api/accesstoken）
     token_api_key: str  # 向 provider 拉取 token 的 X-API-Key 鉴权密钥（空=无法刷新）
+    admin_token: str  # 运营配置页令牌（空=管理接口全部 404，功能关闭）
 
     @property
     def tianxu_base_url(self) -> str:
@@ -137,6 +138,8 @@ def load_settings() -> Settings:
         # provider 地址 + X-API-Key 两项缺任一 → get_access_token 抛 9002。
         token_api_url=os.getenv("TOKEN_API_URL", ""),  # provider 地址
         token_api_key=os.getenv("TOKEN_API_KEY", ""),  # 鉴权密钥
+        # 运营配置页：空 = admin 接口全部 404（功能关闭）；配置后经 X-Admin-Token 头鉴权
+        admin_token=os.getenv("ADMIN_TOKEN", ""),
     )
 
 

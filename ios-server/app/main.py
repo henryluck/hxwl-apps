@@ -16,8 +16,8 @@ from app.crypto import CryptoError
 from app.errors import CODE_DECRYPT_FAILED, CODE_INTERNAL, error_response
 from app.ratelimit import SlidingWindowLimiter
 from app.qweather import QWeatherClient
-from app.routers import (account, attribution, chat, feedback, geo, iap,
-                         paywall, statistics, weather)
+from app.routers import (account, admin, attribution, chat, feedback, geo,
+                         iap, paywall, statistics, weather)
 from app.siliconflow import SiliconFlowClient
 from app.storage import init_db
 from app.tianxu import TianxuClient, TianxuError
@@ -149,6 +149,7 @@ def create_app(settings: Optional[Settings] = None,
 
     # 挂载各业务路由模块
     app.include_router(account.router)
+    app.include_router(admin.router)  # 运营配置（X-Admin-Token 鉴权；未配置 ADMIN_TOKEN 时全部 404）
     app.include_router(attribution.router)
     app.include_router(chat.router)
     app.include_router(feedback.router)
