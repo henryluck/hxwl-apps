@@ -64,6 +64,11 @@ targets:
         # ATT（App 跟踪）必需：缺失时调 requestTrackingAuthorization 直接 crash
         NSUserTrackingUsageDescription: 你的数据将用于广告归因与个性化推荐，不会与第三方共享你的身份信息
         NSSupportsLiveActivities: true
+        # 数盟 DU SDK 3.8.3（文档 361-617 §8.3）：CDID/IDFA 采集走明文 HTTP
+        # （idfa2.shuzilm.cn / ipv6.shuzilm.cn），必须放开 ATS，否则真机取号失败。
+        # 与 app-wxdh 同口径；文档另要求「Allow Arbitrary Loads in Web Content」保持去掉。
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
         # 锁屏实时活动「立即清理」深链（qlzs://clean）+ 巨量归因 deeplink scheme
         # （361-645 §2.7：包名作 scheme，验证串 com.hxwl.qlzs://oceanengine/ads?clickid=__CLICKID__）
         CFBundleURLTypes:

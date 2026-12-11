@@ -354,13 +354,25 @@ public final class ZhongtaiClient: ZhongtaiService {
     }
 
     public func reportEvent(name: String, params: [String: Any]) async throws {
-        Log.info("[Zhongtai] → 事件 \(name) params=\(params)")
-        try await postVoid("/api/v1/telemetry/event", data: ["eventName": name, "params": params])
+        // 文档 361-617 §6：事件 params 必须含神策公共属性（device_id/$os/xm_* 等）——
+        // 业务参数优先，公共属性只补缺失键（与 app-qingli 同口径，2026-12-11 补齐）。
+        let merged = await paramsMergedWithCommon(params)
+        Log.info("[Zhongtai] → 事件 \(name) params=\(merged)")
+        try await postVoid("/api/v1/telemetry/event", data: ["eventName": name, "params": merged])
     }
 
     public func reportEventBatch(_ sensorList: [[String: Any]]) async throws {
-        Log.info("[Zhongtai] → 批量事件 \(sensorList.count) 条")
-        try await postVoid("/api/v1/telemetry/event/batch", data: ["sensorList": sensorList])
+        // 批量上报逐条注入公共属性（文档 8.6.2：sensorList 每项 params 均需含）
+        var enriched: [[String: Any]] = []
+        for item in sensorList {
+            var out = item
+            if let p = item["params"] as? [String: Any] {
+                out["params"] = await paramsMergedWithCommon(p)
+            }
+            enriched.append(out)
+        }
+        Log.info("[Zhongtai] → 批量事件 \(enriched.count) 条")
+        try await postVoid("/api/v1/telemetry/event/batch", data: ["sensorList": enriched])
     }
 
     public func setProfile(params: [String: Any], create: Bool) async throws {
@@ -504,5 +516,72 @@ public final class ZhongtaiClient: ZhongtaiService {
             guard let value = element.value as? Int8, value != 0 else { return }
             result.append(Character(UnicodeScalar(UInt8(value))))
         }
+    }
+
+    // MARK: - 神策公共属性（文档 361-617 §6，2026-12-11 补齐）
+
+    /// 文档 §6「神策公共属性」全局段：所有事件/批量 params 都必须带这些键。
+    /// 16.0+ 取不到网络类型（文档允许不传）；user_location 属动态归因字段，由调用方按需并入。
+    public static func sensorsCommonParams(deviceId: String, sysVersion: String,
+                                           machine: String, prdId: String, channel: Int,
+                                           appVersion: String, appVersionCode: Int) -> [String: Any] {
+        let channelStr = String(channel)
+        // 首日窗口：安装当天 23:59:59 前（与 AnchorReporter code=10 同口径）
+        let install = Date(timeIntervalSince1970: TimeInterval(installTimeMillis) / 1000)
+        let isFirstDay: Bool = {
+            guard let dayEnd = Calendar.current.date(bySettingHour: 23, minute: 59,
+                                                     second: 59, of: install) else { return false }
+            return Date() <= dayEnd
+        }()
+        return [
+            "device_id": deviceId,
+            "$device_id": deviceId,
+            "sdk_version_name": sdkVersion,
+            "sdk_version": sdkVersionCode,
+            "xm_lib_version": sdkVersion,
+            "xm_lib": "iOS",
+            "xm_os": "iOS",
+            "$os": "iOS",
+            "xm_os_version": sysVersion,
+            "$os_version": sysVersion,
+            "xm_manufacturer": "Apple",
+            "$manufacturer": "Apple",
+            "xm_model": machine,
+            "$model": machine,
+            "s_channel": channelStr,
+            "cur_channel": channelStr,
+            "b_channel": prdId,
+            "prd_id": prdId,
+            "app_version_name": appVersion,
+            "$app_version": appVersion,
+            "app_version": appVersionCode,
+            "$is_first_day": isFirstDay,
+        ]
+    }
+
+    /// 实例便捷入口：以公共属性为底合并业务 params（文档 §6「全局相同，保持不变」，
+    /// 公共属性键不被业务值覆盖；业务自有键补进来）。与 app-qingli 同口径。
+    /// 动态字段 idfa/idfv/idfa_s/idfa_u 在此补齐，当次取数盟缓存/ATT 态。
+    func paramsMergedWithCommon(_ params: [String: Any]) async -> [String: Any] {
+        let sysVersion = await UIDevice.current.systemVersion
+        let screen = await MainActor.run { UIScreen.main.bounds.size }
+        var common = Self.sensorsCommonParams(
+            deviceId: DeviceID.current, sysVersion: sysVersion,
+            machine: Self.machineIdentifier(), prdId: config.prdId,
+            channel: config.channel, appVersion: appVersion, appVersionCode: appVersionCode)
+        // 屏幕尺寸（文档 §6：xm_screen_*/$screen_*，逻辑点单位）——UIScreen 须主线程取
+        common["xm_screen_width"] = Int(screen.width)
+        common["$screen_width"] = Int(screen.width)
+        common["xm_screen_height"] = Int(screen.height)
+        common["$screen_height"] = Int(screen.height)
+        // 文档 §6 动态段：IDFA（系统授权或数盟补位）/IDFV/是否拿到/是否授权
+        let idfa = idfaProvider?() ?? ""
+        common["idfa"] = idfa
+        common["idfv"] = UIDevice.current.identifierForVendor?.uuidString ?? ""
+        common["idfa_s"] = !idfa.isEmpty
+        common["idfa_u"] = attAuthorizedProvider?() ?? false
+        var merged = common
+        for (k, v) in params where merged[k] == nil { merged[k] = v }
+        return merged
     }
 }
