@@ -53,6 +53,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 | 上报用户属性-URL | `POST /api/v1/telemetry/profile` |
 | 埋点批量事件-URL | `POST /api/v1/telemetry/event/batch` |
 | 订阅策略-URL | `POST /api/v1/paywall/strategy` |
+| 兜底套餐-URL | `POST /api/v1/paywall/fallback`（后台配置的兜底套餐，独立接口） |
 | 意见反馈-URL | `POST /api/v1/support/feedback`（本地 SQLite 持久化） |
 | AI对话-URL | `POST /api/v1/assistant/chat`（LLM 流式转发） |
 | 天气-URL | `POST /api/v1/forecast/now`、`/24h`、`/7d`（天气上游代理） |
@@ -77,6 +78,10 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
   整单校验（非法整单拒绝、绝不半写）：顶层只允许 `_comment/default_plan/plans/strategy_map`；
   plans 代号仅 A/B/C/D 且 product_id 非空；strategy_map 每行「策略ID=套餐」且套餐须在 plans 中已定义。
 - 保存即生效：原子写（tmp+replace）+ 强制 mtime 热重载，无需重启、无需 SSH。
+- **`default_plan` = 兜底套餐（后台说了算）**：独立接口 `POST /api/v1/paywall/fallback`
+  只读 `default_plan` 指向的套餐，下发 `{plan, productId, copy}`；客户端启动拉取并缓存，
+  策略接口失败/查不到决策时按该兜底套餐显示价格。管理页改 `default_plan` 保存即全量生效
+  （老用户下次成功拉取后跟随），无需发版。未配/配错时接口返回 `result: null`（客户端维持本地兜底）。
 
 ## 错误码
 

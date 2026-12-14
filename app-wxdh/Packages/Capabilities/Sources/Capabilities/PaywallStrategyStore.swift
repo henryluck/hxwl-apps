@@ -28,42 +28,66 @@ public struct StrategyDecision: Codable, Equatable {
     }
 }
 
+/// 后台配置的兜底套餐（独立接口 /api/v1/paywall/fallback 下发，不复用策略接口）。
+/// 持久化到本地：接口失败且无既有决策时按它显示价格——兜底套餐由后台说了算，
+/// 运营在管理页改 default_plan，存量用户下次成功拉取后即跟随。
+public struct ServerFallbackPlan: Codable, Equatable {
+    /// 套餐代号（"A"|"B"|"C"|"D"）
+    public let plan: String
+    public let productId: String
+    public let copy: TianxuPaywallCopy?
+
+    public init(plan: String, productId: String, copy: TianxuPaywallCopy?) {
+        self.plan = plan
+        self.productId = productId
+        self.copy = copy
+    }
+}
+
 /// 决策存储：@MainActor ObservableObject，壳层装配，订阅页经环境键读取。
 @MainActor
 public final class PaywallStrategyStore: ObservableObject {
     /// 决策拉取闭包（壳层注入中台客户端；nil = 未配置，恒兜底）。
     public typealias Fetcher = () async throws -> TianxuPaywallDecision
+    /// 兜底配置拉取闭包（独立接口 /api/v1/paywall/fallback；nil = 未配置）。
+    public typealias FallbackFetcher = () async throws -> TianxuPaywallFallback
     /// 埋点闭包（paywall_strategy_show）。
     public typealias EventReporter = (String, [String: String]) async -> Void
 
     /// 当前生效决策（nil = 尚未确定，订阅页按兜底渲染）。
     @Published public private(set) var decision: StrategyDecision?
 
+    /// 后台配置的兜底套餐（独立接口下发；冷启恢复）。
+    /// 与 decision 解耦：decision 为真实决策时它只在后台待命。
+    public private(set) var serverFallback: ServerFallbackPlan?
+
     private let fetcher: Fetcher?
+    private let fallbackFetcher: FallbackFetcher?
     private let validProductIDs: Set<String>
-    private let defaultPlanKey: String       // 兜底套餐代号（spec 服务端映射 default_plan，客户端通常 "B"）
-    private let defaultProductID: String     // 兜底商品（spec.monetization.product_id）
+    private let defaultProductID: String     // 本地兜底商品（spec.monetization.product_id，
+                                             // 后台从未拉到过兜底配置时的最终底牌）
     private let planProductIDs: [String: String]   // 套餐代号 → productId（DEBUG 演示用）
     private let reporter: EventReporter?
     private var refreshing = false
     private var hasAttemptedRefresh = false
     private let defaults: UserDefaults
     private static let storageKey = "paywall.strategy.decision"
+    private static let fallbackKey = "paywall.strategy.server_fallback"
 
     /// 未配置中台时的共享空实例：decision 恒 nil → 恒兜底，无状态污染。
     public static let unconfigured = PaywallStrategyStore(
-        fetcher: nil, validProductIDs: [], defaultPlanKey: "B", defaultProductID: "")
+        fetcher: nil, validProductIDs: [], defaultProductID: "")
 
     public init(fetcher: Fetcher?,
+                fallbackFetcher: FallbackFetcher? = nil,
                 validProductIDs: Set<String>,
-                defaultPlanKey: String,
                 defaultProductID: String,
                 planProductIDs: [String: String] = [:],
                 eventReporter: EventReporter? = nil,
                 defaults: UserDefaults = .standard) {
         self.fetcher = fetcher
+        self.fallbackFetcher = fallbackFetcher
         self.validProductIDs = validProductIDs
-        self.defaultPlanKey = defaultPlanKey
         self.defaultProductID = defaultProductID
         self.planProductIDs = planProductIDs
         self.reporter = eventReporter
@@ -74,48 +98,85 @@ public final class PaywallStrategyStore: ObservableObject {
            validProductIDs.contains(saved.productId) {
             decision = saved
         }
-    }
-
-    /// 兜底决策（B / DEFAULT）。
-    public func fallbackDecision(strategyId: Int? = nil, isFallback: Bool = true) -> StrategyDecision {
-        StrategyDecision(strategyId: strategyId, plan: "DEFAULT",
-                         productId: defaultProductID, copy: nil, isFallback: isFallback)
+        // 冷启恢复后台兜底配置：本次会话接口失败时仍按后台配置的兜底套餐显示
+        if let data = defaults.data(forKey: Self.fallbackKey),
+           let saved = try? JSONDecoder().decode(ServerFallbackPlan.self, from: data),
+           validProductIDs.contains(saved.productId) {
+            serverFallback = saved
+        }
     }
 
     /// 拉取决策：归因完成后调用（时序红线：先归因后决策）。
-    /// 失败不覆盖既有决策（静默维持）；成功且 productId 合法才采纳。
+    /// 先经独立接口拉后台兜底配置（/api/v1/paywall/fallback，失败不阻塞决策链），
+    /// 再拉策略决策；决策缺席（接口失败 / 校验拒绝 / 无 fetcher）时回落后台配置的
+    /// 兜底套餐，连后台兜底都从未拉到过才落到 spec 本地兜底（全局口径）。
     /// 【D2·1117 复盘移植】fallback（DEFAULT）决策**不持久化**，且清掉旧兜底残留——
     /// 此前 DEFAULT 被照常落盘 → 复访冷启 loadPersisted 秒回非 nil → waitForDecision
     /// 被短路 → 在途的新鲜刷新（可能已能返回真实 A）被无视，每复访一次就再赌一次
     /// 「刷新是否赶在打开订阅页前」。fallback 只活在当次会话（本会话展示口径不变）。
     public func refresh() async {
-        guard !refreshing, let fetcher else { return }
+        guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false; hasAttemptedRefresh = true }
-        do {
-            let remote = try await fetcher()
-            // 校验红线：productId 必须在 spec 商品集合内，否则整单丢弃走兜底
-            guard validProductIDs.contains(remote.productId), !remote.productId.isEmpty else {
-                logRejected(remote)
-                return
+        // ① 后台兜底配置（独立接口）：成功即刷新缓存；失败不阻塞决策链
+        //   （用既有缓存顶住；首次安装且失败则本轮退回 spec 本地兜底）
+        if let fallbackFetcher {
+            do {
+                let fb = try await fallbackFetcher()
+                refreshServerFallback(fb)
+            } catch {
+                Log.error("[PaywallStrategy] 兜底配置拉取失败（用既有缓存）: \(error.localizedDescription)")
             }
-            let d = StrategyDecision(strategyId: remote.strategyId,
-                                     plan: remote.plan,
-                                     productId: remote.productId,
-                                     copy: remote.copy,
-                                     isFallback: remote.plan == "DEFAULT")
-            decision = d
-            if d.isFallback {
-                // 兜底不落盘 + 清残留：升版后旧持久化兜底自动清除，
-                // 复访冷启回到「无决策 → 有界等待」的正确路径
-                defaults.removeObject(forKey: Self.storageKey)
-            } else {
-                persist(d)
-            }
-        } catch {
-            // 接口失败：静默维持既有决策（可能为 nil=兜底）
-            Log.error("[PaywallStrategy] 拉取失败（维持现状）: \(error.localizedDescription)")
         }
+        // ② 策略决策
+        if let fetcher {
+            do {
+                let remote = try await fetcher()
+                // 校验红线：productId 必须在 spec 商品集合内，否则整单丢弃走兜底
+                if validProductIDs.contains(remote.productId), !remote.productId.isEmpty {
+                    let d = StrategyDecision(strategyId: remote.strategyId,
+                                             plan: remote.plan,
+                                             productId: remote.productId,
+                                             copy: remote.copy,
+                                             isFallback: remote.plan == "DEFAULT")
+                    decision = d
+                    if d.isFallback {
+                        // 兜底不落盘 + 清残留：升版后旧持久化兜底自动清除，
+                        // 复访冷启回到「无决策 → 有界等待」的正确路径
+                        defaults.removeObject(forKey: Self.storageKey)
+                    } else {
+                        persist(d)
+                    }
+                } else {
+                    logRejected(remote)
+                }
+            } catch {
+                // 接口失败：静默维持既有决策；决策缺席则末尾按后台兜底显示
+                Log.error("[PaywallStrategy] 拉取失败（维持现状）: \(error.localizedDescription)")
+            }
+        }
+        // 决策仍缺席（失败/拒绝/无 fetcher）→ 后台配置的兜底套餐立为当次会话决策
+        adoptServerFallbackAsDecision()
+    }
+
+    /// 后台兜底配置入缓存（productId 必须在 spec 商品集内才缓存）。
+    private func refreshServerFallback(_ fb: TianxuPaywallFallback) {
+        guard validProductIDs.contains(fb.productId), !fb.productId.isEmpty else { return }
+        let plan = ServerFallbackPlan(plan: fb.plan, productId: fb.productId, copy: fb.copy)
+        guard plan != serverFallback else { return }
+        serverFallback = plan
+        if let data = try? JSONEncoder().encode(plan) {
+            defaults.set(data, forKey: Self.fallbackKey)
+        }
+    }
+
+    /// 无既有决策时把后台配置的兜底套餐立为当次会话决策（isFallback=true，不落盘）。
+    private func adoptServerFallbackAsDecision() {
+        guard decision == nil, let fb = serverFallback else { return }
+        decision = StrategyDecision(strategyId: nil, plan: fb.plan,
+                                    productId: fb.productId, copy: fb.copy,
+                                    isFallback: true)
+        defaults.removeObject(forKey: Self.storageKey)
     }
 
     /// 有界等待：订阅页展示前调用。

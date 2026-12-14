@@ -99,6 +99,8 @@ public enum TianxuPayState: String {
 // MARK: - 订阅页策略决策（/api/v1/paywall/strategy，多策略商品映射 A/B/C/D）
 
 /// 服务端下发的展示文案（任一字段空/缺省 → 客户端回退内置模板）。
+/// 服务端 JSON 键为 camelCase（launchPriceLine/cardTitle/cardDesc/tag），
+/// 经 CodingKeys 显式映射到 snake_case 属性（此前无映射导致文案静默解不出，仅 tag 生效）。
 public struct TianxuPaywallCopy: Codable, Equatable, Sendable {
     /// 启动入口价格行（如「新人优惠首周¥5.8，之后¥58/周」）
     public let launch_price_line: String?
@@ -108,6 +110,13 @@ public struct TianxuPaywallCopy: Codable, Equatable, Sendable {
     public let card_desc: String?
     /// 角标文案（空/缺省 = 不显示角标）
     public let tag: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case launch_price_line = "launchPriceLine"
+        case card_title = "cardTitle"
+        case card_desc = "cardDesc"
+        case tag
+    }
 
     public init(launch_price_line: String?, card_title: String?,
                 card_desc: String?, tag: String?) {
@@ -127,6 +136,21 @@ public struct TianxuPaywallDecision: Decodable, Sendable {
 
     public init(strategyId: Int?, plan: String, productId: String, copy: TianxuPaywallCopy?) {
         self.strategyId = strategyId
+        self.plan = plan
+        self.productId = productId
+        self.copy = copy
+    }
+}
+
+/// 后台配置的兜底套餐（独立接口 POST /api/v1/paywall/fallback，不复用策略接口）：
+/// 服务端映射表 default_plan 指向的套餐。客户端启动拉取并缓存，
+/// 策略接口失败/查不到决策时按它显示价格——兜底套餐后台说了算。
+public struct TianxuPaywallFallback: Decodable, Sendable {
+    public let plan: String
+    public let productId: String
+    public let copy: TianxuPaywallCopy?
+
+    public init(plan: String, productId: String, copy: TianxuPaywallCopy?) {
         self.plan = plan
         self.productId = productId
         self.copy = copy

@@ -6,8 +6,11 @@
    （正式 open-api / 测试 open-test，由 TIANXU_ENV 切换；data = {deviceId, prdId}）；
 3. 用返回 strategyId 查映射表 data/paywall_strategy_map.json（管理页/人工可热编辑，
    mtime 变化自动重载，无需重启）；
-4. 命中 → 下发套餐 + productId + 文案；未命中 / 天枢失败 → DEFAULT + B 兜底
+4. 命中 → 下发套餐 + productId + 文案；未命中 / 天枢失败 → DEFAULT + default_plan 兜底
    （业务兜底不算错误：ok=True、HTTP 200，客户端以 fallback 埋点量化）。
+5. 兜底套餐配置走独立接口 POST /api/v1/paywall/fallback（不复用本接口）：只读映射表
+   default_plan，下发 {plan, productId, copy}——客户端启动拉取并缓存，本接口失败/
+   查不到决策时按该兜底套餐显示价格。与策略决策解耦：不依赖天枢、无 strategyId、随时可拉。
 
 时序红线：strategyId 依赖归因结果，本接口只读不写；客户端已在归因返回后才调用，
 服务端转发 deviceInfo 亦不落任何状态，天然满足「先归因后查设备信息」。
@@ -90,13 +93,20 @@ def _plan_payload(plan_code: str, strategy_id: Optional[int], mapping: dict) -> 
     }
     if copy_obj:
         # 键转 camelCase 对齐客户端契约（launchPriceLine/cardTitle/cardDesc/tag）
-        data["copy"] = {
-            "launchPriceLine": copy_obj.get("launch_price_line", ""),
-            "cardTitle": copy_obj.get("card_title", ""),
-            "cardDesc": copy_obj.get("card_desc", ""),
-            "tag": copy_obj.get("tag", ""),
-        }
+        data["copy"] = _copy_payload(copy_obj)
     return data
+
+
+def _copy_payload(copy_obj: Any) -> Optional[dict]:
+    """copy 对象 → camelCase 下发形态；空对象返回 None（省键）。"""
+    if not isinstance(copy_obj, dict) or not copy_obj:
+        return None
+    return {
+        "launchPriceLine": copy_obj.get("launch_price_line", ""),
+        "cardTitle": copy_obj.get("card_title", ""),
+        "cardDesc": copy_obj.get("card_desc", ""),
+        "tag": copy_obj.get("tag", ""),
+    }
 
 
 @router.post("/api/v1/paywall/strategy")
@@ -148,3 +158,24 @@ async def strategy(req: ParsedRequest = Depends(parse_request),
 
     logger.info("[%s] 策略决策: strategyId=%s → %s", req.rid, strategy_id, plan_code)
     return success_response(_plan_payload(plan_code, strategy_id, mapping))
+
+
+@router.post("/api/v1/paywall/fallback")
+async def fallback_config(req: ParsedRequest = Depends(parse_request)):
+    """兜底套餐配置（独立接口，不复用策略接口）：客户端启动先拉本接口缓存兜底套餐。
+
+    只读映射表 default_plan 指向的套餐，下发 {plan, productId, copy}（camelCase 与
+    策略接口一致）。不依赖天枢、无 strategyId 语义、随时可拉；
+    default_plan 未配/配错（不在 plans）→ ok=True 但省略 result（客户端对缺省
+    静默忽略，维持既有缓存/本地兜底）。
+    """
+    mapping = _load_map()
+    plans = mapping.get("plans", {})
+    default_plan = mapping.get("default_plan") or "B"
+    if not isinstance(plans, dict) or default_plan not in plans:
+        logger.info("[%s] 兜底配置不可用(default_plan=%r 不在 plans)，下发空", req.rid, default_plan)
+        return success_response(None)
+    logger.info("[%s] 兜底配置: plan=%s", req.rid, default_plan)
+    payload = _plan_payload(default_plan, None, mapping)
+    payload.pop("strategyId", None)   # 兜底配置无策略语义，不下发该键
+    return success_response(payload)

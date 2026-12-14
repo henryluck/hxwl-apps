@@ -100,9 +100,14 @@ public protocol ZhongtaiService {
 
     // 5. 订阅页策略决策（多策略商品映射）
     /// 按投放策略决定展示哪个周订阅商品：服务端调天枢 deviceInfo 拿 strategyId
-    /// 查映射表，返回 {strategyId, plan, productId, copy}。业务兜底（DEFAULT+B）
-    /// 也算 success，失败抛错由调用方回退 B。
+    /// 查映射表，返回 {strategyId, plan, productId, copy}。业务兜底（DEFAULT+兜底套餐）
+    /// 也算 success，失败抛错由调用方回退兜底。
     func paywallStrategy() async throws -> TianxuPaywallDecision
+
+    /// 后台配置的兜底套餐（独立接口 /api/v1/paywall/fallback，不复用策略接口）：
+    /// 启动拉取并缓存，策略决策缺席时按它显示价格。服务端未配置 default_plan
+    /// 时 result 为空（解码为 nil）。
+    func paywallFallback() async throws -> TianxuPaywallFallback
 
     /// 健康检查探针：真实调 login。
     func healthCheck() async throws -> Bool
@@ -131,6 +136,10 @@ public final class NullZhongtaiService: ZhongtaiService {
         throw URLError(.badURL)
     }
     public func paywallStrategy() async throws -> TianxuPaywallDecision {
+        throw URLError(.badURL)
+    }
+
+    public func paywallFallback() async throws -> TianxuPaywallFallback {
         throw URLError(.badURL)
     }
     public func healthCheck() async throws -> Bool { false }
@@ -477,6 +486,17 @@ public final class ZhongtaiClient: ZhongtaiService {
             throw TianxuError(code: resp.code, msg: resp.message)
         }
         return decision
+    }
+
+    public func paywallFallback() async throws -> TianxuPaywallFallback {
+        let raw = try await post("/api/v1/paywall/fallback", data: [:])
+        let resp = try decode(TianxuResponse<TianxuPaywallFallback>.self, from: raw)
+        guard resp.ok else { throw TianxuError(code: resp.code, msg: resp.message) }
+        // result 可为空（服务端 default_plan 未配置）→ 解码 nil 由调用方按缺省处理
+        guard let fb = resp.result else {
+            throw TianxuError(code: 0, msg: "服务端未配置兜底套餐")
+        }
+        return fb
     }
 
     public func healthCheck() async throws -> Bool {

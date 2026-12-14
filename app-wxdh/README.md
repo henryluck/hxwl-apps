@@ -139,9 +139,11 @@ python3 factory.py build-source --source .
 
 **配置开关**：`spec.json → monetization.weekly_plans`。空 = 未启用分流（单一主商品，全功能静默关闭）；非空 = 启用。删除某套餐时其 product_id 必须移入 `legacy_product_ids` 承接存量订阅放权（换策略不掉 Pro 红线）。
 
+**兜底套餐后台配置**：独立接口 `POST /api/v1/paywall/fallback`（不复用策略接口）只读映射表 `default_plan`，下发 `{plan, productId, copy}`。客户端启动先拉它缓存到本地（UserDefaults，冷启恢复），策略接口失败/校验拒绝且决策缺席时按缓存的兜底套餐显示价格——**兜底显示什么价格由后台决定**，管理页改 `default_plan` 保存即生效、无需发版。后台兜底从未拉到过才落到 spec 本地兜底（`monetization.product_id` 全局口径）。兜底决策仍不落盘（D2 复盘语义：只活在当次会话，复访重新等真实决策）。
+
 **五层实现**：
 1. spec 配置（`weekly_plans` + `legacy_product_ids`，宽松解码兼容旧 spec）
-2. 决策存储 `Packages/Capabilities/.../PaywallStrategyStore.swift`（拉取/校验/持久化/有界等待 2s/埋点/DEBUG 演示）
+2. 决策存储 `Packages/Capabilities/.../PaywallStrategyStore.swift`（拉取/校验/持久化/有界等待 2s/埋点/DEBUG 演示；启动先拉独立兜底接口 `/api/v1/paywall/fallback` 缓存后台兜底套餐，决策缺席时回落）
 3. 支付多商品 `PayService.swift`（全商品加载、`activeWeeklyProductID` 切换、全量放权、按 active 下单）
 4. 订阅页渲染 `PaywallPlanCopy.swift`（文案三级兜底：服务端 copy → 内置模板 → 现状 B；决策冻结防热切换；购买目标=展示套餐）
 5. 壳层装配 `FactoryApp.swift`（归因成功后拉决策；决策变化 → active 同步；环境注入）

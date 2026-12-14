@@ -191,7 +191,9 @@ struct FactoryApp: App {
 
         _pay = StateObject(wrappedValue: pay)
 
-        // 多策略商品映射：决策存储（中台未配置 → .unconfigured，恒兜底 B）
+        // 多策略商品映射：决策存储（中台未配置 → .unconfigured，恒兜底）。
+        // 兜底套餐由后台配置（映射表 default_plan 随响应下发并缓存）；
+        // defaultProductID 仅是后台兜底配置从未拉到过时的本地最终底牌。
         let planDisplays: [String: WeeklyPlanDisplay] = Dictionary(
             uniqueKeysWithValues: mon.weekly_plans.map { key, plan in
                 (key, WeeklyPlanDisplay(planKey: key, productID: plan.product_id,
@@ -202,8 +204,10 @@ struct FactoryApp: App {
             fetcher: zhongtaiClient.map { client in
                 { try await client.paywallStrategy() }
             },
+            fallbackFetcher: zhongtaiClient.map { client in
+                { try await client.paywallFallback() }
+            },
             validProductIDs: mon.strategySplitEnabled ? mon.weeklyProductIDs : [mon.product_id],
-            defaultPlanKey: "B",
             defaultProductID: mon.product_id,
             planProductIDs: mon.weekly_plans.mapValues(\.product_id),
             eventReporter: { name, params in

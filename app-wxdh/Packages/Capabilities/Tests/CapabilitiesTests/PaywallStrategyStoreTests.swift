@@ -51,8 +51,8 @@ final class PaywallStrategyStoreTests: XCTestCase {
                            valid: Set<String>,
                            defaults: UserDefaults = UserDefaults(suiteName: "test.store")!) -> PaywallStrategyStore {
         defaults.removeObject(forKey: "paywall.strategy.decision")
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
         return PaywallStrategyStore(fetcher: fetcher, validProductIDs: valid,
-                                    defaultPlanKey: "B",
                                     defaultProductID: "com.hxwl.wxdh.weekly",
                                     defaults: defaults)
     }
@@ -98,14 +98,13 @@ final class PaywallStrategyStoreTests: XCTestCase {
             fetcher: { TianxuPaywallDecision(strategyId: 16651, plan: "D",
                                              productId: "com.hxwl.wxdh.weekly.sale",
                                              copy: nil) },
-            validProductIDs: valid, defaultPlanKey: "B",
+            validProductIDs: valid,
             defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
         await first.refresh()
         XCTAssertEqual(first.decision?.productId, "com.hxwl.wxdh.weekly.sale")
 
         // 新实例（无 fetcher）→ 从 UserDefaults 恢复
         let second = PaywallStrategyStore(fetcher: nil, validProductIDs: valid,
-                                          defaultPlanKey: "B",
                                           defaultProductID: "com.hxwl.wxdh.weekly",
                                           defaults: defaults)
         XCTAssertEqual(second.decision?.productId, "com.hxwl.wxdh.weekly.sale")
@@ -121,7 +120,6 @@ final class PaywallStrategyStoreTests: XCTestCase {
         defaults.set(try! JSONEncoder().encode(stale), forKey: "paywall.strategy.decision")
         let store = PaywallStrategyStore(fetcher: nil,
                                          validProductIDs: ["com.hxwl.wxdh.weekly"],
-                                         defaultPlanKey: "B",
                                          defaultProductID: "com.hxwl.wxdh.weekly",
                                          defaults: defaults)
         XCTAssertNil(store.decision)
@@ -139,7 +137,7 @@ final class PaywallStrategyStoreTests: XCTestCase {
             fetcher: { TianxuPaywallDecision(strategyId: nil, plan: "DEFAULT",
                                              productId: "com.hxwl.wxdh.weekly",
                                              copy: nil) },
-            validProductIDs: valid, defaultPlanKey: "B",
+            validProductIDs: valid,
             defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
         await first.refresh()
         XCTAssertEqual(first.decision?.plan, "DEFAULT")
@@ -147,7 +145,6 @@ final class PaywallStrategyStoreTests: XCTestCase {
 
         // 新实例冷启：兜底不得从 UserDefaults 恢复
         let second = PaywallStrategyStore(fetcher: nil, validProductIDs: valid,
-                                          defaultPlanKey: "B",
                                           defaultProductID: "com.hxwl.wxdh.weekly",
                                           defaults: defaults)
         XCTAssertNil(second.decision)
@@ -165,7 +162,7 @@ final class PaywallStrategyStoreTests: XCTestCase {
             fetcher: { TianxuPaywallDecision(strategyId: nil, plan: "DEFAULT",
                                              productId: "com.hxwl.wxdh.weekly",
                                              copy: nil) },
-            validProductIDs: ["com.hxwl.wxdh.weekly"], defaultPlanKey: "B",
+            validProductIDs: ["com.hxwl.wxdh.weekly"],
             defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
         // 冷启先恢复旧兜底，刷新又拿到 fallback → 决策在场但持久化被清
         await store.refresh()
@@ -198,7 +195,7 @@ final class PaywallStrategyStoreTests: XCTestCase {
                                              copy: nil)
             },
             validProductIDs: ["com.hxwl.wxdh.weekly", "com.hxwl.wxdh.weekly.offer"],
-            defaultPlanKey: "B", defaultProductID: "com.hxwl.wxdh.weekly",
+            defaultProductID: "com.hxwl.wxdh.weekly",
             defaults: defaults)
         await store.refresh()   // 第一次调用：拿到 DEFAULT（fallback）
         XCTAssertTrue(store.decision?.isFallback ?? false)
@@ -220,5 +217,185 @@ final class PaywallStrategyStoreTests: XCTestCase {
         } else {
             XCTFail("等待结束后至少应返回 fallback 决策，不应为 nil")
         }
+    }
+
+    // MARK: - 兜底套餐后台配置（独立接口拉取 → 缓存 → 失败回落）
+
+    /// 独立接口成功返回兜底配置 → serverFallback 缓存 + 持久化
+    func testServerFallbackCachedFromFallbackEndpoint() async {
+        let defaults = UserDefaults(suiteName: "test.store.sfc")!
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
+        let store = PaywallStrategyStore(
+            fetcher: { TianxuPaywallDecision(strategyId: 16648, plan: "C",
+                                             productId: "com.hxwl.wxdh.weekly.deal",
+                                             copy: nil) },
+            fallbackFetcher: { TianxuPaywallFallback(
+                plan: "B", productId: "com.hxwl.wxdh.weekly",
+                copy: TianxuPaywallCopy(launch_price_line: "新人优惠首周¥5.8，之后¥58/周",
+                                        card_title: nil, card_desc: nil, tag: nil)) },
+            validProductIDs: ["com.hxwl.wxdh.weekly", "com.hxwl.wxdh.weekly.deal"],
+            defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
+        await store.refresh()
+        XCTAssertEqual(store.serverFallback?.plan, "B")
+        XCTAssertEqual(store.serverFallback?.productId, "com.hxwl.wxdh.weekly")
+        XCTAssertEqual(store.serverFallback?.copy?.launch_price_line, "新人优惠首周¥5.8，之后¥58/周")
+        XCTAssertNotNil(defaults.data(forKey: "paywall.strategy.server_fallback"))
+    }
+
+    /// 后台兜底套餐改到 D → 下次成功拉取刷新缓存（后台说了算）
+    func testServerFallbackRefreshedWhenServerChanges() async {
+        let defaults = UserDefaults(suiteName: "test.store.sfr")!
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
+        let valid: Set<String> = ["com.hxwl.wxdh.weekly", "com.hxwl.wxdh.weekly.sale"]
+        final class Box: @unchecked Sendable {
+            var calls = 0
+        }
+        let box = Box()
+        let store = PaywallStrategyStore(
+            fetcher: nil,
+            fallbackFetcher: {
+                box.calls += 1
+                if box.calls == 1 {
+                    return TianxuPaywallFallback(plan: "B", productId: "com.hxwl.wxdh.weekly", copy: nil)
+                }
+                return TianxuPaywallFallback(plan: "D", productId: "com.hxwl.wxdh.weekly.sale", copy: nil)
+            },
+            validProductIDs: valid,
+            defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
+        await store.refresh()
+        XCTAssertEqual(store.serverFallback?.plan, "B")
+        await store.refresh()   // 第二次：后台已把兜底改到 D
+        XCTAssertEqual(store.serverFallback?.plan, "D")
+        XCTAssertEqual(store.serverFallback?.productId, "com.hxwl.wxdh.weekly.sale")
+    }
+
+    /// 核心场景：先拉到后台兜底配置（D）→ 策略接口持续失败 → 按后台配置的兜底套餐立为决策
+    func testFetchFailureFallsBackToServerFallback() async {
+        let defaults = UserDefaults(suiteName: "test.store.sff")!
+        defaults.removeObject(forKey: "paywall.strategy.decision")
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
+        let valid: Set<String> = ["com.hxwl.wxdh.weekly", "com.hxwl.wxdh.weekly.sale"]
+        final class Box: @unchecked Sendable {
+            var calls = 0
+        }
+        let box = Box()
+        let store = PaywallStrategyStore(
+            fetcher: {
+                struct Boom: Error {}
+                throw Boom()   // 策略接口持续失败
+            },
+            fallbackFetcher: {
+                box.calls += 1
+                if box.calls == 1 {
+                    // 后台配置的兜底是 D（¥1.8 首周）
+                    return TianxuPaywallFallback(plan: "D", productId: "com.hxwl.wxdh.weekly.sale", copy: nil)
+                }
+                struct Boom: Error {}
+                throw Boom()   // 兜底接口第二次起也失败（用既有缓存顶住）
+            },
+            validProductIDs: valid,
+            defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
+        await store.refresh()   // 策略失败 + 兜底接口成功：缓存 D 并立为决策
+        XCTAssertEqual(store.serverFallback?.plan, "D")
+        XCTAssertEqual(store.decision?.plan, "D")
+        XCTAssertEqual(store.decision?.productId, "com.hxwl.wxdh.weekly.sale")
+        XCTAssertEqual(store.decision?.isFallback, true)
+        // 兜底决策不落盘（D2 语义保持）
+        XCTAssertNil(defaults.data(forKey: "paywall.strategy.decision"))
+
+        // 模拟冷启：新实例从 UserDefaults 恢复兜底配置，策略/兜底接口都失败 → 仍按 D 显示
+        let cold = PaywallStrategyStore(fetcher: { struct E: Error {}; throw E() },
+                                        fallbackFetcher: { struct E: Error {}; throw E() },
+                                        validProductIDs: valid,
+                                        defaultProductID: "com.hxwl.wxdh.weekly",
+                                        defaults: defaults)
+        XCTAssertEqual(cold.serverFallback?.plan, "D")   // 兜底配置冷启恢复
+        await cold.refresh()
+        XCTAssertEqual(cold.decision?.plan, "D")
+        XCTAssertEqual(cold.decision?.productId, "com.hxwl.wxdh.weekly.sale")
+    }
+
+    /// 策略接口成功（真实决策 C）时，兜底配置只在后台待命，不顶替真实决策
+    func testRealDecisionNotOverriddenByFallback() async {
+        let defaults = UserDefaults(suiteName: "test.store.real")!
+        defaults.removeObject(forKey: "paywall.strategy.decision")
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
+        let store = PaywallStrategyStore(
+            fetcher: { TianxuPaywallDecision(strategyId: 16648, plan: "C",
+                                             productId: "com.hxwl.wxdh.weekly.deal",
+                                             copy: nil) },
+            fallbackFetcher: { TianxuPaywallFallback(plan: "B", productId: "com.hxwl.wxdh.weekly", copy: nil) },
+            validProductIDs: ["com.hxwl.wxdh.weekly", "com.hxwl.wxdh.weekly.deal"],
+            defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
+        await store.refresh()
+        XCTAssertEqual(store.decision?.plan, "C")
+        XCTAssertFalse(store.decision?.isFallback ?? true)
+        XCTAssertEqual(store.serverFallback?.plan, "B")   // 缓存待命
+    }
+
+    /// 后台兜底 productId 非法（不在 spec 商品集）→ 不缓存，维持本地底牌
+    func testInvalidServerFallbackNotCached() async {
+        let defaults = UserDefaults(suiteName: "test.store.sfv")!
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
+        let store = PaywallStrategyStore(
+            fetcher: nil,
+            fallbackFetcher: { TianxuPaywallFallback(plan: "X", productId: "com.retired.weekly", copy: nil) },
+            validProductIDs: ["com.hxwl.wxdh.weekly"],
+            defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
+        await store.refresh()
+        XCTAssertNil(store.serverFallback)
+    }
+
+    /// 服务端未配置 default_plan（result 为空抛错）→ 不缓存，决策缺席维持本地兜底
+    func testUnconfiguredFallbackEndpointKeepsLocalFallback() async {
+        let defaults = UserDefaults(suiteName: "test.store.sfu")!
+        defaults.removeObject(forKey: "paywall.strategy.decision")
+        defaults.removeObject(forKey: "paywall.strategy.server_fallback")
+        let store = PaywallStrategyStore(
+            fetcher: nil,
+            fallbackFetcher: { struct E: Error {}; throw E() },
+            validProductIDs: ["com.hxwl.wxdh.weekly"],
+            defaultProductID: "com.hxwl.wxdh.weekly", defaults: defaults)
+        await store.refresh()
+        XCTAssertNil(store.serverFallback)
+        XCTAssertNil(store.decision)   // 无后台兜底可采纳 → 维持本地底牌口径
+    }
+}
+
+/// 决策/兜底模型解码：服务端 camelCase JSON → 客户端模型。
+final class TianxuPaywallDecisionDecodeTests: XCTestCase {
+
+    func testDecodesServerJSONWithCamelCaseCopy() throws {
+        let json = """
+        {"strategyId": 16648, "plan": "C", "productId": "com.hxwl.wxdh.weekly.deal",
+         "copy": {"launchPriceLine": "新人优惠首周¥8，之后¥48/周", "cardTitle": "新人优惠首周",
+                  "cardDesc": "之后¥48/周自动续费", "tag": "新人优惠"}}
+        """
+        let d = try JSONDecoder().decode(TianxuPaywallDecision.self, from: Data(json.utf8))
+        XCTAssertEqual(d.plan, "C")
+        XCTAssertEqual(d.copy?.launch_price_line, "新人优惠首周¥8，之后¥48/周")
+        XCTAssertEqual(d.copy?.card_title, "新人优惠首周")
+        XCTAssertEqual(d.copy?.card_desc, "之后¥48/周自动续费")
+    }
+
+    func testDecodesFallbackEndpointPayload() throws {
+        // 独立兜底接口：{plan, productId, copy}（无 strategyId 键）
+        let json = """
+        {"plan": "B", "productId": "com.hxwl.wxdh.weekly",
+         "copy": {"launchPriceLine": "新人优惠首周¥5.8，之后¥58/周"}}
+        """
+        let fb = try JSONDecoder().decode(TianxuPaywallFallback.self, from: Data(json.utf8))
+        XCTAssertEqual(fb.plan, "B")
+        XCTAssertEqual(fb.productId, "com.hxwl.wxdh.weekly")
+        XCTAssertEqual(fb.copy?.launch_price_line, "新人优惠首周¥5.8，之后¥58/周")
+        XCTAssertNil(fb.copy?.tag)
+    }
+
+    func testDecodesDecisionWithoutCopy() throws {
+        // 老版本服务端（无 copy 键）→ 宽松解码不崩
+        let json = #"{"strategyId": null, "plan": "DEFAULT", "productId": "com.hxwl.wxdh.weekly"}"#
+        let d = try JSONDecoder().decode(TianxuPaywallDecision.self, from: Data(json.utf8))
+        XCTAssertEqual(d.plan, "DEFAULT")
+        XCTAssertNil(d.copy)
     }
 }
