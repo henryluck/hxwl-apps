@@ -58,6 +58,29 @@
   }
   .stat { font-size: 13px; color: var(--muted); margin-left: auto; font-weight: normal; }
 
+  /* 套餐信息表格 */
+  .plans-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
+  .plans-table th, .plans-table td {
+    border: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: middle;
+  }
+  .plans-table th { background: #f0f2f5; font-weight: 600; white-space: nowrap; }
+  .plans-table td.pid { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .plans-table tr.default { background: #f0fdf4; }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; white-space: nowrap;
+  }
+  .badge.default { background: #dcfce7; color: #166534; }
+  .badge.nocopy { background: #fef9c3; color: #854d0e; }
+
+  /* 兜底套餐配置行 */
+  .default-plan-row { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .default-plan-row select {
+    padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; background: #fff; outline: none; min-width: 320px;
+  }
+  .default-plan-row select:focus { border-color: var(--accent); }
+  .default-plan-row .msg { margin-left: 0; }
+
   /* 登录视图 / 配置视图切换 */
   #login-view .card { max-width: 420px; margin: 48px auto 0; }
   #login-view h1 { text-align: center; }
@@ -97,7 +120,7 @@
   <h1>运营配置 · 智能卫星导航 Server</h1>
   <div class="sub">订阅页策略分流映射表（A=0元试用3天 / B=5.8首周 / C=8首周 / D=1.8首周）· 改完即生效（热加载，无需重启）</div>
 
-  <div class="warn">⚠️ 多 App 注意：策略 ID 归属要分清 —— 配前确认 strategyId 属于本 App（prdId 4115206）的投放活动，错配会污染分流。上线顺序红线：先 ASC 建商品并生效 → 北极星配 commodityId → 最后才加映射。</div>
+  <div class="warn">⚠️ 多 App 注意：策略 ID 归属要分清 —— 配前确认 strategyId 属于本 App（prdId 4115206）的投放活动，错配会污染分流。上线顺序红线：先 ASC 建商品并生效 → 北极星配 commodityId → 最后才加映射。<b>切兜底套餐用下方下拉，无需手改 JSON。</b></div>
 
   <div class="card">
     <h2>
@@ -107,6 +130,25 @@
         <button id="logout" class="ghost" style="padding:4px 12px;font-size:12.5px;margin-left:auto;">退出登录</button>
       </span>
     </h2>
+
+    <!-- 套餐信息表格（只读展示：套餐名 / 商品ID / 价格） -->
+    <table class="plans-table" id="plans-table">
+      <thead>
+        <tr><th>套餐</th><th>商品 ID</th><th>价格</th><th>文案</th><th>兜底</th></tr>
+      </thead>
+      <tbody id="plans-tbody">
+        <tr><td colspan="5" style="color:var(--muted);">尚未保存映射表</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 兜底套餐配置（下拉选择，保存即生效） -->
+    <div class="default-plan-row">
+      <label for="default-plan" style="margin:0;">兜底套餐</label>
+      <select id="default-plan"><option value="">（映射表加载后可选）</option></select>
+      <button id="save-default" disabled>保存兜底套餐</button>
+      <span class="msg" id="default-msg"></span>
+    </div>
+
     <label for="content">映射表 JSON（整单校验：非法整单拒绝，不会半写）</label>
     <textarea id="content" spellcheck="false"></textarea>
     <div class="row">
@@ -118,6 +160,7 @@
       校验规则：顶层只允许 <code>_comment</code> / <code>default_plan</code> / <code>plans</code> / <code>strategy_map</code>；
       plans 代号只允许 A/B/C/D 且 product_id 非空；strategy_map 每行「策略ID=套餐」且套餐必须在 plans 中已定义。
       示例：<code>"16642": "A"</code>。保存后服务端立即热重载，无需重启。
+      切换兜底套餐请用上方下拉（无需碰 JSON）；客户端启动时按此兜底套餐显示订阅页价格。
     </div>
   </div>
 </div>
@@ -139,6 +182,89 @@
 
   var token = '';
   try { token = sessionStorage.getItem('admin_token') || ''; } catch (e) {}
+
+  // ---------------- 套餐表格 + 兜底套餐下拉 ----------------
+  var $plansTbody = document.getElementById('plans-tbody');
+  var $defaultPlan = document.getElementById('default-plan');
+  var $saveDefault = document.getElementById('save-default');
+  var $defaultMsg = document.getElementById('default-msg');
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function setDefaultMsg(text, cls) {
+    $defaultMsg.textContent = text;
+    $defaultMsg.className = 'msg ' + (cls || '');
+  }
+
+  /** 渲染套餐信息表格 + 填充兜底套餐下拉选项（result 来自 GET /admin/paywall/map）。 */
+  function renderPlansInfo(result) {
+    var plans = (result && result.plans_info) || [];
+    var current = (result && result.default_plan) || '';
+    if (!plans.length) {
+      $plansTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">尚未保存映射表</td></tr>';
+    } else {
+      $plansTbody.innerHTML = plans.map(function (p) {
+        return '<tr class="' + (p.is_default ? 'default' : '') + '">'
+          + '<td><b>' + escapeHtml(p.name) + '</b></td>'
+          + '<td class="pid">' + escapeHtml(p.product_id || '—') + '</td>'
+          + '<td>' + escapeHtml(p.price) + '</td>'
+          + '<td>' + (p.has_copy ? '已配置' : '<span class="badge nocopy">模板兜底</span>') + '</td>'
+          + '<td>' + (p.is_default ? '<span class="badge default">当前兜底</span>' : '') + '</td>'
+          + '</tr>';
+      }).join('');
+    }
+    // 下拉选项 = plans 全集；选中项 = 当前 default_plan
+    $defaultPlan.innerHTML = plans.length
+      ? plans.map(function (p) {
+          return '<option value="' + escapeHtml(p.plan) + '"'
+            + (p.plan === current ? ' selected' : '') + '>'
+            + escapeHtml(p.name) + '（' + escapeHtml(p.price) + '）</option>';
+        }).join('')
+      : '<option value="">（映射表加载后可选）</option>';
+    $saveDefault.disabled = !plans.length;
+    setDefaultMsg('', '');
+  }
+
+  /** 保存兜底套餐：PUT /admin/paywall/default_plan，成功后回填最新状态。 */
+  function saveDefaultPlan() {
+    var plan = $defaultPlan.value;
+    if (!plan) { setDefaultMsg('请先选择套餐', 'err'); return; }
+    $saveDefault.disabled = true;
+    setDefaultMsg('保存中…', '');
+    fetch('/api/v1/admin/paywall/default_plan', {
+      method: 'PUT',
+      headers: { 'X-Admin-Token': token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan: plan })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); })
+      .then(function (r) {
+        if (r.status === 404) {
+          $saveDefault.disabled = false;
+          showView(false);
+          try { sessionStorage.removeItem('admin_token'); } catch (e) {}
+          loginError('登录状态已失效，请重新验证令牌');
+          return;
+        }
+        if (r.status !== 200 || !r.j.ok) {
+          $saveDefault.disabled = false;
+          setDefaultMsg('保存失败：' + (r.j && r.j.message ? r.j.message : 'HTTP ' + r.status), 'err');
+          return;
+        }
+        setDefaultMsg('✔ ' + r.j.message, 'ok');
+        // 用服务端回传的最新套餐信息刷新表格与下拉选中态
+        if (r.j.result && r.j.result.plans_info) {
+          renderPlansInfo({ plans_info: r.j.result.plans_info,
+                            default_plan: r.j.result.default_plan });
+        }
+        // JSON 编辑框同步刷新（default_plan 已变）
+        load();
+      })
+      .catch(function (e) { $saveDefault.disabled = false; setDefaultMsg('保存失败：' + e, 'err'); });
+  }
 
   function showView(loggedIn) {
     $loginView.classList.toggle('hidden', loggedIn);
@@ -188,6 +314,7 @@
     $stat.textContent = result.exists ? '' : '（文件尚不存在，保存后创建）';
     $who.textContent = '· 已登录';
     setMsg('', '');
+    renderPlansInfo(result);
   }
 
   function load() {
@@ -256,6 +383,7 @@
   $logout.addEventListener('click', logout);
   $reload.addEventListener('click', load);
   $save.addEventListener('click', save);
+  $saveDefault.addEventListener('click', saveDefaultPlan);
 
   // 冷启：sessionStorage 里有令牌则静默验证一次，成功直达配置视图，失败回登录页
   if (token) {

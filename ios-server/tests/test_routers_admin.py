@@ -170,6 +170,90 @@ def test_put_rejects_bad_default_plan(env):
     assert r.json()["ok"] is False
 
 
+# ------------------------------------------------- 兜底套餐下拉保存（default_plan 专用接口）
+
+def _put_default(client, plan, token="test-token-123"):
+    return client.put("/api/v1/admin/paywall/default_plan",
+                      content=json.dumps({"plan": plan}).encode(),
+                      headers={"X-Admin-Token": token})
+
+
+def test_default_plan_get_returns_plans_info(env):
+    """GET 返回结构化套餐信息（管理页表格数据源）。"""
+    env.write_text(json.dumps(VALID_MAP, ensure_ascii=False), encoding="utf-8")
+    c = _client()
+    body = c.get("/api/v1/admin/paywall/map",
+                 headers={"X-Admin-Token": "test-token-123"}).json()
+    info = body["result"]["plans_info"]
+    assert [i["plan"] for i in info] == ["A", "B"]
+    a = info[0]
+    assert a["name"] == "A套餐"
+    assert a["product_id"] == "com.hxwl.wxdh.weekly.offer"
+    assert a["price"]  # 价格口径已带出
+    assert info[1]["is_default"] is True       # B 是当前兜底
+    assert body["result"]["default_plan"] == "B"
+
+
+def test_default_plan_switch_saves_and_hot_reloads(env):
+    """下拉切兜底：只改 default_plan，其余键原样保留；paywall 缓存热重载。"""
+    env.write_text(json.dumps(VALID_MAP, ensure_ascii=False), encoding="utf-8")
+    paywall._map_cache.clear()
+    paywall._map_cache.update({"stale": True})   # 造一个脏缓存验证被清
+    paywall._map_mtime = 123.0
+    c = _client()
+    r = _put_default(c, "A")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True
+    assert body["result"]["default_plan"] == "A"
+    saved = json.loads(env.read_text(encoding="utf-8"))
+    assert saved["default_plan"] == "A"
+    assert saved["strategy_map"] == VALID_MAP["strategy_map"]   # 其余键未动
+    assert saved["_comment"] == VALID_MAP["_comment"]
+    assert "stale" not in paywall._map_cache                    # 缓存已热重载
+    # 下发载荷带最新套餐信息（前端直接回显）
+    assert {i["plan"] for i in body["result"]["plans_info"]} == {"A", "B"}
+    assert next(i for i in body["result"]["plans_info"] if i["plan"] == "A")["is_default"] is True
+
+
+def test_default_plan_idempotent(env):
+    env.write_text(json.dumps(VALID_MAP, ensure_ascii=False), encoding="utf-8")
+    c = _client()
+    r = _put_default(c, "B")   # 已是 B
+    assert r.json()["ok"] is True
+    assert "无需修改" in r.json()["message"]
+    saved = json.loads(env.read_text(encoding="utf-8"))
+    assert saved["default_plan"] == "B"
+
+
+def test_default_plan_rejects_bad_plan_code(env):
+    c = _client()
+    for bad in ("X", "AB", "", None, 1):
+        r = _put_default(c, bad)
+        assert r.json()["ok"] is False, f"plan={bad!r} 应被拒绝"
+
+
+def test_default_plan_rejects_undefined_plan(env):
+    """套餐代号合法但不在 plans 里 → 拒绝（不能兜底到空套餐）。"""
+    env.write_text(json.dumps(VALID_MAP, ensure_ascii=False), encoding="utf-8")
+    c = _client()
+    r = _put_default(c, "D")   # plans 只有 A/B
+    assert r.json()["ok"] is False
+    assert "未在 plans" in r.json()["message"]
+
+
+def test_default_plan_rejects_missing_map(env):
+    """映射表文件不存在 → 拒绝（提示先保存完整映射表）。"""
+    c = _client()
+    r = _put_default(c, "A")
+    assert r.json()["ok"] is False
+    assert "尚不存在" in r.json()["message"]
+
+
+def test_default_plan_requires_token(env):
+    assert _put_default(_client(), "A", token="wrong").status_code == 404
+
+
 # ---------------------------------------------------------------- 热重载联动
 
 def test_put_triggers_paywall_hot_reload(env):

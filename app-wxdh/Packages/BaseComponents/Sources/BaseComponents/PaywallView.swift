@@ -180,6 +180,8 @@ public struct PaywallView: View {
     @Environment(\.paywallStrategy) private var strategyStore
     @State private var frozenDecision: StrategyDecision?
     @State private var freezeApplied = false
+    /// 首显冻结流程同步防重入门（等待是异步的，onAppear 重复触发不得并发进入）
+    @State private var freezeStarted = false
     /// 【I-2】冻结时锁定的展示商品 ID + 该商品 StoreKit 价格快照：
     /// 展示价与扣款商品都绑定冻结决策，不随 sink 切 active 漂移（防「展示 B 价扣 A 款」）。
     @State private var frozenProductID: String?
@@ -266,13 +268,9 @@ public struct PaywallView: View {
                           html: kind == .privacy ? config.privacyHTML : config.termsHTML)
         }
         .onAppear {
-            // 冻结决策与曝光埋点：只在本视图生命周期首显时执行（重建视图才用新决策）
-            if !freezeApplied {
-                frozenDecision = strategyStore.decision
-                applyFrozenPriceSnapshot()
-                freezeApplied = true
-                strategyStore.noteShown()
-            }
+            // 冻结决策与曝光埋点：只在本视图生命周期首显时执行（重建视图才用新决策）；
+            // freezeStarted 同步防重入门挡住 onAppear 的重复触发（等待是异步的）
+            Task { await freezeDecisionOnFirstAppear() }
             analytics?.track("paywall_view", ["scenario": scenarioID,
                                               "plan": plan.rawValue,
                                               "eligibility": eligibility.rawValue,
@@ -857,6 +855,25 @@ public struct PaywallView: View {
     }
 
     // MARK: - 策略决策（冻结后的生效值）
+
+    /// 【兜底价格口径 2026-12-15】首显冻结前有界等待决策就绪。
+    /// 订阅页兜底价格由后台说了算（default_plan 配置下发）：后台配 D 时，冷启订阅页
+    /// 首显即按 D 价展示，不再「先渲染 spec 本地兜底 B、晚到的兜底决策因 isFallback
+    /// 不触发升级」。等待有界（≤1.2s）——启动链路在归因完成后已在拉兜底配置接口，
+    /// 这里只是赶在冻结前等它落地；网络快不拖慢首显，网络慢也不悬空（超时按本地底牌）。
+    private func freezeDecisionOnFirstAppear() async {
+        guard !freezeApplied, !freezeStarted else { return }
+        freezeStarted = true
+        // 兜底价格口径：首显先等决策就绪（真实决策或后台配置的兜底套餐，≤1.2s），
+        // 拿到后台口径再冻结价格；spec 本地底牌只是后台配置从未拉到时的最终兜底。
+        if envSplitEnabled, strategyStore.decision == nil {
+            _ = await strategyStore.waitForDecision(timeout: 1.2)
+        }
+        frozenDecision = strategyStore.decision
+        applyFrozenPriceSnapshot()
+        freezeApplied = true
+        strategyStore.noteShown()
+    }
 
     /// 【I-2】按冻结决策的 productId 同步锁定展示商品与价格快照。
     /// 用决策里的 productId 而非实时 active——active 由 sink 驱动、购买中也可能被切走，

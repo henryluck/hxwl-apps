@@ -176,24 +176,50 @@ public final class PaywallStrategyStore: ObservableObject {
         decision = StrategyDecision(strategyId: nil, plan: fb.plan,
                                     productId: fb.productId, copy: fb.copy,
                                     isFallback: true)
+        adoptedFallbackInPlace = true
         defaults.removeObject(forKey: Self.storageKey)
     }
 
+    /// 当前决策是**本会话客户端采纳**的后台兜底（区别于服务端策略接口下发的 DEFAULT）：
+    /// waitForDecision 用它区分「后台兜底已就绪可立即渲染」与「服务端 DEFAULT 需继续等真实决策」。
+    private var adoptedFallbackInPlace = false
+
+    /// 后台配置的兜底套餐是否已就绪（缓存里有效，或立为决策时校验过）。
+    /// 订阅页首显等待的「最低就绪线」：至少拿到后台兜底，才按后台口径渲染价格。
+    public var hasServerFallback: Bool {
+        serverFallback != nil || (decision?.isFallback == true)
+    }
+
     /// 有界等待：订阅页展示前调用。
-    /// 【D2·1117 复盘移植】只认 `isFallback == false` 为「已到」；持有 fallback/nil 时
-    /// 继续等真实决策（或本轮刷新已尽力则秒回，保住「接口秒败秒过」不回退）——
-    /// 此前 `if let decision` 会把 fallback 也当已到，直接短路在途刷新。
+    /// 【D2·1117 复盘移植】服务端策略接口下发的 DEFAULT 决策不算「已到」，继续等真实
+    /// 决策顶替（B != A 病灶）；真实决策落地立即返回。
+    /// 【2026-12-15 兜底价格口径】就绪线扩展为三条，按优先级：
+    /// ① 真实决策（isFallback=false）——最高优先，任何时刻先查；
+    /// ② **客户端采纳的后台兜底**（策略接口缺席/失败时采纳的 default_plan 配置）——
+    ///    后台口径就绪即返回，不空等慢策略接口；真实决策晚到由 D1 升级链路顶替；
+    /// ③ 决策缺席但后台兜底缓存已就绪（refresh 在途）——当场采纳并返回。
+    /// 此前实现在等待里同步 `await refresh()`，慢策略接口会把串行的 refresh 整体
+    /// 拖住——兜底接口明明先返回了，订阅页仍干等满 timeout 才按本地底牌渲染。
     public func waitForDecision(timeout: TimeInterval = 2) async -> StrategyDecision? {
         if let decision, !decision.isFallback { return decision }
-        if !hasAttemptedRefresh {
-            await refresh()
-            if let decision, !decision.isFallback { return decision }
+        // 从未刷新过 → 后台触发一次（不 await：慢策略接口不得阻塞兜底就绪判定；
+        // refresh 在途时 refreshing=true，天然防重入）
+        if !hasAttemptedRefresh && !refreshing {
+            Task { await self.refresh() }
         }
-        // 慢服务端：轮询等待最多 timeout（等真实决策顶替 fallback）
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             try? await Task.sleep(nanoseconds: 100_000_000)
+            // ① 真实决策：最高优先
             if let decision, !decision.isFallback { return decision }
+            // ② 客户端已采纳的后台兜底：后台口径就绪，立即返回
+            if adoptedFallbackInPlace, let d = decision { return d }
+            // ③ 决策缺席但后台兜底配置已就绪：当场采纳立为决策返回
+            if decision == nil, hasServerFallback {
+                adoptServerFallbackAsDecision()
+                if let d = decision { return d }
+            }
+            // 决策是服务端 DEFAULT（非 adopt）：保持 D2 语义，继续等真实决策顶替
         }
         return decision
     }

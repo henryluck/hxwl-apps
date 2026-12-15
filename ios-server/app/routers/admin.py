@@ -4,8 +4,9 @@
 - 鉴权：请求头 X-Admin-Token 与 .env 的 ADMIN_TOKEN 常量时间比对；未配置 token → 全部 404
   （不暴露「功能存在但未配置」信号）。
 - 接口：
-  - GET  /api/v1/admin/paywall/map     → 当前映射表 JSON 原文
+  - GET  /api/v1/admin/paywall/map     → 当前映射表 JSON 原文 + 结构化套餐信息（plans_info）
   - PUT  /api/v1/admin/paywall/map     → 覆写映射表（合法 JSON 整单校验，非法整单拒绝）
+  - PUT  /api/v1/admin/paywall/default_plan → 只改兜底套餐（管理页下拉选择用，无需传整个 JSON）
 - 落盘：原子写（tmp + os.replace），写入后 paywall._map_mtime 置 -1 强制下个请求热重载；
   mtime 热加载是既有机能，管理页改完即生效、无需重启。
 - 校验红线（非法即整单拒绝，绝不半写）：
@@ -36,6 +37,38 @@ _MAP_PATH = Path(__file__).resolve().parents[2] / "data" / "paywall_strategy_map
 
 _KNOWN_TOP_KEYS = {"_comment", "default_plan", "plans", "strategy_map"}
 _PLAN_CODE_PATTERN = frozenset("ABCD")  # 套餐代号白名单（客户端四套餐口径）
+
+
+# 套餐展示名与价格口径（与 App spec.json weekly_plans / 管理页副标题一致；仅管理页展示用）
+_PLAN_LABELS = {
+    "A": {"name": "A套餐", "price": "0元试用3天/后续每周58"},
+    "B": {"name": "B套餐", "price": "5.8元首周/后续每周58"},
+    "C": {"name": "C套餐", "price": "8元首周/后续每周48"},
+    "D": {"name": "D套餐", "price": "1.8元首周/后续每周48"},
+}
+
+
+def _plans_info(doc: Any) -> list:
+    """映射表 → 管理页套餐信息列表（套餐代号/名称/商品ID/价格/文案/是否兜底）。
+
+    价格口径取自 _PLAN_LABELS（商品真实价格以 ASC 为准，此处仅供运营核对）；
+    plans 里没有的代号不出现在列表里。
+    """
+    plans = doc.get("plans", {}) if isinstance(doc, dict) else {}
+    default_plan = doc.get("default_plan", "") if isinstance(doc, dict) else ""
+    items = []
+    for code in sorted(plans.keys()):
+        plan = plans.get(code) or {}
+        label = _PLAN_LABELS.get(code, {"name": f"{code}套餐", "price": "—"})
+        items.append({
+            "plan": code,
+            "name": label["name"],
+            "product_id": plan.get("product_id", ""),
+            "price": label["price"],
+            "has_copy": isinstance(plan.get("copy"), dict) and bool(plan.get("copy")),
+            "is_default": code == default_plan,
+        })
+    return items
 
 
 def _admin_token() -> str:
@@ -103,7 +136,7 @@ def _validate_map(doc: Any) -> tuple[bool, str]:
 
 @router.get("/api/v1/admin/paywall/map")
 async def get_map(request: Request):
-    """查看当前映射表 JSON 原文（保留键序与注释字段，供编辑框回显）。"""
+    """查看当前映射表 JSON 原文（保留键序与注释字段，供编辑框回显）+ 结构化套餐信息。"""
     deny = _check_auth(request)
     if deny:
         return deny
@@ -111,8 +144,16 @@ async def get_map(request: Request):
         raw = _MAP_PATH.read_text(encoding="utf-8")
     except OSError:
         # 文件缺失：返回当前生效状态（空表全兜底），编辑保存即创建
-        return success_response({"content": "", "exists": False})
-    return success_response({"content": raw, "exists": True})
+        return success_response({"content": "", "exists": False,
+                                 "plans_info": [], "default_plan": ""})
+    try:
+        doc = json.loads(raw)
+    except json.JSONDecodeError:
+        doc = {}
+    return success_response({"content": raw, "exists": True,
+                             "plans_info": _plans_info(doc),
+                             "default_plan": doc.get("default_plan", "")
+                             if isinstance(doc, dict) else ""})
 
 
 @router.put("/api/v1/admin/paywall/map")
@@ -148,12 +189,7 @@ async def put_map(request: Request):
 
     # 强制 paywall 路由下个请求重载（mtime 热加载本来就会命中，
     # 显式置 -1 是为了多 worker 部署下不依赖 stat 时序）
-    try:
-        from app.routers import paywall
-        paywall._map_mtime = -1.0
-        paywall._map_cache.clear()
-    except Exception:  # pragma: no cover - paywall 模块一定存在，防御性兜底
-        pass
+    _hot_reload_paywall()
 
     n_map = len(doc.get("strategy_map", {}))
     n_plans = len(doc.get("plans", {}))
@@ -161,3 +197,62 @@ async def put_map(request: Request):
                 request.client.host if request.client else "?", n_map, n_plans)
     return success_response({"strategy_ids": n_map, "plans": n_plans},
                             message="已保存并生效（热加载，无需重启）")
+
+
+def _hot_reload_paywall() -> None:
+    """强制 paywall 路由下个请求重载映射表（与 put_map 的热重载同口径）。"""
+    try:
+        from app.routers import paywall
+        paywall._map_mtime = -1.0
+        paywall._map_cache.clear()
+    except Exception:  # pragma: no cover - paywall 模块一定存在，防御性兜底
+        pass
+
+
+@router.put("/api/v1/admin/paywall/default_plan")
+async def put_default_plan(request: Request):
+    """只改兜底套餐（管理页下拉选择）：读当前映射表 → 改 default_plan → 原子写 + 热重载。
+
+    与整单保存解耦：运营只想切兜底套餐时无需碰 JSON 编辑框，也避免覆盖他人
+    刚保存的 strategy_map 改动（读-改-写在同一把进程内锁下完成）。
+    映射表文件缺失/为空 → 拒绝（无套餐可兜底，先在编辑框保存完整映射表）。
+    """
+    deny = _check_auth(request)
+    if deny:
+        return deny
+
+    try:
+        body = json.loads((await request.body()).decode("utf-8", "ignore") or "{}")
+    except json.JSONDecodeError as e:
+        return error_response(CODE_INVALID_REQUEST, f"请求体不是合法 JSON: {e}")
+
+    plan = body.get("plan")
+    if not isinstance(plan, str) or len(plan) != 1 or plan not in _PLAN_CODE_PATTERN:
+        return error_response(CODE_INVALID_REQUEST, f"plan 必须是 A/B/C/D 之一，得到: {plan!r}")
+
+    try:
+        doc = json.loads(_MAP_PATH.read_text(encoding="utf-8"))
+    except OSError:
+        return error_response(CODE_INVALID_REQUEST, "映射表尚不存在，请先在编辑框保存完整映射表")
+    except json.JSONDecodeError as e:
+        return error_response(CODE_INVALID_REQUEST, f"现有映射表 JSON 损坏，请先修复: {e}")
+
+    if not isinstance(doc, dict) or not isinstance(doc.get("plans"), dict):
+        return error_response(CODE_INVALID_REQUEST, "现有映射表缺 plans 段，请先在编辑框保存完整映射表")
+    if plan not in doc["plans"]:
+        return error_response(CODE_INVALID_REQUEST, f"套餐 {plan} 未在 plans 中定义，无法设为兜底")
+
+    if doc.get("default_plan") == plan:
+        return success_response({"default_plan": plan}, message=f"兜底套餐已是 {plan}，无需修改")
+
+    doc["default_plan"] = plan
+    _MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = _MAP_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, _MAP_PATH)  # 原子替换：无半写窗口
+    _hot_reload_paywall()
+
+    logger.info("admin 兜底套餐已切换(ip=%s): default_plan=%s",
+                request.client.host if request.client else "?", plan)
+    return success_response({"default_plan": plan, "plans_info": _plans_info(doc)},
+                            message=f"兜底套餐已切换为 {plan}（立即生效，无需重启）")
