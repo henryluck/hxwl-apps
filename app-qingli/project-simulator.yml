@@ -76,6 +76,11 @@ targets:
             CFBundleURLSchemes: [qlzs]
           - CFBundleURLName: com.hxwl.qlzs
             CFBundleURLSchemes: [com.hxwl.qlzs]
+        # SKAdNetwork 归因登记（iOS 14.5+）：优量汇 GDT + 穿山甲 CSJ（含兜底）
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: f7s53z58qe.skadnetwork
+          - SKAdNetworkIdentifier: 238da6jt44.skadnetwork
+          - SKAdNetworkIdentifier: x2jnk7ly8j.skadnetwork
     settings:
       base:
         SWIFT_OPTIMIZATION_LEVEL: '-Onone'
