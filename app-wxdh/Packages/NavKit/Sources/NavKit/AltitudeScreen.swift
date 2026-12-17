@@ -92,22 +92,28 @@ struct AltitudeScreen: View {
             .padding(.top, 9)
 
             // 原型 alt-reading-lock：46×46 白底描边圆形徽章 + 金色挂锁（未订阅时显示）；
-            // 已订阅显示「更新于 …」胶囊标签
+            // 【2026-12-17】徽章可点击：与底部解锁坞同通道 requireMembership 弹订阅页
             if locked {
-                ZStack {
-                    Circle()
-                        .fill(Color.white.opacity(0.72))
-                    Circle()
-                        .strokeBorder(Color(hex: "DAE7DE"), lineWidth: 1)
-                    // 原型 alt-reading-lock：lucide lock-keyhole 23pt stroke 1.8 #b38342
-                    LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.8)
-                        .frame(width: 23, height: 23)
+                Button {
+                    _ = model.requireMembership()
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.72))
+                        Circle()
+                            .strokeBorder(Color(hex: "DAE7DE"), lineWidth: 1)
+                        // 原型 alt-reading-lock：lucide lock-keyhole 23pt stroke 1.8 #b38342
+                        LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.8)
+                            .frame(width: 23, height: 23)
+                    }
+                    .frame(width: 46, height: 46)
+                    .contentShape(Rectangle())
                 }
-                .frame(width: 46, height: 46)
+                .buttonStyle(.plain)
                 .padding(.top, 17)
                 // 【2026-12-08 反馈】徽章整体下移，离数字读数远一些
                 .offset(y: 22)
-                .accessibilityLabel("海拔读数锁定")
+                .accessibilityLabel("海拔读数已锁定，点击解锁")
             } else {
                 // alt-reading-note：胶囊标签「更新于 09月29日 14:32」
                 Text(readingNote)

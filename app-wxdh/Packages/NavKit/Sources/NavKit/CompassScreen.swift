@@ -425,11 +425,12 @@ struct CompassScreen: View {
             }
             .padding(.top, 10)
 
-            // compass-dial-frame + compass-dial-lock：表盘上覆盖圆形浅底 + 金色挂锁
+            // compass-dial-frame + compass-dial-lock：表盘上覆盖圆形浅底 + 金色挂锁。
+            // 【2026-12-17】中央锁可点击：与底部解锁坞同通道 requireMembership 弹订阅页
             ZStack {
                 TraditionalCompassDial(heading: nil, valid: false)
                     .frame(width: 300, height: 300)
-                CompassDialLock()
+                CompassDialLock { _ = model.requireMembership() }
             }
 
             // compass-location-card compass-location-preview：当前位置 —（浅底单行卡）
@@ -456,16 +457,25 @@ struct CompassScreen: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// 原型 compass-dial-lock：圆形浅底（#f3f8f4e3，64% 宽）+ 金色挂锁（$e 43pt stroke 1.7 #b38342）
+    /// 原型 compass-dial-lock：圆形浅底（#f3f8f4e3，64% 宽）+ 金色挂锁（$e 43pt stroke 1.7 #b38342）。
+    /// 【2026-12-17】点击弹订阅页：传宿主 action，整圆（192pt）热区可点
     private struct CompassDialLock: View {
+        /// 点击动作（页面统一传 model.requireMembership）
+        let action: () -> Void
+
         var body: some View {
-            ZStack {
-                Circle()
-                    .fill(Color(hex: "F3F8F4").opacity(0.89))
-                    .frame(width: 192, height: 192)   // 64% of 300
-                LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.7)
-                    .frame(width: 43, height: 43)
+            Button(action: action) {
+                ZStack {
+                    Circle()
+                        .fill(Color(hex: "F3F8F4").opacity(0.89))
+                        .frame(width: 192, height: 192)   // 64% of 300
+                    LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.7)
+                        .frame(width: 43, height: 43)
+                }
+                .contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("指南针已锁定，点击解锁")
         }
     }
 
