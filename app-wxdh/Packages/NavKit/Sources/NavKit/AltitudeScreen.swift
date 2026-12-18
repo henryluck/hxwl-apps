@@ -31,8 +31,14 @@ struct AltitudeScreen: View {
             VStack(spacing: 0) {
                 hero
                 if locked {
-                    // v0.36.2 原型 member-unlock-dock：固定在 tab 栏上方，不随页面滚动
-                    Spacer(minLength: 0)
+                    // 【R-079-03/04】hero 保持 330 固定高度零位移；锁定内容改为可滚动，
+                    // 底部解锁坞固定不随滚动（小屏顺滑滚出，互不遮挡）
+                    ScrollView {
+                        lockedContent
+                            .padding(.horizontal, 20)
+                            .padding(.top, 4)
+                            .padding(.bottom, 10)
+                    }
                     MemberUnlockDock(background: Color(hex: "F6FAF7")) { _ = model.requireMembership() }
                 } else {
                     ScrollView {
@@ -91,29 +97,49 @@ struct AltitudeScreen: View {
             }
             .padding(.top, 9)
 
-            // 原型 alt-reading-lock：46×46 白底描边圆形徽章 + 金色挂锁（未订阅时显示）；
-            // 【2026-12-17】徽章可点击：与底部解锁坞同通道 requireMembership 弹订阅页
+            // 原型 alt-reading-lock：【R-079-04】毛玻璃引导按钮（金渐变 36pt 圆底锁 +
+            // 13.5pt「解锁实时海拔」），可点击拉起订阅页（未订阅时显示）
             if locked {
                 Button {
                     _ = model.requireMembership()
                 } label: {
-                    ZStack {
-                        Circle()
-                            .fill(Color.white.opacity(0.72))
-                        Circle()
-                            .strokeBorder(Color(hex: "DAE7DE"), lineWidth: 1)
-                        // 原型 alt-reading-lock：lucide lock-keyhole 23pt stroke 1.8 #b38342
-                        LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.8)
-                            .frame(width: 23, height: 23)
+                    VStack(spacing: 5) {
+                        // alt-lock-icon：36pt 金渐变圆底 + 19pt 锁
+                        ZStack {
+                            Circle()
+                                .fill(LinearGradient(colors: [Color(hex: "FFF8E8"), Color(hex: "F7E4BC")],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                            Circle()
+                                .strokeBorder(Color(hex: "EDD3A1"), lineWidth: 1)
+                            LockKeyholeIcon(color: Color(hex: "A76F28"), strokeWidth: 1.85)
+                                .frame(width: 19, height: 19)
+                        }
+                        .frame(width: 36, height: 36)
+                        // alt-lock-label
+                        Text("解锁实时海拔")
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(Color(hex: "1C503A"))
                     }
-                    .frame(width: 46, height: 46)
-                    .contentShape(Rectangle())
+                    .padding(.leading, 20)
+                    .padding(.trailing, 20)
+                    .padding(.top, 10)
+                    .padding(.bottom, 11)
+                    .background(
+                        // 毛玻璃底：白色 0.92→#f6fcf8 0.87 纵向渐变 + blur 材质 + 柔投影
+                        LinearGradient(colors: [Color.white.opacity(0.92), Color(hex: "F6FCF8").opacity(0.87)],
+                                       startPoint: .top, endPoint: .bottom),
+                        in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .strokeBorder(Color(hex: "D5E6DA").opacity(0.95), lineWidth: 1))
+                    .shadow(color: Color(hex: "164E38").opacity(0.08), radius: 22, x: 0, y: 8)
+                    .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 17)
-                // 【2026-12-08 反馈】徽章整体下移，离数字读数远一些
-                .offset(y: 22)
-                .accessibilityLabel("海拔读数已锁定，点击解锁")
+                .padding(.top, 10)
+                // 【2026-12-08 反馈保留】引导区整体下移，离数字读数远一些（徽章旧口径的 offset）
+                .offset(y: 14)
+                .accessibilityLabel("解锁实时海拔")
             } else {
                 // alt-reading-note：胶囊标签「更新于 09月29日 14:32」
                 Text(readingNote)
@@ -187,6 +213,151 @@ struct AltitudeScreen: View {
             return "更新于 \(NavFormat.clock(snapshot.timestamp))"
         }
         return "定位未更新 · 上次数据 \(NavFormat.clock(snapshot.timestamp))"
+    }
+
+    // MARK: - 锁定内容区（原型 alt-locked-content：位置经纬度骨架卡 + 记录双列卡）
+    /// 【R-079-04/05】山景下方呼应已解锁页结构：全部卡片可点击拉起订阅页；
+    /// 仅锁定态渲染，已订阅态零改动（R-079-06）。
+
+    private var lockedContent: some View {
+        VStack(spacing: 9) {
+            // alt-locked-card：当前位置 + 经纬度骨架预览卡（占位条不暴露真实数据）
+            Button {
+                _ = model.requireMembership()
+            } label: {
+                VStack(spacing: 0) {
+                    // alt-locked-location-row：位置图标 + 「当前位置」+ 占位条 + 圆锁
+                    HStack(spacing: 11) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .font(.system(size: 20))
+                            .foregroundStyle(Color(hex: "18704E"))
+                            .frame(width: 40, height: 40)
+                            .background(Color(hex: "E3F1E8"), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("当前位置")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(Color(hex: "204C38"))
+                            // alt-mask-bar w-loc：104×7 占位条
+                            Capsule()
+                                .fill(LinearGradient(colors: [Color(hex: "DCEBE1"), Color(hex: "EBF4EE")],
+                                                     startPoint: .leading, endPoint: .trailing))
+                                .frame(width: 104, height: 7)
+                        }
+                        Spacer(minLength: 8)
+                        // alt-locked-round-lock：38pt 米黄圆锁
+                        ZStack {
+                            Circle()
+                                .fill(Color(hex: "FDF8EC"))
+                            Circle()
+                                .strokeBorder(Color(hex: "EFDCB6"), lineWidth: 1)
+                            LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.85)
+                                .frame(width: 15, height: 15)
+                        }
+                        .frame(width: 38, height: 38)
+                    }
+                    // alt-locked-coord-row：经纬度骨架行（上分隔线 + 复制胶囊）
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("经纬度")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(Color(hex: "5A7766"))
+                            // alt-mask-pair：64/72 双占位条
+                            HStack(spacing: 7) {
+                                Capsule()
+                                    .fill(LinearGradient(colors: [Color(hex: "DCEBE1"), Color(hex: "EBF4EE")],
+                                                         startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: 64, height: 7)
+                                Capsule()
+                                    .fill(LinearGradient(colors: [Color(hex: "DCEBE1"), Color(hex: "EBF4EE")],
+                                                         startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: 72, height: 7)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        // alt-locked-copy-pill：锁定态复制胶囊
+                        HStack(spacing: 4) {
+                            LockKeyholeIcon(color: Color(hex: "4F7B68"), strokeWidth: 1.8)
+                                .frame(width: 12, height: 12)
+                            Text("复制")
+                                .font(.system(size: 12.5, weight: .medium))
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(Color(hex: "EDF6F0"), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    }
+                    .padding(.top, 10)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(Color(hex: "E5F0E8")).frame(height: 1)
+                    }
+                    .padding(.top, 9)
+                }
+                .padding(.horizontal, 15)
+                .padding(.vertical, 12)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color(hex: "DFECE3"), lineWidth: 1))
+                .shadow(color: Color(hex: "164E38").opacity(0.04), radius: 14, x: 0, y: 4)
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("解锁当前位置与经纬度")
+
+            // alt-locked-grid：「记录这一刻」「我的海拔记录」双列预览卡
+            HStack(spacing: 9) {
+                lockedTile(icon: "plus",
+                           iconColor: Color(hex: "097C59"),
+                           iconBackground: Color(hex: "E5F5EC"),
+                           title: "记录这一刻",
+                           subtitle: "保存海拔与坐标",
+                           a11y: "解锁记录这一刻")
+                lockedTile(icon: "square.and.pencil",
+                           iconColor: Color(hex: "A66F26"),
+                           iconBackground: Color(hex: "FAF3E1"),
+                           title: "我的海拔记录",
+                           subtitle: "随时回看足迹",
+                           a11y: "解锁我的海拔记录")
+            }
+        }
+    }
+
+    /// alt-locked-tile：白底 17 圆角小卡（32pt 圆角图标 + 金锁 + 标题 + 副文案）
+    private func lockedTile(icon: String, iconColor: Color, iconBackground: Color,
+                            title: String, subtitle: String, a11y: String) -> some View {
+        Button {
+            _ = model.requireMembership()
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    // alt-tile-icon：32pt 圆角 10 图标底
+                    Image(systemName: icon)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(iconColor)
+                        .frame(width: 32, height: 32)
+                        .background(iconBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    Spacer(minLength: 4)
+                    LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.85)
+                        .frame(width: 14, height: 14)
+                }
+                Text(title)
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(Color(hex: "173F2E"))
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(hex: "617E6D"))
+            }
+            .padding(.leading, 13)
+            .padding(.trailing, 13)
+            .padding(.top, 11)
+            .padding(.bottom, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous)
+                .strokeBorder(Color(hex: "DFECE3"), lineWidth: 1))
+            .shadow(color: Color(hex: "164E38").opacity(0.038), radius: 12, x: 0, y: 3)
+            .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(a11y)
     }
 
     // MARK: - 内容区（alt-content）

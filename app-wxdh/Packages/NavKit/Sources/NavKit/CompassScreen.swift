@@ -36,7 +36,8 @@ struct CompassScreen: View {
 
     enum Style: String, CaseIterable {
         case classic, fun
-        var title: String { self == .classic ? "传统指南针" : "趣味主题" }
+        /// 【R-079-01】文案统一：默认视图按钮与顶部标题、底部 Tab 一致显示「指南针」
+        var title: String { self == .classic ? "指南针" : "趣味主题" }
     }
 
     private var heading: Double? { location.heading }
@@ -53,14 +54,20 @@ struct CompassScreen: View {
             Color(hex: "F4F8F0").ignoresSafeArea()
 
             if !model.isUnlocked {
-                // 锁定态 = 原型 compass-locked-view：保留页头 + 视角切换 + 「手机当前朝向 —」
-                // 读数 + 表盘（中央金锁覆盖层）+ 位置预览卡；无白卡、无按钮（按钮在底部 dock）
+                // 锁定态 = 原型 compass-locked-view / fun-locked-view：
+                // 保留页头 + 视角切换；classic 视图 = 表盘（中心径向柔光锁）+ 位置预览卡；
+                // fun 视图 = 【R-079-02】1:1 对齐已解锁民俗日历骨架的三张可点锁定卡；
+                // 无白卡、无按钮（按钮在底部 dock）
                 VStack(spacing: 0) {
                     ScrollView {
                         VStack(spacing: 0) {
                             titleBar
                             stylePicker
-                            lockedState
+                            if style == .classic {
+                                lockedState
+                            } else {
+                                funLockedView
+                            }
                         }
                         .padding(.horizontal, 20)
                     }
@@ -409,11 +416,14 @@ struct CompassScreen: View {
         }
     }
 
-    // MARK: - 锁定态（原型 compass-locked-view：读数— + 表盘中央金锁 + 位置预览卡）
+    // MARK: - 锁定态 classic 视图（原型 compass-locked-view：读数— + 表盘中央柔光锁 + 位置预览卡）
+    /// 【R-079-02】表盘尺寸/位置与已解锁态完全一致（300×300，同垂直排布），消除切换跳动；
+    /// 中心锁背景改为「中心向边缘渐淡至完全透明」的径向柔光（66% 宽，无实心圆边）；
+    /// 🔒 下方显示「解锁实时朝向」；底部「当前位置」预览条右侧加轻量 🔒+箭头，整卡可点。
 
     private var lockedState: some View {
-        // 原型 .compass-locked-view{flex:1;justify-content:space-evenly;gap:7px}
-        VStack(spacing: 18) {
+        // 原型 .compass-locked-view{display:block;text-align:center}
+        VStack(spacing: 0) {
             // compass-reading：小字「手机当前朝向」+ 31pt 大读数「—」（h2 700 #164e38）
             VStack(spacing: 3) {
                 Text("手机当前朝向")
@@ -424,59 +434,237 @@ struct CompassScreen: View {
                     .foregroundStyle(Color(hex: "164E38"))
             }
             .padding(.top, 10)
+            .padding(.bottom, 3)
 
-            // compass-dial-frame + compass-dial-lock：表盘上覆盖圆形浅底 + 金色挂锁。
-            // 【2026-12-17】中央锁可点击：与底部解锁坞同通道 requireMembership 弹订阅页
+            // compass-dial-frame + compass-dial-lock：表盘上覆盖径向柔光 + 金锁 + 引导文案。
+            // 【2026-12-17 R-079-02】柔光：198pt（66%）径向渐变 中心0.9→38% 0.72→70% 0.28→边缘全透明；
+            // 锁 36pt（stroke 1.75）+ 13pt「解锁实时朝向」#536f5f；整圆热区可点弹订阅页
             ZStack {
-                TraditionalCompassDial(heading: nil, valid: false)
+                TraditionalCompassDial(heading: nil, valid: false, hideStatusText: true)
                     .frame(width: 300, height: 300)
                 CompassDialLock { _ = model.requireMembership() }
             }
+            .padding(.vertical, 12)
 
-            // compass-location-card compass-location-preview：当前位置 —（浅底单行卡）
-            HStack(spacing: 11) {
-                Image(systemName: "mappin.and.ellipse")
-                    .font(.system(size: 20))
-                    .foregroundStyle(Color(hex: "688777"))
-                Text("当前位置")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Color(hex: "66836F"))
-                Spacer()
-                Text("—")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color(hex: "688777"))
+            // compass-location-card compass-location-preview：当前位置（整卡按钮 + 尾部锁/箭头）
+            Button {
+                _ = model.requireMembership()
+            } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 19))
+                        .foregroundStyle(Color(hex: "688777"))
+                    Text("当前位置")
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundStyle(Color(hex: "466655"))
+                    Spacer()
+                    // compass-preview-tail：金色小锁 14pt + 青灰箭头 16pt
+                    HStack(spacing: 5) {
+                        LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.8)
+                            .frame(width: 14, height: 14)
+                        LucideChevronRight()
+                            .stroke(Color(hex: "89A395"),
+                                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                            .frame(width: 16, height: 16)
+                    }
+                }
+                .padding(.horizontal, 17)
+                .padding(.vertical, 10)
+                .frame(minHeight: 54)
+                .background(Color(hex: "FAFCF8"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color(hex: "DBE9DE"), lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            .padding(.horizontal, 17)
-            .padding(.vertical, 9)
-            .frame(minHeight: 53)
-            .background(Color(hex: "FAFCF8"), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(Color(hex: "DBE9DE"), lineWidth: 1))
-            .padding(.bottom, 8)
+            .buttonStyle(.plain)
+            .accessibilityLabel("解锁当前位置")
+            .padding(.top, 5)
+            .padding(.bottom, 14)
         }
         .frame(maxWidth: .infinity)
     }
 
-    /// 原型 compass-dial-lock：圆形浅底（#f3f8f4e3，64% 宽）+ 金色挂锁（$e 43pt stroke 1.7 #b38342）。
-    /// 【2026-12-17】点击弹订阅页：传宿主 action，整圆（192pt）热区可点
+    /// 原型 compass-dial-lock：径向柔光圆（198pt = 表盘 66%，中心 #edf5f0 0.9 渐淡至边缘
+    /// 全透明、无硬边界）+ 金色挂锁 36pt +「解锁实时朝向」13pt。
+    /// 【R-079-02】替换旧版 64% 实心浅圆样式；点击弹订阅页（整圆热区）
     private struct CompassDialLock: View {
         /// 点击动作（页面统一传 model.requireMembership）
         let action: () -> Void
 
         var body: some View {
             Button(action: action) {
-                ZStack {
-                    Circle()
-                        .fill(Color(hex: "F3F8F4").opacity(0.89))
-                        .frame(width: 192, height: 192)   // 64% of 300
-                    LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.7)
-                        .frame(width: 43, height: 43)
+                VStack(spacing: 6) {
+                    LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.75)
+                        .frame(width: 36, height: 36)
+                    Text("解锁实时朝向")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color(hex: "536F5F"))
                 }
+                .frame(width: 198, height: 198)
+                .background(
+                    // 由中心向边缘渐淡至完全透明的径向柔光（原型 ::before radial-gradient）
+                    RadialGradient(stops: [
+                        .init(color: Color(hex: "EDF5F0").opacity(0.9), location: 0),
+                        .init(color: Color(hex: "F1F8F3").opacity(0.72), location: 0.38),
+                        .init(color: Color(hex: "F5FAF6").opacity(0.28), location: 0.70),
+                        .init(color: Color(hex: "F5FAF6").opacity(0), location: 1),
+                    ], center: .center, startRadius: 0, endRadius: 99)
+                )
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("指南针已锁定，点击解锁")
+            .accessibilityLabel("解锁实时朝向")
         }
+    }
+
+    // MARK: - 锁定态趣味主题视图（原型 fun-locked-view：1:1 对齐已解锁民俗日历骨架）
+    /// 【R-079-02】不再使用指南针表盘；顶部日期+「民俗日历」标、副行「民俗方位 · 每日更新」、
+    /// 可点「喜神方位」主卡（山水太阳插画 + 🔒「解锁今日方位」CTA）、
+    /// 可点「福神方位」「财神方位」双列锁定卡（含占位条 mask）+ 底部民俗免责声明。
+
+    private var funLockedView: some View {
+        VStack(spacing: 0) {
+            // fun-data-date：日期 + 「民俗日历」米黄标（与已解锁态同款）
+            HStack {
+                Text(DateFormatter.dateString(Date()))
+                    .font(.system(size: 19, weight: .medium))
+                Spacer()
+                Text("民俗日历")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color(hex: "856628"))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color(hex: "F6EFD8"), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+            // fun-lunar-date 副行（锁定态固定「民俗方位 · 每日更新」）
+            Text("民俗方位 · 每日更新")
+                .font(.system(size: 16))
+                .foregroundStyle(Color(hex: "688064"))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
+                .padding(.bottom, 20)
+
+            // 喜神方位主卡（fun-direction-feature fun-locked-feature）
+            Button {
+                _ = model.requireMembership()
+            } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        // fun-locked-feature-head
+                        HStack(spacing: 9) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 18))
+                            Text("喜神方位")
+                                .font(.system(size: 19))
+                        }
+                        .foregroundStyle(Color(hex: "557848"))
+                        // fun-locked-hero-cta：白底胶囊 CTA（金渐变圆锁 + 文案）
+                        HStack(spacing: 10) {
+                            // fun-lock-icon：36pt 金渐变圆底 + 19pt 锁
+                            ZStack {
+                                Circle()
+                                    .fill(LinearGradient(colors: [Color(hex: "FFF8E8"), Color(hex: "F7E4BC")],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                                Circle()
+                                    .strokeBorder(Color(hex: "EDD3A1"), lineWidth: 1)
+                                LockKeyholeIcon(color: Color(hex: "A76F28"), strokeWidth: 1.85)
+                                    .frame(width: 19, height: 19)
+                            }
+                            .frame(width: 36, height: 36)
+                            Text("解锁今日方位")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Color(hex: "2C5940"))
+                        }
+                        .padding(.leading, 10)
+                        .padding(.trailing, 16)
+                        .padding(.vertical, 9)
+                        .background(
+                            LinearGradient(colors: [Color.white.opacity(0.92), Color(hex: "FCFCF4").opacity(0.86)],
+                                           startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(Color(hex: "E6E4CB"), lineWidth: 1))
+                        .shadow(color: Color(hex: "2D543A").opacity(0.06), radius: 18, x: 0, y: 6)
+                        .padding(.top, 24)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    FunMountainArt()
+                        .frame(width: 130, height: 110)
+                }
+                .frame(maxWidth: .infinity, minHeight: 186, alignment: .topLeading)
+                .padding(24)
+                .background(Color(hex: "F9F9E9"), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous)
+                    .strokeBorder(Color(hex: "ECECD5"), lineWidth: 1))
+                .shadow(color: Color(hex: "2D543A").opacity(0.045), radius: 16, x: 0, y: 4)
+                .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("解锁今日喜神方位")
+
+            // 福神/财神双列锁定卡（fun-direction-pair fun-locked-pair-card）
+            HStack(spacing: 13) {
+                funLockedPairCard(title: "福神方位", a11y: "解锁今日福神方位")
+                funLockedPairCard(title: "财神方位", a11y: "解锁今日财神方位")
+            }
+            .padding(.top, 14)
+
+            // 民俗免责声明（daily-disclaimer）
+            Text("民俗文化，仅供娱乐；无科学预测依据，不代表吉凶，不作为出行决策依据。")
+                .font(.system(size: 14))
+                .foregroundStyle(Color(hex: "606D56"))
+                .lineSpacing(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 2)
+                .padding(.top, 14)
+                .padding(.bottom, 18)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 福神/财神锁定卡：白底 22 圆角 + 标题行（字 + 28pt 米黄圆锁徽章）+ 底部占位条
+    private func funLockedPairCard(title: String, a11y: String) -> some View {
+        Button {
+            _ = model.requireMembership()
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text(title)
+                        .font(.system(size: 16))
+                        .foregroundStyle(Color(hex: "6B7965"))
+                    Spacer(minLength: 6)
+                    // fun-pair-lock-badge：28pt 米黄圆底 + 14pt 金锁
+                    ZStack {
+                        Circle()
+                            .fill(Color(hex: "FDF6E6"))
+                        Circle()
+                            .strokeBorder(Color(hex: "EFDCB6"), lineWidth: 1)
+                        LockKeyholeIcon(color: Color(hex: "B38342"), strokeWidth: 1.85)
+                            .frame(width: 14, height: 14)
+                    }
+                    .frame(width: 28, height: 28)
+                }
+                // fun-pair-mask：占位渐变条（隐藏方位值）
+                Capsule()
+                    .fill(LinearGradient(colors: [Color(hex: "DDECE1"), Color(hex: "EEF5EF")],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 58, height: 12)
+                    .padding(.top, 22)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 18)
+            .padding(.top, 20)
+            .padding(.bottom, 21)
+            .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+            .background(Color.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color(hex: "DFECE3"), lineWidth: 1))
+            .shadow(color: Color(hex: "164E38").opacity(0.04), radius: 12, x: 0, y: 3)
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(a11y)
     }
 
     // MARK: - 校准面板（方位设置与校准）
@@ -632,6 +820,9 @@ struct CompassScreen: View {
 struct TraditionalCompassDial: View {
     let heading: Double?
     let valid: Bool
+    /// 【R-079-02】锁定态传 true：中心不渲染「等待校准」文字（原 locked 分支无指针无文字，
+    /// 中心由柔光+金锁覆盖层呈现，避免文字从柔光下缘露出）
+    var hideStatusText: Bool = false
 
     /// 表盘连续旋转角（已处理跨零跳变；正=顺时针）
     @State private var dialAngle: Double = 0
@@ -728,6 +919,9 @@ struct TraditionalCompassDial: View {
                         .overlay(Circle().stroke(Color(hex: "32795E"), lineWidth: 2))
                         .frame(width: 14, height: 14)
                 )
+            } else if hideStatusText {
+                // 锁定态：中心区域完全交给柔光锁覆盖层（原型 locked 分支不渲染任何中心内容）
+                Color.clear
             } else {
                 Text("等待校准")
                     .font(.system(size: 18, weight: .medium))
