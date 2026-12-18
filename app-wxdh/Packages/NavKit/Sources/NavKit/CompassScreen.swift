@@ -841,12 +841,12 @@ struct TraditionalCompassDial: View {
 
     var body: some View {
         ZStack {
-            // 白底大圆 + 描边（外扩到 r148：外环整圈留给方位字，刻度收进盘面内圈，
-            // 刻度与文字不再同环相压——2026-12-07 用户反馈）
+            // 白底大圆 + 描边：原型 r121（直径 242），只包住刻度环（刻度外缘 r116），
+            // 东南西北四字（r137）落在圆外——2026-12-18 用户反馈：圆盘不要包住四个字
             Circle()
                 .fill(Color.white)
                 .overlay(Circle().stroke(Color(hex: "E0EADF"), lineWidth: 1))
-                .frame(width: 296, height: 296)   // r148
+                .frame(width: 242, height: 242)   // r121
 
             // 内虚线圈 r92（刻度环内侧留白用）
             Circle()

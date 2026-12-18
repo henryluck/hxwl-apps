@@ -63,20 +63,24 @@ struct AltitudeScreen: View {
     // MARK: - Hero 区（alt-hero：实景照片 + 大读数，对齐原型 alt-page-v14）
 
     private var hero: some View {
+        // 【2026-12-18 反馈】原 Spacer 在中间把内容压到 hero 底部，锁定态按钮更高会溢出
+        // 330 边界、被下方「当前位置」卡盖住。改为与原型一致的顶部流式排布
+        //（.alt-hero padding-top:27px 起排）：标题/读数由顶部定位，锁定与解锁两态零位移，
+        // 按钮/更新胶囊在其下方自然排开，剩余空间留在底部（Spacer 置于末尾）。
         VStack(spacing: 0) {
             header
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
 
-            Spacer(minLength: 10)
-
-            // alt-reading-label
+            // alt-reading-label（原型 hero 顶距 27px）
             Text("当前位置海拔")
                 .font(.system(size: 17))
                 .foregroundStyle(Color(hex: "38624F"))
+                .padding(.top, 27)
 
             // alt-number：68pt 大数字 + 米（深绿 #164E38）。
-            // 锁定态 = 原型 alt-number-empty：占位横线（23×3 圆角胶囊 #73998b）+「米」
+            // 锁定态 = 原型 alt-number-empty：占位横线（23×3 圆角胶囊 #73998b）+「米」。
+            // 两态同高 85pt（原型 line-height 1.25 × 68px），保证切换解锁零位移、「米」垂直居中
             HStack(alignment: .center, spacing: 9) {
                 if locked {
                     // alt-reading-placeholder：短横线占位，不暴露真实海拔
@@ -95,6 +99,7 @@ struct AltitudeScreen: View {
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(Color(hex: "164E38").opacity(0.85))
             }
+            .frame(height: 85)
             .padding(.top, 9)
 
             // 原型 alt-reading-lock：【R-079-04】毛玻璃引导按钮（金渐变 36pt 圆底锁 +
@@ -137,19 +142,20 @@ struct AltitudeScreen: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 10)
-                // 【2026-12-08 反馈保留】引导区整体下移，离数字读数远一些（徽章旧口径的 offset）
-                .offset(y: 14)
                 .accessibilityLabel("解锁实时海拔")
             } else {
-                // alt-reading-note：胶囊标签「更新于 09月29日 14:32」
+                // alt-reading-note：胶囊标签「更新于 09月29日 14:32」（原型 margin-top:4px）
                 Text(readingNote)
                     .font(.system(size: 14))
                     .foregroundStyle(Color(hex: "2F5B43"))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
                     .background(Color(hex: "F6FAF7").opacity(0.85), in: Capsule())
-                    .padding(.top, 6)
+                    .padding(.top, 4)
             }
+
+            // 剩余空间留在底部（内容整体顶部对齐，不再把内容压到 330 底边）
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 330)
