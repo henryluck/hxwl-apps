@@ -1,0 +1,17 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "body": "我出门买菜啦",
+    "canReply": false,
+    "createdAt": 1800000000000,
+    "id": 2,
+    "kind": "peace",
+    "origin": "manual",
+    "recipientId": 2,
+    "repliedAt": 0,
+    "reply": "",
+    "senderId": 1
+  }
+}

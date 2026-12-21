@@ -1,0 +1,532 @@
+{
+    "travelLaneNaviWhiteCrossArrowConfigDetail": {
+        "eyrieArrowConfigDetail": {
+            "landScape": {
+                "actionDetails": [
+                    {
+                        "anchorAction": 0,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 1
+                    },
+                    {
+                        "anchorAction": 1,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 1
+                    },
+                    {
+                        "anchorAction": 2,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 1
+                    }
+                ],
+                "scaleDetails": [
+                    {
+                        "minScale": 18,
+                        "maxScale": 18.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 60
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 40
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.3,
+                        "maxScale": 18.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 55
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 30
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.7,
+                        "maxScale": 19.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 25
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.3,
+                        "maxScale": 19.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 80
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 68
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 35
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 25
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.7,
+                        "maxScale": 19.85,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 76
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 68
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 30
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 20
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.85,
+                        "maxScale": 20.1,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 68
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 50
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 30
+                            }
+                        ]
+                    }
+                ],
+                "arrowReverseDegreeRanges": [
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    },
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    }
+                ],
+                "arrowAnimationIntervalInfo": {
+                    "wingArrowFadeInDuration": 800,
+                    "wingArrowFadeOutDuration": 500,
+                    "wingArrowFlowDuration": 1500,
+                    "eachWingArrowDelay": 400,
+                    "twistArrowFlowDuration": 1200,
+                    "wingArrowAnimationStartNearRatio": 0.2,
+                    "wingArrowAnimationEndNearRatio": 0.8,
+                    "wingArrowAnimationStartFarRatio": 0,
+                    "wingArrowAnimationEndFarRatio": 0.5
+                },
+                "arrowLenCalParamDetail": {
+                    "animationTrackRange": 2,
+                    "arrowafterLengthBuffer": 3,
+                    "arrowInterval": 10,
+                    "nearArrowMinLength": 1,
+                    "farArrowMinLength": 1,
+                    "nearArrowSplitRatio": 0.3
+                }
+            },
+            "porTrait": {
+                "actionDetails": [
+                    {
+                        "anchorAction": 0,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 1
+                    },
+                    {
+                        "anchorAction": 1,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 0.65
+                    },
+                    {
+                        "anchorAction": 2,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 0.6
+                    }
+                ],
+                "scaleDetails": [
+                    {
+                        "minScale": 18,
+                        "maxScale": 18.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 75
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.3,
+                        "maxScale": 18.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 75
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.7,
+                        "maxScale": 19.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 63
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.3,
+                        "maxScale": 19.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 58
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 50
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 40
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.7,
+                        "maxScale": 19.85,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 63
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 58
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 35
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.85,
+                        "maxScale": 20.1,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 58
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 33
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 24
+                            }
+                        ]
+                    }
+                ],
+                "arrowReverseDegreeRanges": [
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    },
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    }
+                ],
+                "arrowAnimationIntervalInfo": {
+                    "wingArrowFadeInDuration": 800,
+                    "wingArrowFadeOutDuration": 500,
+                    "wingArrowFlowDuration": 1500,
+                    "eachWingArrowDelay": 400,
+                    "twistArrowFlowDuration": 1200,
+                    "wingArrowAnimationStartNearRatio": 0.2,
+                    "wingArrowAnimationEndNearRatio": 0.8,
+                    "wingArrowAnimationStartFarRatio": 0,
+                    "wingArrowAnimationEndFarRatio": 0.5
+                },
+                "arrowLenCalParamDetail": {
+                    "animationTrackRange": 2,
+                    "arrowafterLengthBuffer": 3,
+                    "arrowInterval": 10,
+                    "nearArrowMinLength": 1,
+                    "farArrowMinLength": 1,
+                    "nearArrowSplitRatio": 0.3
+                }
+            }
+        },
+        "renderArrowConfigDetail": {
+            "landScape": {
+                "twistArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":2.4,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.4,\"gradientEndRatioAfterAnchorPoint\":0.2,\"tailFittleScale\":0.1},{\"level\":[1000],\"type\":1,\"width\":7,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.4,\"gradientEndRatioAfterAnchorPoint\":0.2,\"tailFittleScale\":0.1},{\"level\":[2500],\"type\":1,\"width\":10,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.4,\"gradientEndRatioAfterAnchorPoint\":0.2,\"tailFittleScale\":0.1}]",
+                "wingArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":3.2,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[1000],\"type\":1,\"width\":13,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[2000],\"type\":1,\"width\":20,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402}]"
+            },
+            "porTrait": {
+                "twistArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":2.4,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.4,\"gradientEndRatioAfterAnchorPoint\":0.2,\"tailFittleScale\":0.1},{\"level\":[1000],\"type\":1,\"width\":7,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.4,\"gradientEndRatioAfterAnchorPoint\":0.2,\"tailFittleScale\":0.1},{\"level\":[2500],\"type\":1,\"width\":10,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.4,\"gradientEndRatioAfterAnchorPoint\":0.2,\"tailFittleScale\":0.1}]",
+                "wingArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":3.2,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[1000],\"type\":1,\"width\":13,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[2000],\"type\":1,\"width\":20,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402}]"
+            }
+        },
+        "arrowAnimationConfigDetail": {
+            "twistArrowLayerId": 20251123,
+            "wingArrowLayerId": 20251124,
+            "landScape": {
+                "twistArrowAnimationConfig": {
+                    "highRoadDis": 100,
+                    "normalRoadDis" : 100,
+                    "arrowAnimationConfig": "{\"animations\":[{\"name\":\"laneNaviTwistArrowAnim\",\"overlays\":[{\"overlayGuid\":20251123,\"itemGuid\":0,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":1500,\"value\":{\"from\":1.000000,\"to\":1.000000}}]}],\"versionCode\":0}"
+                },
+                "farTwistArrowAnimationConfig": {
+                    "highRoadDis": 100,
+                    "normalRoadDis" : 100,
+                    "arrowAnimationConfig": "{\"animations\":[{\"name\":\"laneNaviFarTwistArrowAnim\",\"overlays\":[{\"overlayGuid\":20251123,\"itemGuid\":1,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":1200,\"value\":{\"from\":1.000000,\"to\":1.000000}}]}],\"versionCode\":0}"
+                },
+                "wingArrowAnimationConfig": {
+                    "highRoadDis": 500,
+                    "normalRoadDis" : 350,
+                    "arrowAnimationConfig": "{\"animations\":[{\"name\":\"laneNaviWingArrowAnim\",\"overlays\":[{\"overlayGuid\":20251124,\"itemGuid\":0,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":800,\"value\":{\"from\":0.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":0,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":1500,\"value\":{\"from\":1.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":0,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":1000,\"duration\":500,\"value\":{\"from\":1.000000,\"to\":0.000000}},{\"overlayGuid\":20251124,\"itemGuid\":1,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":400,\"duration\":800,\"value\":{\"from\":0.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":1,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":400,\"duration\":1500,\"value\":{\"from\":1.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":1,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":1400,\"duration\":500,\"value\":{\"from\":1.000000,\"to\":0.000000}}]}],\"versionCode\":0}"
+                }
+            },
+            "porTrait": {
+                "twistArrowAnimationConfig": {
+                    "highRoadDis": 100,
+                    "normalRoadDis" : 100,
+                    "arrowAnimationConfig": "{\"animations\":[{\"name\":\"laneNaviTwistArrowAnim\",\"overlays\":[{\"overlayGuid\":20251123,\"itemGuid\":0,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":1500,\"value\":{\"from\":1.000000,\"to\":1.000000}}]}],\"versionCode\":0}"
+                },
+                "farTwistArrowAnimationConfig": {
+                    "highRoadDis": 100,
+                    "normalRoadDis" : 100,
+                    "arrowAnimationConfig": "{\"animations\":[{\"name\":\"laneNaviFarTwistArrowAnim\",\"overlays\":[{\"overlayGuid\":20251123,\"itemGuid\":1,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":1200,\"value\":{\"from\":1.000000,\"to\":1.000000}}]}],\"versionCode\":0}"
+                },
+                "wingArrowAnimationConfig": {
+                    "highRoadDis": 500,
+                    "normalRoadDis" : 350,
+                    "arrowAnimationConfig": "{\"animations\":[{\"name\":\"laneNaviWingArrowAnim\",\"overlays\":[{\"overlayGuid\":20251124,\"itemGuid\":0,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":800,\"value\":{\"from\":0.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":0,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":0,\"duration\":1500,\"value\":{\"from\":1.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":0,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":1000,\"duration\":500,\"value\":{\"from\":1.000000,\"to\":0.000000}},{\"overlayGuid\":20251124,\"itemGuid\":1,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":400,\"duration\":800,\"value\":{\"from\":0.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":1,\"animationType\":16,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":400,\"duration\":1500,\"value\":{\"from\":1.000000,\"to\":1.000000}},{\"overlayGuid\":20251124,\"itemGuid\":1,\"animationType\":6,\"referenceOverlay\":0,\"referenceItem\":0,\"delay\":1400,\"duration\":500,\"value\":{\"from\":1.000000,\"to\":0.000000}}]}],\"versionCode\":0}"
+                }
+            }
+        },
+        "flowLightTwistArrowTexConfigDetail": {
+            "filename": "IconResIdLaneNaviTwistArrowBorder",
+            "type": "png",
+            "width": 256,
+            "height": 256
+        }
+    }
+}

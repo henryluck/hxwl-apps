@@ -1,0 +1,426 @@
+{
+  "entries" : [
+    {
+      "endpoint" : "\/api\/v1\/family\/session",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_session__ok.json",
+      "note" : "Apple 登录：name 为客户端已拼接的字符串（AccountDisplayName 口径）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/bootstrap",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_bootstrap__empty.json",
+      "note" : "启动引导：无入参（登录后第一个请求）",
+      "scenario" : "empty"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/create",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_create__ok.json",
+      "note" : "建家：不带 home（生产流程「家」待设置；family name 由服务端取默认）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/create",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_create__with_home.json",
+      "note" : "建家：带「家」坐标（HomeCoordinate 成对出现）",
+      "scenario" : "with_home"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/lookup",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_lookup__ok.json",
+      "note" : "凭邀请码查家庭（公开）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/join",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_join__ok.json",
+      "note" : "凭邀请码加入（订阅后）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/invite",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_invite__empty.json",
+      "note" : "创建者取邀请码：无入参",
+      "scenario" : "empty"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/update",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_update__ok.json",
+      "note" : "改家庭名（1–12 字）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/inactivity",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_inactivity__ok.json",
+      "note" : "久未出门提醒（hours ∈ 8\/12\/24\/36；开关怀消息必须带文案）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/members\/me",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_members_me__ok.json",
+      "note" : "改我的称呼：phone 为 nil（Optional 键缺省 = 不改）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/members\/remove",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_members_remove__ok.json",
+      "note" : "移出成员：目标 userId=2（校验测试里第二位登录的子女）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/leave",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_leave__empty.json",
+      "note" : "退出家庭：无入参",
+      "scenario" : "empty"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/account\/delete",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_account_delete__empty.json",
+      "note" : "注销账号：无入参",
+      "scenario" : "empty"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/log",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_log__page.json",
+      "note" : "家庭消息分页：before 为 nil（从头）、limit=10",
+      "scenario" : "page"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/places\/save",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_places_save__new.json",
+      "note" : "新建地点（radius ∈ 100\/200\/300\/500）",
+      "scenario" : "new"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/places\/save",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_places_save__edit_home.json",
+      "note" : "编辑「家」：带 id=1；服务端名称\/坐标沿用与覆盖口径见 README",
+      "scenario" : "edit_home"
+    },
+    {
+      "endpoint" : "\/api\/v1\/family\/places\/delete",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_places_delete__ok.json",
+      "note" : "删除地点 id=2（校验测试先保存一个非「家」地点）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/location\/report",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "location_report__ok.json",
+      "note" : "位置上报：北京时间「今天」内的两个点（校验测试冻结业务时间）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/location\/track",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "location_track__ok.json",
+      "note" : "今日轨迹：目标 userId=1（父母成员）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/feed\/list",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "feed_list__ok.json",
+      "note" : "首页动态：limit=20（默认 3、最大 100）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/activity\/stats",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "activity_stats__ok.json",
+      "note" : "近 7 天概况：目标 userId=1（父母成员）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/activity\/history",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "activity_history__ok.json",
+      "note" : "历史动态：types 筛选 + 其余游标字段 nil（键缺省）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/message\/send",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "message_send__ok.json",
+      "note" : "子女发问候（收件人 userId=1；kind 由服务端按身份定）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/message\/reply",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "message_reply__ok.json",
+      "note" : "回复问候（messageId=1；校验测试里由收件人回复）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/sos\/send",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "sos_send__ok.json",
+      "note" : "发起 SOS（父母身份，带位置）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/sos\/send",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "sos_send__no_location.json",
+      "note" : "发起 SOS（拿不到定位：四个 Optional 全 nil → 键缺省，服务端按无位置处理）",
+      "scenario" : "no_location"
+    },
+    {
+      "endpoint" : "\/api\/v1\/sos\/respond",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "sos_respond__ok.json",
+      "note" : "响应 SOS（sosId=1 为校验测试里父母发起的待响应求助）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/sos\/get",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "sos_get__ok.json",
+      "note" : "查看求助（不要求订阅）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/device\/register",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "device_register__ok.json",
+      "note" : "登记推送令牌（pushEnv ∈ sandbox\/production）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/session\/start",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "session_start__empty.json",
+      "note" : "天枢登录：无入参（userId 由响应回填 adhead）",
+      "scenario" : "empty"
+    },
+    {
+      "endpoint" : "\/api\/v1\/device\/union",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "device_union__ok.json",
+      "note" : "数盟 CDID 上报：数组载荷",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/action\/report",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "action_report__ok.json",
+      "note" : "关键行为回传",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/install\/attribute",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "install_attribute__ok.json",
+      "note" : "安装归因（riskExtras\/zgxMap 为 JSONValue；uaWeb\/idfa 等 nil 键缺省）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/store\/catalog",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "store_catalog__ok.json",
+      "note" : "商品列表（自动续期类）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/store\/order",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "store_order__ok.json",
+      "note" : "创建订单（type=3；commoditNum 为天枢约定拼写；identifier=天枢 userId）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/store\/verify",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "store_verify__ok.json",
+      "note" : "验单 V2：已登录 → 会话可选调用带 token（服务端权益记录只认请求体令牌）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/store\/restore",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "store_restore__ok.json",
+      "note" : "恢复购买：orderInfoList + 权益字段（同验单只用于服务端记录）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/store\/state",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "store_state__ok.json",
+      "note" : "支付状态上报（服务端补 platform=apple）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/telemetry\/event",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "telemetry_event__ok.json",
+      "note" : "神策事件（params 为 JSONValue 对象）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/telemetry\/profile",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "telemetry_profile__ok.json",
+      "note" : "神策用户属性",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/telemetry\/event\/batch",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "telemetry_event_batch__ok.json",
+      "note" : "神策批量事件（线格式 {eventName, offset(毫秒), params}）",
+      "scenario" : "ok"
+    },
+    {
+      "endpoint" : "\/api\/v1\/support\/feedback",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "support_feedback__ok.json",
+      "note" : "意见反馈：fields 动态键值",
+      "scenario" : "ok"
+    }
+  ],
+  "token" : "session-token-placeholder",
+  "transport" : "明文信封 {\"data\": …, \"token\": …}（加密前、服务端解密后的形态）"
+}

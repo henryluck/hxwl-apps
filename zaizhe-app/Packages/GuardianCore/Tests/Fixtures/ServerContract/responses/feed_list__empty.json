@@ -1,0 +1,10 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "items": [],
+    "pendingSos": [],
+    "serverTime": 1800000000000
+  }
+}

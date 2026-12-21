@@ -1,0 +1,9 @@
+{
+  "data" : {
+    "acc" : 15,
+    "lat" : 31.23,
+    "lng" : 121.47,
+    "ts" : 1799999990000
+  },
+  "token" : "session-token-placeholder"
+}

@@ -1,0 +1,11 @@
+{
+  "data" : {
+    "appVersion" : "1.0.0",
+    "deviceModel" : "iPhone",
+    "fields" : {
+      "content" : "希望支持夜间模式",
+      "type" : "suggestion"
+    },
+    "systemVersion" : "17.0"
+  }
+}

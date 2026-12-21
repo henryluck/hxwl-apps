@@ -1,0 +1,9 @@
+{
+  "images" : [
+    {
+      "idiom" : "universal",
+      "filename" : "guest-facade.jpg"
+    }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

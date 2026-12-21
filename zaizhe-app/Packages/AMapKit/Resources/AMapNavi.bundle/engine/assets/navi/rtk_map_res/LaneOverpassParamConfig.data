@@ -1,0 +1,391 @@
+{
+  "dayNotConcernParams": {
+    "roadFaceAlpha": 1,
+    "evenRoadFaceAlpha": 1,                
+    "evenRoadSideAlpha": 1,   
+    "pierAlpha": 0.65,
+    "tollGateNameAlpha": 0.5,
+    "tollGateCanopyAlpha": 0.5,
+    "tollGateIslandAlpha": 0.4,
+    "tollGatePillarAlpha": 0.4,
+    "tollGateBoothAlpha": 0.4,
+    "curbStoneShadowAlpha": 0.2
+  }, 
+  "nightNotConcernParams": {
+    "roadFaceAlpha": 1,
+    "evenRoadFaceAlpha": 1,                
+    "evenRoadSideAlpha": 1,   
+    "pierAlpha": 0.65,
+    "tollGateNameAlpha": 0.5,
+    "tollGateCanopyAlpha": 0.5,
+    "tollGateIslandAlpha": 0.4,
+    "tollGatePillarAlpha": 0.4,
+    "tollGateBoothAlpha": 0.4,
+    "curbStoneShadowAlpha": 0.15
+  }, 
+  "dayCrossOverpassParams":  {
+   "roadFaceAlpha": 0.25,
+    "curbStoneAlpha": 0.1,
+    "evenRoadFaceAlpha": 0.25,                
+    "evenRoadSideAlpha": 0.25,   
+    "laneLineAlpha": 0,
+    "fenceAlpha": 0.1,
+    "markingArrowAlpha": 0,
+    "markingTextAlpha": 0,
+    "pierAlpha": 0,
+    "zebraMarkingAlpha": 0,
+    "flowAreaAlpha": 0.25,
+    "tollGateNameAlpha": 0.4,
+    "tollGateCanopyAlpha": 0.4,
+    "tollGateIslandAlpha": 0.3,
+    "tollGatePillarAlpha": 0.3,
+    "tollGateBoothAlpha": 0.3,
+    "stopLineAlpha": 0,
+    "subRoadGreenBeltAlpha": 0.03,
+    "mainRoadGreenBeltAlpha": 0.03,
+    "junctionPlaneButtomAlpha": 0,
+    "flowGreenAlpha": 0.03,
+    "roadSideLaneAlpha": 0,
+    "curbStoneShadowAlpha": 0,
+    "safetyLandAlpha": 0,
+    "RoadTMCAlpha": 0.1
+  }, 
+  "nightCrossOverpassParams":  {
+   "roadFaceAlpha": 0.3,
+    "curbStoneAlpha": 0.35,
+    "evenRoadFaceAlpha": 0.3,                
+    "evenRoadSideAlpha": 0.2,   
+    "laneLineAlpha": 0,
+    "fenceAlpha": 0.3,
+    "markingArrowAlpha": 0,
+    "markingTextAlpha": 0,
+    "pierAlpha": 0,
+    "zebraMarkingAlpha": 0,
+    "flowAreaAlpha": 0.3,
+    "tollGateNameAlpha": 0.3,
+    "tollGateCanopyAlpha": 0.3,
+    "tollGateIslandAlpha": 0.3,
+    "tollGatePillarAlpha": 0.3,
+    "tollGateBoothAlpha": 0.3,
+    "stopLineAlpha": 0,
+    "subRoadGreenBeltAlpha": 0.03,
+    "mainRoadGreenBeltAlpha": 0.03,
+    "junctionPlaneButtomAlpha": 0,
+    "flowGreenAlpha": 0.03,
+    "roadSideLaneAlpha": 0,
+    "curbStoneShadowAlpha": 0,
+    "safetyLandAlpha": 0,
+    "RoadTMCAlpha": 0.1
+  }, 
+  "dayParallelOverpassParams": {
+    "roadFaceAlpha": 0.0,
+    "evenRoadFaceAlpha": 0.0,                
+    "evenRoadSideAlpha": 0.0,   
+    "curbStoneAlpha": 0,
+    "laneLineAlpha": 0,
+    "fenceAlpha": 0,
+    "markingArrowAlpha": 0,
+    "markingTextAlpha": 0,
+    "pierAlpha": 0,
+    "zebraMarkingAlpha": 0,
+    "flowAreaAlpha": 0.0,
+    "tollGateNameAlpha": 0.0,
+    "tollGateCanopyAlpha": 0.0,
+    "tollGateIslandAlpha": 0.0,
+    "tollGatePillarAlpha": 0.0,
+    "tollGateBoothAlpha": 0.0,
+    "stopLineAlpha": 0,
+    "subRoadGreenBeltAlpha": 0,
+    "mainRoadGreenBeltAlpha": 0,
+    "junctionPlaneButtomAlpha": 0,
+    "flowGreenAlpha": 0,
+    "roadSideLaneAlpha": 0,
+    "curbStoneShadowAlpha": 0,
+    "safetyLandAlpha": 0,
+    "RoadTMCAlpha": 0.0
+  }, 
+  "nightParallelOverpassParams": {
+    "roadFaceAlpha": 0.0,
+    "evenRoadFaceAlpha": 0.0,                
+    "evenRoadSideAlpha": 0,   
+    "curbStoneAlpha": 0,
+    "laneLineAlpha": 0,
+    "fenceAlpha": 0,
+    "markingArrowAlpha": 0,
+    "markingTextAlpha": 0,
+    "pierAlpha": 0,
+    "zebraMarkingAlpha": 0,
+    "flowAreaAlpha": 0.0,
+    "tollGateNameAlpha": 0.0,
+    "tollGateCanopyAlpha": 0,
+    "tollGateIslandAlpha": 0,
+    "tollGatePillarAlpha": 0.0,
+    "tollGateBoothAlpha": 0.0,
+    "stopLineAlpha": 0,
+    "subRoadGreenBeltAlpha": 0.0,
+    "mainRoadGreenBeltAlpha": 0,
+    "junctionPlaneButtomAlpha": 0,
+    "flowGreenAlpha": 0,
+    "roadSideLaneAlpha": 0,
+    "curbStoneShadowAlpha": 0,
+    "safetyLandAlpha": 0,
+    "RoadTMCAlpha": 0.0
+  }, 
+  "dayPathOverpassParams": {
+    "roadFaceAlpha": 0.5,
+    "curbStoneAlpha": 0.3,
+    "evenRoadFaceAlpha": 0.5,                
+    "evenRoadSideAlpha": 0.4,   
+    "laneLineAlpha": 0,
+    "fenceAlpha": 0.3,
+    "markingArrowAlpha": 0,
+    "markingTextAlpha": 0,
+    "pierAlpha": 0,
+    "zebraMarkingAlpha": 0,
+    "flowAreaAlpha": 0.5,
+    "tollGateNameAlpha": 0.4,
+    "tollGateCanopyAlpha": 0.4,
+    "tollGateIslandAlpha": 0.4,
+    "tollGatePillarAlpha": 0.4,
+    "tollGateBoothAlpha": 0.4,
+    "stopLineAlpha": 0,
+    "subRoadGreenBeltAlpha": 0.04,
+    "mainRoadGreenBeltAlpha": 0.04,
+    "junctionPlaneButtomAlpha": 0,
+    "flowGreenAlpha": 0.04,
+    "roadSideLaneAlpha": 0,
+    "curbStoneShadowAlpha": 0,
+    "safetyLandAlpha": 0,
+    "RoadTMCAlpha": 0.0
+  }, 
+  "nightPathOverpassParams": {
+    "roadFaceAlpha": 0.5,
+    "curbStoneAlpha": 0.4,
+    "evenRoadFaceAlpha": 0.5,                
+    "evenRoadSideAlpha": 0.4,   
+    "laneLineAlpha": 0,
+    "fenceAlpha": 0.5,
+    "markingArrowAlpha": 0,
+    "markingTextAlpha": 0,
+    "pierAlpha": 0,
+    "zebraMarkingAlpha": 0,
+    "flowAreaAlpha": 0.5,
+    "tollGateNameAlpha": 0.4,
+    "tollGateCanopyAlpha": 0.4,
+    "tollGateIslandAlpha": 0.4,
+    "tollGatePillarAlpha": 0.4,
+    "tollGateBoothAlpha": 0.4,
+    "stopLineAlpha": 0,
+    "subRoadGreenBeltAlpha": 0.03,
+    "mainRoadGreenBeltAlpha": 0.03,
+    "junctionPlaneButtomAlpha": 0,
+    "flowGreenAlpha": 0.03,
+    "roadSideLaneAlpha": 0,
+    "curbStoneShadowAlpha": 0,
+    "safetyLandAlpha": 0,
+    "RoadTMCAlpha": 0.0
+  }, 
+    "dayDradientColorParam": {
+    "roadFaceColor": 4281878629, 
+    "curbStoneColor": 12502220, 
+    "fenceColor": 12502220,
+    "flowAreaColor": 4281878629,
+    "roadSideColor": 14805234, 
+    "hdGreenBeltsColor": 5858680,
+    "lunarProbeGreenBeltsColor": 5858680,
+    "flowGreenBeltsColor": 5858680
+  }, 
+  "nightDradientColorParam": {
+    "roadFaceColor": 4281747037, 
+    "curbStoneColor": 5858680, 
+    "fenceColor": 5858680,
+    "flowAreaColor": 4281747037,
+    "roadSideColor": 5858680, 
+    "hdGreenBeltsColor": 5858680,
+    "lunarProbeGreenBeltsColor": 5858680,
+    "flowGreenBeltsColor": 5858680
+  },   
+    "DayNoiseAlphaParams": {
+    "NormalLaneAlpha": 1.0,
+    "CenterLaneAlpha": 1.0,
+    "ZebraCrossingAlpha": 1.0,                
+    "DiverterStripAlpha": 1.0,   
+    "MarkerAlpha": 0.0,
+    "LaneTextAlpha": 0.0,
+    "BicycleIconAlpha": 0.0,
+    "StopLineAlpha": 1.0,
+    "SafetyLandAlpha": 1.0
+  },
+  "DayRelativeAlphaParams": {
+    "NormalLaneAlpha": 1.0,
+    "CenterLaneAlpha": 1.0,
+    "ZebraCrossingAlpha": 1.0,                
+    "DiverterStripAlpha": 1.0,   
+    "MarkerAlpha": 1.0,
+    "LaneTextAlpha": 0.0,
+    "BicycleIconAlpha": 0.7,
+    "StopLineAlpha": 1.0,
+    "SafetyLandAlpha": 1.0
+  },
+  "DayHighLightAlphaParams": {
+    "NormalLaneAlpha": 1.0,
+    "CenterLaneAlpha": 1.0,
+    "ZebraCrossingAlpha": 1.0,                
+    "DiverterStripAlpha":1.0,   
+    "MarkerAlpha": 1.0,
+    "LaneTextAlpha": 1.0,
+    "BicycleIconAlpha": 0.7,
+    "StopLineAlpha": 1.0,
+    "SafetyLandAlpha": 1.0
+  },
+   "NightNoiseAlphaParams": {
+    "NormalLaneAlpha": 1.0,
+    "CenterLaneAlpha": 1.0,
+    "ZebraCrossingAlpha": 1.0,                
+    "DiverterStripAlpha": 1.0,   
+    "MarkerAlpha": 0.0,
+    "LaneTextAlpha": 0.0,
+    "BicycleIconAlpha": 0.0,
+    "StopLineAlpha": 1.0,
+    "SafetyLandAlpha": 1.0
+  },
+  "NightRelativeAlphaParams": {
+    "NormalLaneAlpha": 1.0,
+    "CenterLaneAlpha": 1.0,
+    "ZebraCrossingAlpha": 1.0,                
+    "DiverterStripAlpha":1.0,   
+    "MarkerAlpha": 1.0,
+    "LaneTextAlpha": 0.0,
+    "BicycleIconAlpha": 0.6,
+    "StopLineAlpha": 1.0,
+    "SafetyLandAlpha": 1.0
+  },
+  "NightHighLightAlphaParams": {
+    "NormalLaneAlpha": 1.0,
+    "CenterLaneAlpha": 1.0,
+    "ZebraCrossingAlpha": 1.0,                
+    "DiverterStripAlpha":1.0,   
+    "MarkerAlpha": 1.0,
+    "LaneTextAlpha": 1.0,
+    "BicycleIconAlpha": 0.6,
+    "StopLineAlpha": 1.0,
+    "SafetyLandAlpha": 1.0
+  },
+  "carBackSolidLength": 100,
+  "concernEndGradientLength": 150,
+  "naviSurfaceParallelOverpassAlpha":0.3,
+  "naviSurfaceCrossOverpassAlpha":0.4,
+  "naviSurfacePathOverpassAlpha":0.4,
+  "optionalRoadParallelOverpassAlpha": 0.0,
+  "optionalRoadCrossOverpassAlpha": 0.2,
+  "optionalRoadPathOverpassAlpha": 0.1
+}
+
+/* 注释 透明度一定要大于0.011，否则无关路会discard。无关压无关时会有突变
+{
+  "dayNotConcernParams": {  //白天无关弱化参数
+    "roadFaceAlpha": 0.3,   //路面透明度
+    "evenRoadFaceAlpha": 0.2,                   # 在建路面透明度
+    "evenRoadSideAlpha": 0.2,                 # 在建道路边线透明度
+    "curbStoneAlpha": 0.3,  //路缘石透明度
+    "laneLineAlpha": 0.3,   //车道线透明度
+    "fenceAlpha": 0.4,     //新泽西护栏透明度
+    "markingArrowAlpha": 0.5,   //路面箭头透明度
+    "markingTextAlpha": 0.5,    //路面文字透明度
+    "pierAlpha": 0.65,        //桥墩透明度
+    "zebraMarkingAlpha": 0.3,  //斑马线透明度
+    "flowAreaAlpha": 0.3,    //导流带透明度
+    "tollGateNameAlpha": 0.7,   //收费站文字透明度
+    "tollGateCanopyAlpha": 0.65,   //收费站棚顶透明度
+    "tollGateIslandAlpha": 0.4,    //收费站岛透明度
+    "tollGatePillarAlpha": 0.4,   //收费站立柱透明度
+    "tollGateBoothAlpha": 0.4,    //收费站亭子透明度
+    "stopLineAlpha": 0.3,          // 停止线透明度
+    "subRoadGreenBeltAlpha": 0.9,         // 主辅路绿化带透明度
+    "mainRoadGreenBeltAlpha": 0,       //上下线绿化带透明度
+    "junctionPlaneButtomAlpha": 0.3,           // 路面底部透明度
+    "flowGreenAlpha": 0.9,           // 绿化导流带透明度
+    "roadSideLaneAlpha": 0.1,      //道路边线透明度
+    "RoadTMCAlpha": 0.1           //道路TMC透明度
+  }, 
+  "nightNotConcernParams": {  //黑天无关弱化参数
+    "roadFaceAlpha": 0.3,   //路面透明度
+    "curbStoneAlpha": 0.3,  //路缘石透明度
+    "laneLineAlpha": 0.3,   //车道线透明度
+    "fenceAlpha": 0.4,     //新泽西护栏透明度
+    "markingArrowAlpha": 0.5,   //路面箭头透明度
+    "markingTextAlpha": 0.5,    //路面文字透明度
+    "pierAlpha": 0.65,        //桥墩透明度
+    "zebraMarkingAlpha": 0.3,  //斑马线透明度
+    "flowAreaAlpha": 0.3,    //导流带透明度
+    "tollGateNameAlpha": 0.7,   //收费站文字透明度
+    "tollGateCanopyAlpha": 0.65,   //收费站棚顶透明度
+    "tollGateIslandAlpha": 0.4,    //收费站岛透明度
+    "tollGatePillarAlpha": 0.4,   //收费站立柱透明度
+    "tollGateBoothAlpha": 0.4,    //收费站亭子透明度
+    "stopLineAlpha": 0.3,          // 停止线透明度
+    "subRoadGreenBeltAlpha": 0.9,         // 普通路绿化带透明度
+    "junctionPlaneButtomAlpha": 0.3,           // 路面底部透明度
+    "flowGreenAlpha": 0.9,           // 绿化导流带透明度
+    "roadSideLaneAlpha": 0.1,      //道路边线透明度
+    "RoadTMCAlpha": 0.1           //道路TMC透明度
+  }, 
+  "crossOverpassParamssParams": { 。  //交叉上层虚化参数---已废弃，走无关路的配置
+    "roadFaceAlpha": 0.3,   //路面透明度
+    "curbStoneAlpha": 0.3,  //路缘石透明度
+    "laneLineAlpha": 0.3,   //车道线透明度
+    "fenceAlpha": 0.4,     //新泽西护栏透明度
+    "markingArrowAlpha": 0.5,   //路面箭头透明度
+    "markingTextAlpha": 0.5,    //路面文字透明度
+    "pierAlpha": 0.65,        //桥墩透明度
+    "zebraMarkingAlpha": 0.3,  //斑马线透明度
+    "flowAreaAlpha": 0.3,    //导流带透明度
+    "tollGateNameAlpha": 0.7,   //收费站文字透明度
+    "tollGateCanopyAlpha": 0.65,   //收费站棚顶透明度
+    "tollGateIslandAlpha": 0.4,    //收费站岛透明度
+    "tollGatePillarAlpha": 0.4,   //收费站立柱透明度
+    "tollGateBoothAlpha": 0.4,    //收费站亭子透明度
+    "stopLineAlpha": 0.3,          // 停止线透明度
+    "subRoadGreenBeltAlpha": 0.3,         // 主辅路隔离带透明度
+    "junctionPlaneButtomAlpha": 0.3,           // 路面底部透明度
+    "flowGreenAlpha": 0.3,           // 绿化导流带透明度
+    "roadSideLaneAlpha": 0.1,      //道路边线透明度
+    "RoadTMCAlpha": 0.1           //道路TMC透明度
+  }, 
+  "parallelOverpassParams": { 。  //平行上层虚化参数
+    "roadFaceAlpha": 0.3,   //路面透明度
+    "curbStoneAlpha": 0.3,  //路缘石透明度
+    "laneLineAlpha": 0.3,   //车道线透明度
+    "fenceAlpha": 0.4,     //新泽西护栏透明度
+    "markingArrowAlpha": 0.5,   //路面箭头透明度
+    "markingTextAlpha": 0.5,    //路面文字透明度
+    "pierAlpha": 0.65,        //桥墩透明度
+    "zebraMarkingAlpha": 0.3,  //斑马线透明度
+    "flowAreaAlpha": 0.3,    //导流带透明度
+    "tollGateNameAlpha": 0.7,   //收费站文字透明度
+    "tollGateCanopyAlpha": 0.65,   //收费站棚顶透明度
+    "tollGateIslandAlpha": 0.4,    //收费站岛透明度
+    "tollGatePillarAlpha": 0.4,   //收费站立柱透明度
+    "tollGateBoothAlpha": 0.4,    //收费站亭子透明度
+    "stopLineAlpha": 0.3,          // 停止线透明度
+    "subRoadGreenBeltAlpha": 0.3,         // 普通路绿化带透明度
+    "junctionPlaneButtomAlpha": 0.3,           // 路面底部透明度
+    "flowGreenAlpha": 0.3,           // 绿化导流带透明度
+    "roadSideLaneAlpha": 0.1,      //道路边线透明度
+    "RoadTMCAlpha": 0.1           //道路TMC透明度
+  }, 
+  "dayDradientColorParam": {
+    "roadFaceColor": 4286219419, // 路面目标渐变颜色
+    "curbStoneColor": 4286219419, // 路沿石目标渐变颜色
+    "fenceColor": 4286219419 // 新泽西目标渐变颜色
+  }, 
+  "nightDradientColorParam": {
+    "roadFaceColor": 4286219419, // 路面目标渐变颜色
+    "curbStoneColor": 4286219419, // 路沿石目标渐变颜色
+    "fenceColor": 4286219419 // 新泽西目标渐变颜色
+  }, 
+  
+  "carBackSolidLength": 100,
+  "concernEndGradientLength": 150
+}
+*/

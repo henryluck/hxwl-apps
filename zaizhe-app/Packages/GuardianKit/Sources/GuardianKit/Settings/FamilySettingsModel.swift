@@ -1,0 +1,85 @@
+import Capabilities
+import Combine
+import CoreKit
+import GuardianCore
+import Foundation
+
+/// 家庭设置页模型（如何显示我 / 我的电话 / 家庭名称 / 移出成员 / 注销账号）。
+/// 服务端校验先行由 FamilyFieldRules 拦截；全部方法返回 nil = 成功，非 nil = 展示文案。
+/// 称呼/电话（updateMe）成功后由 FamilyService 写穿 `session.apply(user:)`（Task 29 修复轮 F2
+/// 新增的单点更新 API），读 `session.user` 即为新值；统一重拉 bootstrap 只为同步快照与
+/// FamilyService.pendingSos/entitlement（无害的保守刷新）。
+@MainActor
+public final class FamilySettingsModel: ObservableObject {
+    @Published public private(set) var busy = false
+    /// 保留：接口签名按前序计划冻结；当前实现未使用（会话写穿都在 FamilyService）
+    private let session: SessionStore
+    private let familyService: FamilyService
+    /// 保留：接口签名按前序计划冻结；当前实现未使用（错误文案经返回值上抛、toast 由调用方弹）
+    private let router: AppRouter
+
+    public init(session: SessionStore, familyService: FamilyService, router: AppRouter) {
+        self.session = session
+        self.familyService = familyService
+        self.router = router
+    }
+
+    /// 如何显示我（/family/members/me）
+    public func saveDisplayName(_ raw: String) async -> String? {
+        if let error = FamilyFieldRules.validateDisplayName(raw) { return error }
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await run {
+            _ = try await self.familyService.updateMe(displayName: name, phone: nil)
+        }
+    }
+
+    /// 我的电话（/family/members/me；空串 = 清空）
+    public func savePhone(_ raw: String) async -> String? {
+        if let error = FamilyFieldRules.validatePhone(raw) { return error }
+        let phone = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await run {
+            _ = try await self.familyService.updateMe(displayName: nil, phone: phone)
+        }
+    }
+
+    /// 家庭名称（/family/update；仅创建者——非创建者由页面拦截提示）
+    public func saveFamilyName(_ raw: String) async -> String? {
+        if let error = FamilyFieldRules.validateFamilyName(raw) { return error }
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return await run {
+            _ = try await self.familyService.updateFamily(name: name)
+        }
+    }
+
+    /// 移出成员（/family/members/remove；仅创建者）
+    public func removeMember(_ member: Member) async -> String? {
+        await run {
+            _ = try await self.familyService.removeMember(userId: member.userId)
+        }
+    }
+
+    /// 统一执行（M-2）：动作成功即成功返回；随后的 bootstrap 只为同步快照，失败降级为日志——
+    /// 已生效的变更不因快照刷新失败上报为错误，快照由下次刷新/启动收敛。
+    private func run(_ action: @escaping () async throws -> Void) async -> String? {
+        guard !busy else { return Self.busyHint }   // M-3：跳过 ≠ 成功（调用方按钮已在 busy 时禁用，此为兜底）
+        busy = true
+        defer { busy = false }
+        do {
+            try await action()
+        } catch let error as APIError {
+            return error.message
+        } catch {
+            return "网络不给力，请稍后重试"   // 自拟
+        }
+        do {
+            _ = try await familyService.bootstrap()
+        } catch {
+            // 不带请求细节，无敏感信息
+            Log.warn("家庭设置：变更已生效，保存后的快照刷新未完成，等待下次刷新收敛")
+        }
+        return nil
+    }
+
+    /// busy 期间重复触发的固定提示（M-3，自拟）
+    static let busyHint = "正在处理，请稍候"
+}

@@ -1,0 +1,245 @@
+{
+    "guideLineTmcColorDay": {
+        "tmcColorUnknown": 3207174143,
+        "tmcColorOpen": 2566979519,
+        "tmcColorSlow": 3019888384,
+        "tmcColorJam": 2583645517,
+        "tmcColorCongested": 2583645517,
+        "tmcColorExtremeOpen": 2566979519,
+        "tmcRidingColorDefault":  3860639999
+    },
+    "guideLineTmcColorNight": {
+        "tmcColorUnknown": 3207174143,
+        "tmcColorOpen": 2566979519,
+        "tmcColorSlow": 3019888384,
+        "tmcColorJam": 2583645517,
+        "tmcColorCongested": 2583645517,
+        "tmcColorExtremeOpen": 2566979519,
+        "tmcRidingColorDefault":  3859786751
+    },
+    "navisurfaceWeakenAlpha": 0.5,
+    "enhanceArrowTmcColorDay": {
+        "tmcColorUnknown": 4290110975,
+        "tmcColorOpen": 4292280315,
+        "tmcColorSlow": 4294965919,
+        "tmcColorJam": 4294953169,
+        "tmcColorCongested": 4294953169,
+        "tmcColorExtremeOpen": 4292280315
+    },
+    "enhanceArrowTmcColorNight": {
+        "tmcColorUnknown": 4290110975,
+        "tmcColorOpen": 4292280315,
+        "tmcColorSlow": 4294965919,
+        "tmcColorJam": 4294953169,
+        "tmcColorCongested": 4294953169,
+        "tmcColorExtremeOpen": 4292280315
+    },
+    "enhanceSideTmcColorDay": {
+        "tmcColorUnknown": 0,
+        "tmcColorOpen": 0,
+        "tmcColorSlow": 0,
+        "tmcColorJam": 0,
+        "tmcColorCongested": 0,
+        "tmcColorExtremeOpen": 0
+    },
+    "enhanceSideTmcColorNight": {
+        "tmcColorUnknown": 0,
+        "tmcColorOpen": 0,
+        "tmcColorSlow": 0,
+        "tmcColorJam": 0,
+        "tmcColorCongested": 0,
+        "tmcColorExtremeOpen": 0
+    },
+    "enhanceBottomTmcColorDay": {
+        "tmcColorUnknown": 3207174143,
+        "tmcColorOpen": 3003187093,
+        "tmcColorSlow": 3019887616,
+        "tmcColorJam": 4294922577,
+        "tmcColorCongested": 4294922577,
+        "tmcColorExtremeOpen": 3003187093,
+        "tmcGrandientColorUnknown": 4278244607,
+        "tmcGrandientColorOpen": 3858825186,
+        "tmcGrandientColorSlow": 3875530389,
+        "tmcGrandientColorJam": 4294928284,
+        "tmcGrandientColorCongested": 4294928284,
+        "tmcGrandientColorExtremeOpen": 3858825186
+    },
+    "enhanceBottomTmcColorNight": {
+        "tmcColorUnknown": 3207174143,
+        "tmcColorOpen": 3003187093,
+        "tmcColorSlow": 3019887616,
+        "tmcColorJam": 4294922577,
+        "tmcColorCongested": 4294922577,
+        "tmcColorExtremeOpen": 3003187093,
+        "tmcGrandientColorUnknown": 4278244607,
+        "tmcGrandientColorOpen": 3858825186,
+        "tmcGrandientColorSlow": 3875530389,
+        "tmcGrandientColorJam": 4294928284,
+        "tmcGrandientColorCongested": 4294928284,
+        "tmcGrandientColorExtremeOpen": 3858825186
+    },
+    "ArrowSideTmcColorDay": {
+        "tmcColorUnknown": 3429276159,
+        "tmcColorOpen": 2147549084,
+        "tmcColorSlow": 2164252160,
+        "tmcColorJam": 2164221028,
+        "tmcColorCongested": 2164221028,
+        "tmcColorExtremeOpen": 2147549084
+    },
+    "ArrowSideTmcColorNight": {
+        "tmcColorUnknown": 3429276159,
+        "tmcColorOpen": 2147549084,
+        "tmcColorSlow": 2164252160,
+        "tmcColorJam": 2164221028,
+        "tmcColorCongested": 2164221028,
+        "tmcColorExtremeOpen": 2147549084
+    },
+     "ArrowTmcColorDay": {
+        "tmcColorUnknown": 4285772799,
+        "tmcColorOpen": 4278255547,
+        "tmcColorSlow": 4294961664,
+        "tmcColorJam": 4294930544,
+        "tmcColorCongested": 4294930544,
+        "tmcColorExtremeOpen": 4278255547,
+        "tmcRidingColorDefault":  4291751679
+    },
+    "ArrowTmcColorNight": {
+        "tmcColorUnknown": 4285772799,
+        "tmcColorOpen": 4278255547,
+        "tmcColorSlow": 4294961664,
+        "tmcColorJam": 4294930544,
+        "tmcColorCongested": 4294930544,
+        "tmcColorExtremeOpen": 4278255547,
+        "tmcRidingColorDefault":  4288732927
+    },
+    "PromptArrowTmcColorDay": {
+        "tmcColorUnknown": 3007808767,
+        "tmcColorOpen": 3003187100,
+        "tmcColorSlow": 3019888384,
+        "tmcColorJam": 3019853133,
+        "tmcColorCongested": 3016701494,
+        "tmcColorExtremeOpen": 3003187100
+    },
+     "PromptArrowTmcColorNight": {
+        "tmcColorUnknown": 3007808767,
+        "tmcColorOpen": 3003187100,
+        "tmcColorSlow": 3019888384,
+        "tmcColorJam": 3019853133,
+        "tmcColorCongested": 3016701494,
+        "tmcColorExtremeOpen": 3003187100
+    },
+    "multiRoadGuideLineTmcColorDay": {
+        "tmcColorUnknown": 2156178687,
+        "tmcColorOpen": 2159542233,
+        "tmcColorSlow": 2164255166,
+        "tmcColorJam": 2583674558,
+        "tmcColorCongested": 2583674558,
+        "tmcColorExtremeOpen": 2159542233,
+        "tmcRidingColorDefault":  3862462380
+    },
+    "multiRoadGuideLineTmcColorNight": {
+        "tmcColorUnknown": 2156178687,
+        "tmcColorOpen": 2159542233,
+        "tmcColorSlow": 2164255166,
+        "tmcColorJam": 2583674558,
+        "tmcColorCongested": 2583674558,
+        "tmcColorExtremeOpen": 2159542233,
+        "tmcRidingColorDefault":  3862198434
+    },
+    "multiRoadGuideLineDashedLineLength": 300.0,
+    "recommendArrowColorDay": 
+    {
+        "tmcColorUnknown": 4286755071,
+        "tmcColorOpen": 4291428281,
+        "tmcColorSlow": 4294962024,
+        "tmcColorJam": 4294940051,
+        "tmcColorCongested": 4293952126,
+        "tmcColorExtremeOpen": 4291428281
+    },
+    "recommendArrowColorNight": 
+    {
+       "tmcColorUnknown": 4286755071,
+        "tmcColorOpen": 4291428281,
+        "tmcColorSlow": 4294962024,
+        "tmcColorJam": 4294940051,
+        "tmcColorCongested": 4293952126,
+        "tmcColorExtremeOpen": 4291428281
+    },
+    "recommendTextColorDay": 
+    {
+        "tmcColorUnknown": 3003121663,
+        "tmcColorOpen": 3003121663,
+        "tmcColorSlow": 3003121663,
+        "tmcColorJam": 3003121663,
+        "tmcColorCongested": 3003121663,
+        "tmcColorExtremeOpen": 3003121663
+    },
+    "recommendTextColorNight": 
+    {
+        "tmcColorUnknown": 3003121663,
+        "tmcColorOpen": 3003121663,
+        "tmcColorSlow": 3003121663,
+        "tmcColorJam": 3003121663,
+        "tmcColorCongested": 3003121663,
+        "tmcColorExtremeOpen": 3003121663
+    },
+    "recommendBottomColorDay": 
+    {
+        "tmcColorUnknown": 3011816959,
+        "tmcColorOpen": 3016359865,
+        "tmcColorSlow": 3019892610,
+        "tmcColorJam": 3019870081,
+        "tmcColorCongested": 3019212415,
+        "tmcColorExtremeOpen": 3016359865
+    },
+    "recommendBottomColorNight": 
+    {
+        "tmcColorUnknown": 3011816959,
+        "tmcColorOpen": 3016359865,
+        "tmcColorSlow": 3019892610,
+        "tmcColorJam": 3019870081,
+        "tmcColorCongested": 3019212415,
+        "tmcColorExtremeOpen": 3016359865
+    },
+    "smartDriveBottomColorDay": 
+    {
+        "tmcColorUnknown": 4282877183,
+        "tmcColorOpen": 4282877183,
+        "tmcColorSlow": 4282877183,
+        "tmcColorJam": 4282877183,
+        "tmcColorCongested": 4282877183,
+        "tmcColorExtremeOpen": 4282877183
+    },
+    "smartDriveBottomColorNight": 
+    {
+        "tmcColorUnknown": 4282877183,
+        "tmcColorOpen": 4282877183,
+        "tmcColorSlow": 4282877183,
+        "tmcColorJam": 4282877183,
+        "tmcColorCongested": 4282877183,
+        "tmcColorExtremeOpen": 4282877183
+    },
+    "smartDriveSideColorDay": 
+    {
+        "tmcColorUnknown": 4282877183,
+        "tmcColorOpen": 4282877183,
+        "tmcColorSlow": 4282877183,
+        "tmcColorJam": 4282877183,
+        "tmcColorCongested": 4282877183,
+        "tmcColorExtremeOpen": 4282877183
+    },
+    "smartDriveSideColorNight": 
+    {
+        "tmcColorUnknown": 4282877183,
+        "tmcColorOpen": 4282877183,
+        "tmcColorSlow": 4282877183,
+        "tmcColorJam": 4282877183,
+        "tmcColorCongested": 4282877183,
+        "tmcColorExtremeOpen": 4282877183
+    },
+    "headDistanceGradient": 5.0,
+    "tailDistanceGradient": 280.0,
+    "openSmoothedNaviLine": 1.0,
+    "UDNaviLineLength": 280.0,
+    "HQNaviLineLength": 400.0
+}

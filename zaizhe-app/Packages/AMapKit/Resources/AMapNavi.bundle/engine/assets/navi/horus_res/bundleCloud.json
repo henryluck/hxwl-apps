@@ -1,0 +1,1184 @@
+{
+    "cameraTypeCloud": {
+        "landScape": [
+            [
+                {
+                    "collision": 0,
+                    "enablepop": 1,
+                    "state": 1,
+                    "type": 7
+                },
+                {
+                    "collision": 0,
+                    "enablepop": 1,
+                    "state": 1,
+                    "type": 25
+                },
+                {
+                    "collision": 0,
+                    "enablepop": 1,
+                    "state": 1,
+                    "type": 26
+                },
+                {
+                    "collision": 0,
+                    "enablepop": 1,
+                    "state": 1,
+                    "type": 27
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 30
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 15
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 10
+                },
+                {
+                    "collision": 0,
+                    "enablepop": 1,
+                    "state": 1,
+                    "type": 19
+                },
+                {
+                    "collision": 0,
+                    "enablepop": 1,
+                    "state": 1,
+                    "type": 20
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 2
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 5
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 18
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 21
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 17
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 99
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 16
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 29
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 28
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 24
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 1
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 100
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 102
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 6
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 8
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 11
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 12
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 13
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 14
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 23
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 3
+                },
+                {
+                    "collision": 1,
+                    "enablepop": 0,
+                    "state": 0,
+                    "type": 4
+                }
+            ]
+        ],
+        "porTrait": [
+            {
+                "collision": 0,
+                "enablepop": 1,
+                "state": 1,
+                "type": 7
+            },
+            {
+                "collision": 0,
+                "enablepop": 1,
+                "state": 1,
+                "type": 25
+            },
+            {
+                "collision": 0,
+                "enablepop": 1,
+                "state": 1,
+                "type": 26
+            },
+            {
+                "collision": 0,
+                "enablepop": 1,
+                "state": 1,
+                "type": 27
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 30
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 15
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 10
+            },
+            {
+                "collision": 0,
+                "enablepop": 1,
+                "state": 1,
+                "type": 19
+            },
+            {
+                "collision": 0,
+                "enablepop": 1,
+                "state": 1,
+                "type": 20
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 2
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 5
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 18
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 21
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 17
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 99
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 16
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 29
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 28
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 24
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 1
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 100
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 102
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 6
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 8
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 11
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 12
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 13
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 14
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 23
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 3
+            },
+            {
+                "collision": 1,
+                "enablepop": 0,
+                "state": 0,
+                "type": 4
+            }
+        ]
+    },
+    "cameraCloud": {
+        "landScape": [
+            {
+                "roadClass": 0,
+                "showDistance": 1200,
+                "adjoinDistance": 200,
+                "popDistance": 800,
+                "segmentDistance": 1100
+            },
+            {
+                "roadClass": 6,
+                "showDistance": 1200,
+                "adjoinDistance": 200,
+                "popDistance": 800,
+                "segmentDistance": 1100
+            }
+        ],
+        "porTrait": [
+            {
+                "roadClass": 0,
+                "showCameraDist": 1700,
+                "adjoinDistance": 500,
+                "popDistance": 1500,
+                "segmentDistance": 1100
+            },
+            {
+                "roadClass": 6,
+                "showDistance": 1700,
+                "adjoinDistance": 500,
+                "popDistance": 1500,
+                "segmentDistance": 1100
+            }
+        ]
+    },
+    "congestionBubbleCloud": {
+        "landScape": {
+            "showDistance": 1000,
+            "showTime": 120
+        },
+        "porTrait": {
+            "showDistance": 1500,
+            "showTime": 120
+        }
+    },
+    "dynamicEventsCloud": {
+        "landScape": {
+            "showDistance": 1000,
+            "disappearDistance": 50
+        },
+        "porTrait": {
+            "showDistance": 1500,
+            "disappearDistance": 50
+        }
+    },
+    "turnActionCloud": {
+        "landScape": {
+            "nearScale": 115,
+            "farScale": 95
+        },
+        "porTrait": {
+            "nearScale": 115,
+            "farScale": 95
+        }
+    },
+    "nearLargeFarSmallCloud": {
+        "landScape": [
+            {
+                "type": 1,
+                "displayMaxDistance": 250,
+                "displayMaxScale": 1,
+                "displayMinDistance": 600,
+                "displayMinScale": 0.8
+            },
+            {
+                "type": 2,
+                "displayMaxDistance": 250,
+                "displayMaxScale": 0.9,
+                "displayMinDistance": 600,
+                "displayMinScale": 0.75
+            },
+            {
+                "type": 3,
+                "displayMaxDistance": 250,
+                "displayMaxScale": 0.9,
+                "displayMinDistance": 600,
+                "displayMinScale": 0.75
+            },
+            {
+                "type": 5,
+                "displayMaxDistance": 250,
+                "displayMaxScale": 0.9,
+                "displayMinDistance": 600,
+                "displayMinScale": 0.75
+            },
+            {
+                "type": 6,
+                "displayMaxDistance": 250,
+                "displayMaxScale": 1,
+                "displayMinDistance": 600,
+                "displayMinScale": 0.9
+            },
+            {
+                "type": 7,
+                "displayMaxDistance": 250,
+                "displayMaxScale": 1.1,
+                "displayMinDistance": 600,
+                "displayMinScale": 0.95
+            },
+            {
+                "type": 8,
+                "displayMaxDistance": 20,
+                "displayMaxScale": 0.6,
+                "displayMinDistance": 300,
+                "displayMinScale": 0.2
+            }
+        ],
+        "porTrait": [
+            {
+                "type": 1,
+                "displayMaxDistance": 500,
+                "displayMaxScale": 1,
+                "displayMinDistance": 1500,
+                "displayMinScale": 0.85
+            },
+            {
+                "type": 2,
+                "displayMaxDistance": 500,
+                "displayMaxScale": 0.9,
+                "displayMinDistance": 1500,
+                "displayMinScale": 0.75
+            },
+            {
+                "type": 3,
+                "displayMaxDistance": 500,
+                "displayMaxScale": 0.9,
+                "displayMinDistance": 1500,
+                "displayMinScale": 0.75
+            },
+            {
+                "type": 5,
+                "displayMaxDistance": 100,
+                "displayMaxScale": 0.9,
+                "displayMinDistance": 1000,
+                "displayMinScale": 0.75
+            },
+            {
+                "type": 6,
+                "displayMaxDistance": 100,
+                "displayMaxScale": 1,
+                "displayMinDistance": 1000,
+                "displayMinScale": 0.85
+            },
+            {
+                "type": 7,
+                "displayMaxDistance": 100,
+                "displayMaxScale": 1.1,
+                "displayMinDistance": 1000,
+                "displayMinScale": 0.95
+            },
+            {
+                "type": 8,
+                "displayMaxDistance": 10,
+                "displayMaxScale": 0.8,
+                "displayMinDistance": 300,
+                "displayMinScale": 0.4
+            }
+        ]
+    },
+    "guideArrowCloud": {
+        "eyrieArrowConfigDetail": {
+            "landScape": {
+                "actionDetails": [
+                    {
+                        "anchorAction": 0,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 1
+                    },
+                    {
+                        "anchorAction": 1,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 0.7
+                    },
+                    {
+                        "anchorAction": 2,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 0.7
+                    }
+                ],
+                "scaleDetails": [
+                    {
+                        "minScale": 18,
+                        "maxScale": 18.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 60
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 40
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.3,
+                        "maxScale": 18.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 55
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 30
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.7,
+                        "maxScale": 19.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 25
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.3,
+                        "maxScale": 19.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 80
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 68
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 35
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 25
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.7,
+                        "maxScale": 19.85,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 76
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 68
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 30
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 20
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.85,
+                        "maxScale": 20.1,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 68
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 50
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 30
+                            }
+                        ]
+                    }
+                ],
+                "arrowReverseDegreeRanges": [
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    },
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    }
+                ],
+                "arrowAnimationIntervalInfo": {
+                    "wingArrowFadeInDuration": 800,
+                    "wingArrowFadeOutDuration": 500,
+                    "wingArrowFlowDuration": 1500,
+                    "eachWingArrowDelay": 400,
+                    "twistArrowFlowDuration": 1200,
+                    "wingArrowAnimationStartNearRatio": 0.2,
+                    "wingArrowAnimationEndNearRatio": 0.8,
+                    "wingArrowAnimationStartFarRatio": 0,
+                    "wingArrowAnimationEndFarRatio": 0.5
+                },
+                "arrowLenCalParamDetail": {
+                    "animationTrackRange": 2,
+                    "arrowafterLengthBuffer": 3,
+                    "arrowInterval": 5,
+                    "nearArrowMinLength": 1,
+                    "farArrowMinLength": 1,
+                    "nearArrowSplitRatio": 0.3
+                }
+            },
+            "porTrait": {
+                "actionDetails": [
+                    {
+                        "anchorAction": 0,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 1
+                    },
+                    {
+                        "anchorAction": 1,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 0.65
+                    },
+                    {
+                        "anchorAction": 2,
+                        "beforeArrowLength": 1,
+                        "afterArrowLength": 0.6
+                    }
+                ],
+                "scaleDetails": [
+                    {
+                        "minScale": 18,
+                        "maxScale": 18.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 75
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.3,
+                        "maxScale": 18.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 100
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 75
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 18.7,
+                        "maxScale": 19.3,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 63
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.3,
+                        "maxScale": 19.7,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 88
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 58
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 50
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 40
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.7,
+                        "maxScale": 19.85,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 63
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 58
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 35
+                            }
+                        ]
+                    },
+                    {
+                        "minScale": 19.85,
+                        "maxScale": 20.1,
+                        "arrowSizeDetail": [
+                            {
+                                "minDistance": 1000,
+                                "maxDistance": 5000,
+                                "bodyLengthBeforeAnchor": 75
+                            },
+                            {
+                                "minDistance": 700,
+                                "maxDistance": 1000,
+                                "bodyLengthBeforeAnchor": 58
+                            },
+                            {
+                                "minDistance": 300,
+                                "maxDistance": 700,
+                                "bodyLengthBeforeAnchor": 40
+                            },
+                            {
+                                "minDistance": 100,
+                                "maxDistance": 300,
+                                "bodyLengthBeforeAnchor": 33
+                            },
+                            {
+                                "minDistance": 0,
+                                "maxDistance": 100,
+                                "bodyLengthBeforeAnchor": 24
+                            }
+                        ]
+                    }
+                ],
+                "arrowReverseDegreeRanges": [
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    },
+                    {
+                        "startAngle": 50,
+                        "endAngle": 130
+                    }
+                ],
+                "arrowAnimationIntervalInfo": {
+                    "wingArrowFadeInDuration": 800,
+                    "wingArrowFadeOutDuration": 500,
+                    "wingArrowFlowDuration": 1500,
+                    "eachWingArrowDelay": 400,
+                    "twistArrowFlowDuration": 1200,
+                    "wingArrowAnimationStartNearRatio": 0.2,
+                    "wingArrowAnimationEndNearRatio": 0.8,
+                    "wingArrowAnimationStartFarRatio": 0,
+                    "wingArrowAnimationEndFarRatio": 0.5
+                },
+                "arrowLenCalParamDetail": {
+                    "animationTrackRange": 2,
+                    "arrowafterLengthBuffer": 3,
+                    "arrowInterval": 5,
+                    "nearArrowMinLength": 1,
+                    "farArrowMinLength": 1,
+                    "nearArrowSplitRatio": 0.3
+                }
+            }
+        },
+        "renderArrowConfigDetail": {
+            "landScape": {
+                "twistArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":2.4,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.6,\"gradientEndRatioAfterAnchorPoint\":0.4,\"tailFittleScale\":0.1},{\"level\":[1000],\"type\":1,\"width\":7,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.6,\"gradientEndRatioAfterAnchorPoint\":0.4,\"tailFittleScale\":0.1},{\"level\":[2500],\"type\":1,\"width\":10,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.6,\"gradientEndRatioAfterAnchorPoint\":0.4,\"tailFittleScale\":0.1}]",
+                "wingArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":3.2,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[1000],\"type\":1,\"width\":13,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[2000],\"type\":1,\"width\":20,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402}]"
+            },
+            "porTrait": {
+                "twistArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":2.4,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.6,\"gradientEndRatioAfterAnchorPoint\":0.4,\"tailFittleScale\":0.1},{\"level\":[1000],\"type\":1,\"width\":7,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.6,\"gradientEndRatioAfterAnchorPoint\":0.4,\"tailFittleScale\":0.1},{\"level\":[2500],\"type\":1,\"width\":10,\"headWidthRate\":1.0,\"headAngle\":50,\"hang\":0.0,\"height\":0.5,\"purfleWidthRatio\":0.42,\"tailArrowLengthRatio\":0.87,\"headFittleScale\":0.5,\"bodyInnerFittleScale\":0.25,\"bodyOuterFittleScale\":0.5,\"rotateStepRatio\":0.3,\"gradientStartRatioBeforeAnchorPoint\":0.6,\"gradientEndRatioAfterAnchorPoint\":0.4,\"tailFittleScale\":0.1}]",
+                "wingArrowRenderConfig": "[{\"level\":[500],\"type\":1,\"width\":3.2,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[1000],\"type\":1,\"width\":13,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402},{\"level\":[2000],\"type\":1,\"width\":20,\"headWidthRate\":1.0,\"headAngle\":60,\"hang\":0.0,\"height\":0.222,\"surfaceColor\":4034198269,\"wallColor\":2688124402}]"
+            }
+        }
+    },
+    "zoomLevelConfig": {
+        "landScape": {
+            "zoomInZoomLevel": 19.815,
+            "zoomInPitchAngle": 68.15,
+            "zoomOutZoomLevel": 17,
+            "zoomOutPitchAngle": 45,
+            "crossInZoomLevel": 18,
+            "crossOutZoomLevel": 18,
+            "sdRoadFadeZoomLevel": 18.1
+        },
+        "porTrait": {
+            "zoomInZoomLevel": 19.92,
+            "zoomInPitchAngle": 67.65,
+            "zoomOutZoomLevel": 17,
+            "zoomOutPitchAngle": 45,
+            "crossInZoomLevel": 18,
+            "crossOutZoomLevel": 18,
+            "sdRoadFadeZoomLevel": 18.1
+        }
+    },
+    "carLogoScaleCloud": {
+        "landScape": [
+            {
+                "elementType": 1,
+                "scaleInfos": [
+                    {
+                        "minLevel": 19.4,
+                        "maxLevel": 20,
+                        "minScale": 1,
+                        "maxScale": 1.6
+                    },
+                    {
+                        "minLevel": 3,
+                        "maxLevel": 19.4,
+                        "minScale": 1,
+                        "maxScale": 1
+                    }
+                ]
+            },
+            {
+                "elementType": 2,
+                "scaleInfos": [
+                    {
+                        "minLevel": 19.4,
+                        "maxLevel": 20,
+                        "minScale": 1,
+                        "maxScale": 1
+                    },
+                    {
+                        "minLevel": 3,
+                        "maxLevel": 19.4,
+                        "minScale": 1,
+                        "maxScale": 1
+                    }
+                ]
+            },
+            {
+                "elementType": 3,
+                "scaleInfos": [
+                    {
+                        "minLevel": 19.4,
+                        "maxLevel": 20,
+                        "minScale": 1,
+                        "maxScale": 1.3
+                    },
+                    {
+                        "minLevel": 3,
+                        "maxLevel": 19.4,
+                        "minScale": 1,
+                        "maxScale": 1
+                    }
+                ]
+            }
+        ],
+        "porTrait": [
+            {
+                "elementType": 1,
+                "scaleInfos": [
+                    {
+                        "minLevel": 19.4,
+                        "maxLevel": 20,
+                        "minScale": 1,
+                        "maxScale": 1.6
+                    },
+                    {
+                        "minLevel": 3,
+                        "maxLevel": 19.4,
+                        "minScale": 1,
+                        "maxScale": 1
+                    }
+                ]
+            },
+            {
+                "elementType": 2,
+                "scaleInfos": [
+                    {
+                        "minLevel": 19.4,
+                        "maxLevel": 20,
+                        "minScale": 1,
+                        "maxScale": 1
+                    },
+                    {
+                        "minLevel": 3,
+                        "maxLevel": 19.4,
+                        "minScale": 1,
+                        "maxScale": 1
+                    }
+                ]
+            },
+            {
+                "elementType": 3,
+                "scaleInfos": [
+                    {
+                        "minLevel": 19.4,
+                        "maxLevel": 20,
+                        "minScale": 1,
+                        "maxScale": 1.3
+                    },
+                    {
+                        "minLevel": 3,
+                        "maxLevel": 19.4,
+                        "minScale": 1,
+                        "maxScale": 1
+                    }
+                ]
+            }
+        ]
+    },
+    "rideZoomLevelConfig": {
+        "landScape": {
+            "zoomInZoomLevel": 19,
+            "zoomInPitchAngle": 60,
+            "zoomOutZoomLevel": 17,
+            "zoomOutPitchAngle": 0,
+            "crossInZoomLevel": 16.8,
+            "crossOutZoomLevel": 16.8,
+            "sdRoadFadeZoomLevel": 16.9
+        },
+        "porTrait": {
+            "zoomInZoomLevel": 19,
+            "zoomInPitchAngle": 60,
+            "zoomOutZoomLevel": 17,
+            "zoomOutPitchAngle": 0,
+            "crossInZoomLevel": 16.8,
+            "crossOutZoomLevel": 16.8,
+            "sdRoadFadeZoomLevel": 16.9
+        }
+    }
+}

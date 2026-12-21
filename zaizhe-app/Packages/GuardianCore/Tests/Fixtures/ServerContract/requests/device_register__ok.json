@@ -1,0 +1,10 @@
+{
+  "data" : {
+    "appVersion" : "1.0.0",
+    "model" : "iPhone15,2",
+    "pushEnv" : "sandbox",
+    "pushToken" : "push-token-fixture",
+    "systemVersion" : "17.0"
+  },
+  "token" : "session-token-placeholder"
+}

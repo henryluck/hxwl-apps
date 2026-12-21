@@ -1,0 +1,790 @@
+{
+  "businessTime": "固定假值（scripts/export_contract_fixtures.py FIXED_NOW_MS）",
+  "entries": [
+    {
+      "endpoint": "/api/v1/family/session",
+      "file": "family_session__ok.json",
+      "note": "Apple 登录（独立测试账号专为本夹具取完整包络；name 为客户端已拼接的字符串）",
+      "request": {
+        "data": {
+          "identityToken": "apple-identity-token-placeholder",
+          "name": "钱小霞"
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/bootstrap",
+      "file": "family_bootstrap__no_family.json",
+      "note": "未加入家庭：snapshot 为 null，entitlement.state=none",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "no_family"
+    },
+    {
+      "endpoint": "/api/v1/store/verify",
+      "file": "store_verify__ok.json",
+      "note": "验单 V2：ok=true；expiresAtMs/productId 不转发天枢",
+      "request": {
+        "data": {
+          "expiresAtMs": 1802592000000,
+          "productId": "guard.week",
+          "simulatesAskToBuyInSandbox": true,
+          "transactionId": "tx-fixture-parent"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/join",
+      "file": "family_join__no_subscription_9020.json",
+      "note": "未订阅加入 → 9020",
+      "request": {
+        "data": {
+          "code": "520131",
+          "role": "child"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "no_subscription_9020"
+    },
+    {
+      "endpoint": "/api/v1/family/create",
+      "file": "family_create__ok.json",
+      "note": "建家：创建者视角快照（含邀请码与默认「家」地点）",
+      "request": {
+        "data": {
+          "home": {
+            "lat": 31.23,
+            "lng": 121.47
+          },
+          "name": "幸福一家",
+          "role": "parent"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/bootstrap",
+      "file": "family_bootstrap__with_family.json",
+      "note": "已加入：完整快照 + active 权益 + pendingSos 空数组",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "with_family"
+    },
+    {
+      "endpoint": "/api/v1/family/lookup",
+      "file": "family_lookup__ok.json",
+      "note": "邀请码命中：家庭名与人数（登录前校验）",
+      "request": {
+        "data": {
+          "code": "520131"
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/lookup",
+      "file": "family_lookup__invalid_9023.json",
+      "note": "邀请码无效 → 9023",
+      "request": {
+        "data": {
+          "code": "000000"
+        }
+      },
+      "scenario": "invalid_9023"
+    },
+    {
+      "endpoint": "/api/v1/family/join",
+      "file": "family_join__ok.json",
+      "note": "凭码加入：加入者视角快照（邀请码不下发为空串）",
+      "request": {
+        "data": {
+          "code": "520131",
+          "role": "child"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/create",
+      "file": "family_create__already_in_family_9024.json",
+      "note": "已在家庭中再建家 → 9024",
+      "request": {
+        "data": {
+          "role": "child"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "already_in_family_9024"
+    },
+    {
+      "endpoint": "/api/v1/family/invite",
+      "file": "family_invite__forbidden_9025.json",
+      "note": "非创建者取邀请码 → 9025",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "forbidden_9025"
+    },
+    {
+      "endpoint": "/api/v1/feed/list",
+      "file": "feed_list__empty.json",
+      "note": "空态：items 与 pendingSos 均空数组",
+      "request": {
+        "data": {
+          "limit": 20
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "empty"
+    },
+    {
+      "endpoint": "/api/v1/family/invite",
+      "file": "family_invite__ok.json",
+      "note": "创建者取邀请码与人数",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/update",
+      "file": "family_update__ok.json",
+      "note": "改家庭名（1–12 字）",
+      "request": {
+        "data": {
+          "name": "幸福之家"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/inactivity",
+      "file": "family_inactivity__ok.json",
+      "note": "久未出门提醒设置（含关怀消息）",
+      "request": {
+        "data": {
+          "enabled": true,
+          "hours": 12,
+          "message": "记得出门走走，注意身体",
+          "sendMessage": true
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/members/me",
+      "file": "family_members_me__ok.json",
+      "note": "改我的称呼",
+      "request": {
+        "data": {
+          "displayName": "小华"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/location/report",
+      "file": "location_report__ok.json",
+      "note": "父母上报 4 点：accepted=4，围栏出→入各产生一条动态",
+      "request": {
+        "data": {
+          "points": [
+            {
+              "acc": 20,
+              "lat": 31.23,
+              "lng": 121.47,
+              "ts": 1799999880000
+            },
+            {
+              "acc": 25,
+              "lat": 31.3,
+              "lng": 121.6,
+              "ts": 1799999910000
+            },
+            {
+              "acc": 18,
+              "lat": 31.23,
+              "lng": 121.47,
+              "ts": 1799999940000
+            },
+            {
+              "acc": 18,
+              "lat": 31.23,
+              "lng": 121.47,
+              "ts": 1799999970000
+            }
+          ]
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/location/track",
+      "file": "location_track__ok.json",
+      "note": "父母成员今日轨迹：latest（placeName=家）、points、30 分钟分段",
+      "request": {
+        "data": {
+          "userId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/location/track",
+      "file": "location_track__not_parent_9028.json",
+      "note": "目标非父母成员 → 9028",
+      "request": {
+        "data": {
+          "userId": 2
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "not_parent_9028"
+    },
+    {
+      "endpoint": "/api/v1/family/join",
+      "file": "family_join__ok_with_latest.json",
+      "note": "父母成员加入：快照成员带最新位置 latest",
+      "request": {
+        "data": {
+          "code": "520131",
+          "role": "parent"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok_with_latest"
+    },
+    {
+      "endpoint": "/api/v1/location/track",
+      "file": "location_track__no_points.json",
+      "note": "无轨迹：latest 为 null、points/segments 空数组",
+      "request": {
+        "data": {
+          "userId": 3
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "no_points"
+    },
+    {
+      "endpoint": "/api/v1/family/members/remove",
+      "file": "family_members_remove__ok.json",
+      "note": "创建者移出成员：快照回到移出前的成员集合（移出者位置数据一并清除）",
+      "request": {
+        "data": {
+          "userId": 4
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/message/send",
+      "file": "message_send__greet.json",
+      "note": "子女发问候（kind=greet）",
+      "request": {
+        "data": {
+          "text": "爸妈我今天一切都好",
+          "toUserId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "greet"
+    },
+    {
+      "endpoint": "/api/v1/message/reply",
+      "file": "message_reply__ok.json",
+      "note": "收件人回复问候（canReply=true）",
+      "request": {
+        "data": {
+          "messageId": 1,
+          "text": "好棒，注意休息"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/message/send",
+      "file": "message_send__peace.json",
+      "note": "父母发报平安（kind=peace）",
+      "request": {
+        "data": {
+          "text": "我出门买菜啦",
+          "toUserId": 2
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "peace"
+    },
+    {
+      "endpoint": "/api/v1/message/send",
+      "file": "message_send__not_member_9028.json",
+      "note": "目标不在家庭 → 9028",
+      "request": {
+        "data": {
+          "text": "你好",
+          "toUserId": 999
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "not_member_9028"
+    },
+    {
+      "endpoint": "/api/v1/sos/send",
+      "file": "sos_send__with_location.json",
+      "note": "带位置发起：lat/lng/acc/locationAt 有值",
+      "request": {
+        "data": {
+          "acc": 15,
+          "lat": 31.23,
+          "lng": 121.47,
+          "ts": 1799999990000
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "with_location"
+    },
+    {
+      "endpoint": "/api/v1/sos/send",
+      "file": "sos_send__no_location.json",
+      "note": "无位置发起：lat/lng/acc 三键仍下发、值为 null（R-iOS-11）",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "no_location"
+    },
+    {
+      "endpoint": "/api/v1/sos/send",
+      "file": "sos_send__not_parent_9028.json",
+      "note": "子女发起 SOS → 9028",
+      "request": {
+        "data": {
+          "lat": 31.23,
+          "lng": 121.47
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "not_parent_9028"
+    },
+    {
+      "endpoint": "/api/v1/sos/respond",
+      "file": "sos_respond__ok.json",
+      "note": "响应求助：state=responded、responderName",
+      "request": {
+        "data": {
+          "sosId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/sos/respond",
+      "file": "sos_respond__not_pending_9027.json",
+      "note": "第二个非发起人重复响应 → 9027",
+      "request": {
+        "data": {
+          "sosId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "not_pending_9027"
+    },
+    {
+      "endpoint": "/api/v1/sos/get",
+      "file": "sos_get__responded.json",
+      "note": "查看已响应的求助",
+      "request": {
+        "data": {
+          "sosId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "responded"
+    },
+    {
+      "endpoint": "/api/v1/sos/get",
+      "file": "sos_get__pending.json",
+      "note": "查看待响应求助：canRespond=true、isSelf=false",
+      "request": {
+        "data": {
+          "sosId": 2
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "pending"
+    },
+    {
+      "endpoint": "/api/v1/feed/list",
+      "file": "feed_list__with_data.json",
+      "note": "待响应 SOS 置顶 + 问候/报平安/进出地点动态",
+      "request": {
+        "data": {
+          "limit": 20
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "with_data"
+    },
+    {
+      "endpoint": "/api/v1/activity/stats",
+      "file": "activity_stats__ok.json",
+      "note": "父母近 7 天概况：greetSent 统计收到的问候、greetReplied 有值",
+      "request": {
+        "data": {
+          "userId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/activity/stats",
+      "file": "activity_stats__no_greet.json",
+      "note": "从没收到过问候：greetReplied 为 null",
+      "request": {
+        "data": {
+          "userId": 3
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "no_greet"
+    },
+    {
+      "endpoint": "/api/v1/activity/stats",
+      "file": "activity_stats__not_parent_9028.json",
+      "note": "目标非父母成员 → 9028",
+      "request": {
+        "data": {
+          "userId": 2
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "not_parent_9028"
+    },
+    {
+      "endpoint": "/api/v1/activity/history",
+      "file": "activity_history__ok.json",
+      "note": "历史动态按北京时间分日分组（label=今天）",
+      "request": {
+        "data": {
+          "limit": 50
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/activity/history",
+      "file": "activity_history__type_filter.json",
+      "note": "types 筛选：只留 sos 条目",
+      "request": {
+        "data": {
+          "types": [
+            "sos"
+          ]
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "type_filter"
+    },
+    {
+      "endpoint": "/api/v1/family/log",
+      "file": "family_log__ok.json",
+      "note": "家庭消息倒序分页（建家/加入/改名/提醒变动）",
+      "request": {
+        "data": {
+          "limit": 10
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/places/save",
+      "file": "family_places_save__new_place.json",
+      "note": "新建地点（创建者，订阅）",
+      "request": {
+        "data": {
+          "address": "人民公园东门",
+          "lat": 31.24,
+          "lng": 121.48,
+          "name": "公园",
+          "radius": 300
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "new_place"
+    },
+    {
+      "endpoint": "/api/v1/family/places/save",
+      "file": "family_places_save__edit_home.json",
+      "note": "编辑「家」：名称不可改，只改位置/地址/半径",
+      "request": {
+        "data": {
+          "address": "幸福小区 3 号楼",
+          "id": 1,
+          "lat": 31.23,
+          "lng": 121.47,
+          "radius": 200
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "edit_home"
+    },
+    {
+      "endpoint": "/api/v1/family/places/delete",
+      "file": "family_places_delete__ok.json",
+      "note": "删除地点（「家」不可删）",
+      "request": {
+        "data": {
+          "id": 2
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/device/register",
+      "file": "device_register__ok.json",
+      "note": "登记推送令牌：result 为 null",
+      "request": {
+        "data": {
+          "appVersion": "1.0.0",
+          "model": "iPhone15,2",
+          "pushEnv": "sandbox",
+          "pushToken": "token-redacted-placeholder",
+          "systemVersion": "17.0"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/session/start",
+      "file": "session_start__ok.json",
+      "note": "天枢登录（替身返回空 data；SessionStartResult 全可选字段）",
+      "request": {
+        "data": {}
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/device/union",
+      "file": "device_union__ok.json",
+      "note": "数盟 CDID 上报（数组载荷）",
+      "request": {
+        "data": [
+          {
+            "key": "digital_union_id",
+            "val": "fixture-cdid"
+          }
+        ]
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/action/report",
+      "file": "action_report__ok.json",
+      "note": "关键行为回传（value 强转 int）",
+      "request": {
+        "data": {
+          "code": 1,
+          "value": 3
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/install/attribute",
+      "file": "install_attribute__ok.json",
+      "note": "安装归因（服务端补 oceanengineAttr/newAttribution/installTime）",
+      "request": {
+        "data": {
+          "idfv": "fixture-idfv-0000",
+          "isSimCardReady": true,
+          "isVpn": false,
+          "riskExtras": {
+            "sim": true,
+            "vpn": false
+          }
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/store/catalog",
+      "file": "store_catalog__ok.json",
+      "note": "商品列表（替身返回空 data）",
+      "request": {
+        "data": {
+          "commodityProperty": "TYPE_AUTO_RENEWAL"
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/store/order",
+      "file": "store_order__ok.json",
+      "note": "创建订单（commoditNum 为天枢约定拼写）",
+      "request": {
+        "data": {
+          "commoditNum": "1",
+          "commodityId": "guard.week",
+          "identifier": 1,
+          "type": 3
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/store/state",
+      "file": "store_state__ok.json",
+      "note": "支付状态上报（服务端补 platform=apple）",
+      "request": {
+        "data": {
+          "orderId": "fixture-order",
+          "orderState": "PAY_SUCCESS"
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/store/restore",
+      "file": "store_restore__ok.json",
+      "note": "恢复购买（权益字段处理同验单，不转发天枢）",
+      "request": {
+        "data": {
+          "environment": "Sandbox",
+          "expiresAtMs": 1802592000000,
+          "orderInfoList": [
+            {
+              "originTransactionId": "tx-fixture-origin",
+              "transactionId": "tx-fixture-restore"
+            }
+          ],
+          "originalTransactionId": "tx-fixture-origin",
+          "productId": "guard.week"
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/telemetry/event",
+      "file": "telemetry_event__ok.json",
+      "note": "神策事件",
+      "request": {
+        "data": {
+          "eventName": "app_start",
+          "params": {
+            "from": "cold"
+          }
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/telemetry/profile",
+      "file": "telemetry_profile__ok.json",
+      "note": "神策用户属性",
+      "request": {
+        "data": {
+          "create": true,
+          "params": {
+            "city": "上海"
+          }
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/telemetry/event/batch",
+      "file": "telemetry_event_batch__ok.json",
+      "note": "神策批量事件（线格式）",
+      "request": {
+        "data": {
+          "sensorList": [
+            {
+              "eventName": "app_start",
+              "offset": 0,
+              "params": {}
+            }
+          ]
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/support/feedback",
+      "file": "support_feedback__ok.json",
+      "note": "意见反馈：fields 动态键值，返回自增 id",
+      "request": {
+        "data": {
+          "fields": {
+            "content": "希望支持夜间模式",
+            "type": "suggestion"
+          }
+        }
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/leave",
+      "file": "family_leave__ok.json",
+      "note": "退出家庭：result 为 null",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/account/delete",
+      "file": "family_account_delete__ok.json",
+      "note": "注销账号：result 为 null",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "ok"
+    },
+    {
+      "endpoint": "/api/v1/family/bootstrap",
+      "file": "family_bootstrap__decrypt_failed_9001.json",
+      "note": "请求体不可解密 → 9001",
+      "request": null,
+      "scenario": "decrypt_failed_9001"
+    },
+    {
+      "endpoint": "/api/v1/family/bootstrap",
+      "file": "family_bootstrap__unauthenticated_9021.json",
+      "note": "无效会话令牌 → 9021",
+      "request": {
+        "data": {},
+        "token": "session-token-placeholder"
+      },
+      "scenario": "unauthenticated_9021"
+    }
+  ],
+  "envelope": "明文包络 {ok, code, message, result}（ENCRYPT_RESPONSES=false）",
+  "tokens": "令牌 / identityToken / JWT 字段均为固定占位串"
+}

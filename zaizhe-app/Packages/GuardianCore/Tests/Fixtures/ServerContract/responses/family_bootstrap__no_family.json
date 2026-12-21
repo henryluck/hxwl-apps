@@ -1,0 +1,20 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "entitlement": {
+      "expiresAt": 0,
+      "productId": "",
+      "state": "none"
+    },
+    "pendingSos": [],
+    "snapshot": null,
+    "user": {
+      "createdAt": 1800000000000,
+      "displayName": "李小华",
+      "id": 2,
+      "phone": ""
+    }
+  }
+}

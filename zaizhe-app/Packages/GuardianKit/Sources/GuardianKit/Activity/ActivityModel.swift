@@ -1,0 +1,213 @@
+import Capabilities
+import Combine
+import GuardianCore
+import Foundation
+
+/// 动态页模型（Task 39；原型 child.html `activity` 入口）：
+/// 顶部父母切换 + 近 7 天概况（activity/stats → StatsText）+ 待响应 SOS 横幅（feed/list）
+/// + 按日明细（activity/history 分页 before 游标 + types 筛选）。
+/// 锁态（activityWeek/activityHistory 未解锁）不发起对应请求——页面用 LockBlockView 包区块，
+/// 模型侧同样把门（与 HomeFeedModel 同口径）。
+@MainActor
+public final class ActivityModel: ObservableObject {
+
+    /// 服务端 activity/history 默认分页大小（app/family/feed.py HISTORY_LIMIT）
+    public static let pageSize = 50
+
+    @Published public private(set) var selectedParentId: Int?
+    @Published public private(set) var stats: StatsResult?
+    @Published public private(set) var pendingSosItems: [FeedItem] = []
+    /// 已载入的历史条目（跨页平铺；分组在渲染侧由 `TimeText.dayKey` 现算——
+    /// 与服务端 `_day_label` 同口径（-b6.md），避免给 HistoryGroup 补公开构造）
+    @Published public private(set) var items: [FeedItem] = []
+    @Published public private(set) var filter: HistoryFilter = .all
+    @Published public private(set) var hasMore = false
+    @Published public private(set) var loadingMore = false
+    @Published public private(set) var loadFailed = false
+
+    /// 刷新代际号（修复轮 I-1）：父母 / 筛选切换时 +1；在途请求写回 `@Published` 前校验，
+    /// 过代际的响应（含失败）直接丢弃——晚到的旧请求不得覆盖新选择的数据。
+    /// 父母 / 筛选变化必然伴随 generation 变化，故校验代际即等价校验「发起时的选择仍有效」。
+    private var generation = 0
+    /// 在途任务句柄：切换时取消（取消不计失败——HistoryCompose/HomeFeedModel 同口径）。
+    /// `.task` / `.refreshable` / 回前台 / 解锁回填走的 `refresh()` 不持句柄，靠代际校验作废写回。
+    private var refreshTask: Task<Void, Never>?
+    private var loadMoreTask: Task<Void, Never>?
+
+    private let familyService: FamilyService
+    private let entitlement: any EntitlementReading
+    private let session: SessionStore
+
+    public init(familyService: FamilyService, entitlement: any EntitlementReading,
+                session: SessionStore) {
+        self.familyService = familyService
+        self.entitlement = entitlement
+        self.session = session
+    }
+
+    // MARK: 成员选择（原型 journalScope：非本人父母成员）
+
+    public var parentChoices: [Member] {
+        guard let snapshot = session.snapshot else { return [] }
+        return SnapshotQueries.parentMembers(in: snapshot).filter { !$0.isSelf }
+    }
+
+    public var selectedParent: Member? {
+        guard let selectedParentId else { return parentChoices.first }
+        return parentChoices.first(where: { $0.userId == selectedParentId })
+    }
+
+    public func selectParent(_ userId: Int) {
+        guard selectedParentId != userId else { return }
+        selectedParentId = userId
+        startRefresh()
+    }
+
+    // MARK: 分组（渲染侧现算；标签「今天/昨天/M月d日」与服务端同口径）
+
+    /// 按日分组（items 已是倒序；dayLabel 用 TimeText——-b6.md「与服务端 feed.py::_day_label 同口径」）
+    public func groupedItems(now: Millis) -> [(key: String, label: String, items: [FeedItem])] {
+        var out: [(key: String, label: String, items: [FeedItem])] = []
+        for item in items {
+            let key = TimeText.dayKey(item.updatedAt)
+            if var last = out.last, last.key == key {
+                last.items.append(item)
+                out[out.count - 1] = last
+            } else {
+                out.append((key, TimeText.dayLabel(dayKey: key, now: now), [item]))
+            }
+        }
+        return out
+    }
+
+    // MARK: 刷新
+
+    /// 全量刷新（视图入口：首现 / 下拉 / 回前台 / 解锁回填）：发起时捕获当前代际快照，
+    /// 被父母 / 筛选切换打断时写回自动作废。
+    public func refresh() async {
+        await refresh(generation: generation)
+    }
+
+    /// 切换父母 / 筛选后的刷新入口（I-1）：代际 +1 使在途写回作废、取消两个在途任务
+    /// （取消不计失败、不置 loadFailed），再发起全量刷新。
+    private func startRefresh() {
+        generation += 1
+        refreshTask?.cancel()
+        loadMoreTask?.cancel()
+        refreshTask = nil
+        loadMoreTask = nil
+        loadingMore = false
+        // 切换窗口内 items 还是旧父母的列表：置 false 挡住旧列表尾部 onAppear 触发的
+        // 翻页（否则会以「新父母 + 旧尾游标」发请求，新旧条目短暂混列，reset 落地自愈）。
+        // hasMore 无 UI 消费者（唯一读点是 loadMoreIfNeeded 的 guard），reset 成功按新页重算。
+        hasMore = false
+        refreshTask = Task { await refresh(generation: generation) }
+    }
+
+    /// 全量刷新：stats + feedList（待响应横幅）+ history 第一页。类型筛选变化也走这里（重置分页）。
+    private func refresh(generation gen: Int) async {
+        guard let parent = selectedParent else { return }
+        let weekLocked = LockPolicy.isLocked(.activityWeek, status: entitlement.status)
+        let historyLocked = LockPolicy.isLocked(.activityHistory, status: entitlement.status)
+        async let pendingTask: Void = loadPendingSos(generation: gen)
+        if !weekLocked {
+            let fresh = try? await familyService.activityStats(userId: parent.userId)
+            // 过代际时提前 return 是有意依赖 async-let 的作用域取消：跳过末尾的
+            // `await pendingTask` 会让未完成的横幅请求随作用域取消，走 loadPendingSos
+            // 的「失败保留旧值」路径（M-2）——旧父母的横幅得以保留，不被新代际清写。
+            guard gen == generation else { return }   // 过代际：不写任何状态（I-1）
+            stats = fresh
+        }
+        if !historyLocked {
+            await loadHistoryPage(reset: true, generation: gen)
+        }
+        await pendingTask
+    }
+
+    /// 待响应 SOS（feed/list limit 100 → 过滤所选父母）。
+    /// 失败（含取消）保留旧值不清空——瞬时失败不该把待响应横幅藏掉（修复轮 M-2）。
+    private func loadPendingSos(generation gen: Int) async {
+        guard let parent = selectedParent else { return }
+        if let result = try? await familyService.feedList(limit: 100) {
+            guard gen == generation else { return }   // 过代际：不写任何状态（I-1）
+            let merged = FeedMerge.home(items: result.items, pendingSosIds: result.pendingSos)
+            pendingSosItems = merged.items.filter {
+                $0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending"
+                    && $0.whoId == parent.userId
+            }
+        }
+    }
+
+    private func loadHistoryPage(reset: Bool, generation gen: Int) async {
+        guard let parent = selectedParent else { return }
+        let before: Int64? = reset ? nil : nextBefore()
+        do {
+            let result = try await familyService.activityHistory(
+                userId: parent.userId, types: filter.serverTypes,
+                before: before, limit: Self.pageSize)
+            guard gen == generation else { return }   // 过代际：响应作废，不写任何状态（I-1）
+            let page = result.groups.flatMap { $0.items }
+            // 追加按 id 去重（同一游标边界重复返回时不再入列）
+            var seen = Set(reset ? [] : items.map(\.id))
+            let fresh = page.filter { seen.insert($0.id).inserted }
+            items = reset ? page : items + fresh
+            hasMore = page.count >= Self.pageSize
+            loadFailed = false
+        } catch is CancellationError {
+            return   // 取消不计失败：保留旧列表与空态（HomeFeedModel 同口径）
+        } catch let error as URLError where error.code == .cancelled {
+            return   // 任务被取消时 URLSession 抛 URLError.cancelled，同口径不计失败
+        } catch {
+            guard gen == generation else { return }   // 过代际的失败也不写（I-1）
+            if reset { items = [] }
+            loadFailed = true
+        }
+    }
+
+    /// 下一页游标（严格小于最后一个已载条目的 updatedAt；服务端 feed.py 口径）。
+    private func nextBefore() -> Int64? {
+        items.last?.updatedAt
+    }
+
+    /// 滚动到底部附近的条目回调 → 加载下一页（句柄存 `loadMoreTask`，切换时可取消；
+    /// 与切换引发的 `refresh(reset: true)` 互斥：取消 + 代际校验保证旧筛选的翻页
+    /// 响应不会在重置之后追加进来）。
+    public func loadMoreIfNeeded(current: FeedItem) async {
+        guard hasMore, !loadingMore else { return }
+        guard let index = items.firstIndex(where: { $0.id == current.id }),
+              index >= items.count - 5 else { return }
+        loadingMore = true
+        let gen = generation
+        loadMoreTask = Task {
+            defer { loadingMore = false }
+            await loadHistoryPage(reset: false, generation: gen)
+        }
+        await loadMoreTask?.value
+    }
+
+    public func setFilter(_ newFilter: HistoryFilter) {
+        guard newFilter != filter else { return }
+        filter = newFilter
+        startRefresh()
+    }
+
+    /// 列表渲染辅助：久未出门条目的补充行（附录 A；现算——翻页后自动更新）。
+    public func outingNote(for item: FeedItem) -> String? {
+        InactivityOutingNote.supplement(for: item, in: items)
+    }
+}
+
+/// 「查看地点」上下文（spec 附录 A）：快照 places 按 placeId 取坐标；
+/// placeId 未知/已删或服务端未带坐标 → lat/lng nil，PlaceCardSheet/MapViews 画「位置待设置」占位。
+public struct PlaceCardContext: Equatable {
+    public let name: String
+    public let latitude: Double?
+    public let longitude: Double?
+    public let radiusMeters: Int?
+    public init(name: String, latitude: Double?, longitude: Double?, radiusMeters: Int?) {
+        self.name = name
+        self.latitude = latitude
+        self.longitude = longitude
+        self.radiusMeters = radiusMeters
+    }
+}

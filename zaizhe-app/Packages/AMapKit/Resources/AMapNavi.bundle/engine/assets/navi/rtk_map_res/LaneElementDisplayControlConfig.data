@@ -1,0 +1,26 @@
+{
+  "elementDisplayLevel": [
+    
+     {
+      "mainKey": 71017,
+      "subKey": 8,
+      "minZoom": 18.6
+    },
+     {
+      "mainKey": 71017,
+      "subKey": 17,
+      "minZoom": 18.6
+    },
+     {
+      "mainKey": 71017,
+      "subKey": 15,
+      "minZoom": 18.6
+    },
+     {
+      "mainKey": 71014,
+      "subKey": 3,
+      "minZoom": 18.6
+    }
+  ] 
+}
+

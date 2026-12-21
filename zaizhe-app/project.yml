@@ -1,0 +1,260 @@
+name: Zaizhe
+options:
+  bundleIdPrefix: com.hxwl
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  GuardianCore:
+    path: Packages/GuardianCore
+  CoreKit:
+    path: Packages/CoreKit
+  Capabilities:
+    path: Packages/Capabilities
+  GuardianKit:
+    path: Packages/GuardianKit
+  AMapKit:
+    path: Packages/AMapKit
+  AMapUI:
+    path: Packages/AMapUI
+  AdsJuliang:
+    path: Packages/Integrations/AdsJuliang
+  AdsGDT:
+    path: Packages/Integrations/AdsGDT
+  RiskShumeng:
+    path: Packages/Integrations/RiskShumeng
+targets:
+  Zaizhe:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - Sources
+      - path: Resources/spec.json
+      # 本机真实值（git 忽略；文件存在时才进包，启动时由 AppSpec 深合并覆盖 spec.json，
+      # 见 README「本地联调」与 docs/launch-checklist.md「发版注入」）
+      - path: Resources/spec.local.json
+        optional: true
+      - path: Resources/Assets.xcassets
+      - path: Resources/PrivacyInfo.xcprivacy
+      # App 内协议页正文（folder reference：整目录原样拷进主包 Legal/ 子目录，
+      # LegalPageSheet 用 Bundle.main.url(forResource:withExtension:subdirectory:"Legal") 读；
+      # 正式法律文本上线前替换这两个 .md，见 docs/launch-checklist.md）
+      - path: Resources/Legal
+        type: folder
+      # 高德 SDK 按 [NSBundle mainBundle] 相对路径取 "AMap.bundle/..."，资源必须落主包根
+      # （SPM 不挂 target resources，见 Packages/AMapKit/Package.swift 头注释）
+      - path: Packages/AMapKit/Resources
+        buildPhase: resources
+      # StoreKit 本地测试配置：模拟器 Product.products(for:) 只认这个文件；缺失 → 商品空
+      - Products.storekit
+    # Release 归档自动拆 du 存根壳：链接静态归档形态 framework 时 Xcode 会生成存根
+    # dylib 嵌入 Frameworks/（UUID 每次变、无 dSYM）→ ASC 上传校验必拒。主二进制无
+    # load command 引用它，删除零影响。Debug 保留。rm 被拦时静默 exit 0 → 删完必须回验。
+    # （参考工程盘点 §1 口径移植；scripts/release-check.sh 构建后二次复验。）
+    # ⚠️ Xcode 26（SwiftBuild）实测：SPM 隐式「拷贝包框架」任务跑在全部显式 build phase
+    # 之后——本脚本拆完存根后 Copy 仍可能重建（增量构建时 Copy 幂等，口径成立）。
+    # 可靠的拆除点是 scheme 的 build/archive postAction（见文件尾 schemes 段）。
+    postBuildScripts:
+      - name: Strip du stub framework (Release archive only)
+        script: |
+          if [ "$CONFIGURATION" = "Release" ]; then
+            STUB="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/du.framework"
+            if [ -d "$STUB" ]; then
+              rm -rf "$STUB"
+              if [ -d "$STUB" ]; then
+                echo "⚠️ Release: du.framework 存根未拆掉（${STUB}）——此包 ASC 会索要 dSYM，请先手动拆壳再上传"
+              else
+                echo "🧹 Release: removed du.framework stub (ASC dSYM 雷)"
+              fi
+            fi
+          fi
+    dependencies:
+      # 壳层组合根依赖全部包（契约 §3：Zaizhe 是唯一知道 AMapUI 与 Integrations 的地方；
+      # 缺此段时 SPM 不构建 AdsGDT，-force_load $(BUILT_PRODUCTS_DIR)/libGDTActionSDK.a
+      # 的输入文件不存在 → 链接期报 Build input file cannot be found）
+      - package: GuardianCore
+      - package: CoreKit
+      - package: Capabilities
+      - package: GuardianKit
+      - package: AMapKit
+      - package: AMapUI
+      - package: AdsJuliang
+      - package: AdsGDT
+      - package: RiskShumeng
+    entitlements:
+      path: Zaizhe.entitlements
+      # ⚠️ 三键必须以 properties 内联：只写 path 不写 properties 时，xcodegen 2.46 每次
+      # generate 都会把该文件重写成空 <dict/>（Task 21 实测，预写内容被覆盖）。
+      # properties 方式生成内容确定，文件随 git 提交。
+      properties:
+        com.apple.developer.applesignin: [Default]
+        aps-environment: development
+        com.apple.developer.usernotifications.time-sensitive: true
+    info:
+      path: Zaizhe-Info.plist
+      properties:
+        CFBundleDisplayName: "在这儿吗"
+        # CFBundleName 必须显式写死（xcodegen 默认 $(PRODUCT_NAME)，产物名已 ASCII 化）
+        CFBundleName: "Zaizhe"
+        NSCameraUsageDescription: "扫码加入家庭时需要使用相机扫描邀请二维码"
+        NSPhotoLibraryAddUsageDescription: "保存邀请二维码图片到你的相册"
+        NSLocationWhenInUseUsageDescription: "用于查看你所在的位置，并向家人共享位置与今日轨迹。详见隐私政策。"
+        NSLocationAlwaysAndWhenInUseUsageDescription: "开启后，即使 App 在后台也能持续向家人共享你的位置，便于家人及时了解你的动向。详见隐私政策。"
+        # ATT 文案（巨量/广点通归因 SDK 采 IDFA 需授权后 enableIdfa）
+        NSUserTrackingUsageDescription: "为了向你提供更合适的内容与服务，是否允许使用广告标识符？拒绝不影响正常使用"
+        UIBackgroundModes: [location, remote-notification]
+        NSAppTransportSecurity:
+          # 数盟 SDK 要求放开 ATS（文档 8.3）；不得再加 NSAllowsLocalNetworking——
+          # 与 ArbitraryLoads 并存会收窄语义，数盟明文 HTTP 端点全发不出（参考工程真机定案）
+          NSAllowsArbitraryLoads: true
+        # 归因风控字段 isInstalledWeChat 需微信 scheme 探测白名单（文档 8.4.1）
+        LSApplicationQueriesSchemes: [weixin]
+        # 短 scheme + 包名 scheme（巨量 deeplink 规范：scheme = 包名，透传 clickid）
+        CFBundleURLTypes:
+          - CFBundleURLName: com.hxwl.zaizem
+            CFBundleURLSchemes: [zaizhema]
+          - CFBundleURLName: com.hxwl.zaizem.oceanengine
+            CFBundleURLSchemes: [com.hxwl.zaizem]
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIUserInterfaceStyle: Light
+        # 版本键必须引用变量：xcodegen 重生成会重写 plist，缺这对键退回字面量 1.0/1 → ASC 90186/90062
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hxwl.zaizem
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        # 模块名与产物名解耦（hosted 单测 @testable import Zaizhe 的前提）
+        PRODUCT_MODULE_NAME: Zaizhe
+        # Xcode active-arch 误判会编出 x86_64 切片（AMapSDKs.a 仅 arm64，链接必挂）
+        ARCHS: arm64
+        SWIFT_ENABLE_EXPLICIT_MODULES: "NO"
+        # 链接口径：-ObjC 全局强载（高德静态库需要）；-force_load GDT（其文档要求）。
+        # ⚠️ AMapSDKs.a 已预先删除 MAMapKit 成员，否则 -ObjC 下 MAMapKit×NaviKit 2727 重复符号
+        #    （见 Packages/AMapKit/SDK-BINARIES.md「2026-11-26 追记」与 docs/SDK-BINARIES.md）。
+        # ⚠️ AVFoundation / AudioToolbox 显式链接（Task 25）：AMapNaviKit 引用
+        #    _AVAudioSessionCategory*（AVFoundation）与 _AudioQueue*（AudioToolbox）符号；
+        #    本仓库无任何 `import AVFoundation`（参考工程靠壳层 4 处 import 的 autolink 恰好
+        #    带上），普通 build 靠 AMapSDKs.a 其余成员的 autolink 侥幸解析，build-for-testing
+        #    的链接序列变了就报 undefined symbols。显式声明后两种动作都成立。
+        OTHER_LDFLAGS: "$(inherited) -force_load $(BUILT_PRODUCTS_DIR)/libGDTActionSDK.a -ObjC -framework AVFoundation -framework AudioToolbox"
+        TARGETED_DEVICE_FAMILY: 1
+        SWIFT_VERSION: "5.9"
+        # ⚠️ 版本号真相源：本文件 MARKETING_VERSION/CURRENT_PROJECT_VERSION 与 spec.json
+        #    identity.version/build 两处同步（CURRENT_PROJECT_VERSION 必须字符串）。
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 真实签名团队 ID 上线前由用户填入此处（占位留空）；本地构建用
+        # CODE_SIGNING_ALLOWED=NO（scripts/build.sh 已带），模拟器不签名可编译。
+        DEVELOPMENT_TEAM: ""
+      configs:
+        # xcodegen 生成的主 App target 不带 SWIFT_ACTIVE_COMPILATION_CONDITIONS，
+        # Sources/ 的 #if DEBUG 恒为假；必须放 configs.Debug 而非 base（base 会带进 Release）
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
+          ENABLE_TESTABILITY: "YES"
+
+  ZaizheTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - Tests
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Zaizhe.app/Zaizhe"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        SWIFT_ENABLE_EXPLICIT_MODULES: "NO"
+        ARCHS: arm64
+    dependencies:
+      - target: Zaizhe
+      # ⚠️ 不声明 AMapKit / AMapUI：静态库传递依赖会令 SwiftPM 为测试靶产出动态 dylib，
+      #    高德 ObjC 符号无法自解（undefined symbols，参考工程同坑同注）。地图相关纯逻辑
+      #    下沉 GuardianCore / Capabilities 才可测。
+      - package: GuardianCore
+      - package: CoreKit
+      - package: Capabilities
+      - package: GuardianKit
+
+  ZaizheUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - UITests
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        # xcodegen 对 ui-testing target 不落这三个默认：缺 Info.plist 无法签名等
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_NAME: "$(TARGET_NAME)"
+    dependencies:
+      - target: Zaizhe
+
+schemes:
+  Zaizhe:
+    build:
+      targets:
+        Zaizhe: all
+      # Xcode 26（SwiftBuild）下 SPM 隐式「拷贝包框架」任务跑在全部显式 build phase 之后
+      # （本机实测，Task 44：target 级 postBuildScript 拆完存根后 Copy 仍会重建）；
+      # build postAction 在全部构建任务收尾后执行，是产物层唯一可靠的拆除点——
+      # scripts/release-check.sh 的「产物无 du.framework」断言依赖它。Debug 不动。
+      postActions:
+        - name: Strip du stub framework (Release archive only)
+          settingsTarget: Zaizhe
+          script: |
+            if [ "$CONFIGURATION" = "Release" ]; then
+              STUB="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/du.framework"
+              if [ -d "$STUB" ]; then
+                rm -rf "$STUB"
+                if [ -d "$STUB" ]; then
+                  echo "⚠️ Release: du.framework 存根未拆掉（${STUB}）——此包 ASC 会索要 dSYM，请先手动拆壳再上传"
+                else
+                  echo "🧹 Release: removed du.framework stub (ASC dSYM 雷)"
+                fi
+              fi
+            fi
+    run:
+      config: Debug
+      # 键名必须是 storeKitConfiguration——xcodegen 2.46 不认 storeKitConfigurationFile，
+      # 写错不报错但静默忽略（参考工程实测）
+      storeKitConfiguration: Products.storekit
+    test:
+      config: Debug
+      targets:
+        - ZaizheTests
+        - ZaizheUITests
+      # test plan 而非 targets：StoreKit 本地配置只能挂 test plan 的 defaultOptions
+      testPlans:
+        - path: Zaizhe.xctestplan
+          defaultPlan: true
+        # Task 48 截图导览计划（scripts/snap-screens.sh 用 -testPlan ZaizheScreens 单独跑
+        # ScreenshotTourUITests；默认计划仍是 Zaizhe，对本类 skip，用例数不变）
+        - path: ZaizheScreens.xctestplan
+    archive:
+      config: Release
+      # 归档 postAction（Xcode 提供 ARCHIVE_PATH = .xcarchive 路径）：归档流程里 SPM 隐式
+      # Copy 同样在显式 phase 之后执行，存根会留在归档产物——上传 ASC 前在这里拆除。
+      # 本机无签名证书无法实测 archive（release-check.sh 用 build 口径验证同一逻辑）。
+      postActions:
+        - name: Strip du stub framework from archive (ASC dSYM 雷)
+          script: |
+            if [ -n "${ARCHIVE_PATH:-}" ] && [ -d "$ARCHIVE_PATH" ]; then
+              STUB="$ARCHIVE_PATH/Products/Applications/Zaizhe.app/Frameworks/du.framework"
+              if [ -d "$STUB" ]; then
+                rm -rf "$STUB"
+                if [ -d "$STUB" ]; then
+                  echo "⚠️ Archive: du.framework 存根未拆掉（${STUB}）——上传 ASC 前手动拆壳"
+                else
+                  echo "🧹 Archive: removed du.framework stub (ASC dSYM 雷)"
+                fi
+              fi
+            fi

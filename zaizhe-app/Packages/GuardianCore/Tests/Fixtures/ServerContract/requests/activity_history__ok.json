@@ -1,0 +1,10 @@
+{
+  "data" : {
+    "limit" : 50,
+    "types" : [
+      "greet",
+      "peace"
+    ]
+  },
+  "token" : "session-token-placeholder"
+}

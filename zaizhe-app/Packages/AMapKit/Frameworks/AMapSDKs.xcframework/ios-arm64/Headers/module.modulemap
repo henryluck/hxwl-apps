@@ -1,0 +1,20 @@
+module AMapFoundationKit {
+  umbrella header "AMapFoundationKit/AMapFoundationKit.h"
+  export *
+  module * { export * }
+}
+module MAMapKit {
+  umbrella header "MAMapKit/MAMapKit.h"
+  export *
+  module * { export * }
+}
+module AMapSearchKit {
+  umbrella header "AMapSearchKit/AMapSearchKit.h"
+  export *
+  module * { export * }
+}
+module AMapNaviKit {
+  umbrella header "AMapNaviKit/AMapNaviKit.h"
+  export *
+  module * { export * }
+}

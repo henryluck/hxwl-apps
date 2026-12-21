@@ -1,0 +1,9 @@
+{
+  "data" : {
+    "enabled" : true,
+    "hours" : 12,
+    "message" : "记得出门走走，注意身体",
+    "sendMessage" : true
+  },
+  "token" : "session-token-placeholder"
+}

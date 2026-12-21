@@ -1,0 +1,10 @@
+{
+  "data" : {
+    "home" : {
+      "lat" : 31.23,
+      "lng" : 121.47
+    },
+    "role" : "parent"
+  },
+  "token" : "session-token-placeholder"
+}

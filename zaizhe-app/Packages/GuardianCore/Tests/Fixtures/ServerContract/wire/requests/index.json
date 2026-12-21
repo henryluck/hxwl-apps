@@ -1,0 +1,70 @@
+{
+  "aes" : {
+    "iv" : "abcdef0123456789",
+    "key" : "0123456789abcdef"
+  },
+  "entries" : [
+    {
+      "authed" : true,
+      "endpoint" : "\/api\/v1\/family\/bootstrap",
+      "files" : {
+        "adhead" : "family_bootstrap__authed_empty.adhead.json",
+        "auth" : "family_bootstrap__authed_empty.auth.b64",
+        "body" : "family_bootstrap__authed_empty.body.b64",
+        "payload" : "family_bootstrap__authed_empty.payload.json"
+      },
+      "note" : "会话调用 + 无入参 EmptyBody（登录后第一个请求；body 带 token、adhead 带 userId）",
+      "stem" : "family_bootstrap__authed_empty"
+    },
+    {
+      "authed" : true,
+      "endpoint" : "\/api\/v1\/location\/report",
+      "files" : {
+        "adhead" : "location_report__authed_data.adhead.json",
+        "auth" : "location_report__authed_data.auth.b64",
+        "body" : "location_report__authed_data.body.b64",
+        "payload" : "location_report__authed_data.payload.json"
+      },
+      "note" : "会话调用 + 业务数据（位置两点；Double 坐标与毫秒 Int64 混合）",
+      "stem" : "location_report__authed_data"
+    },
+    {
+      "authed" : false,
+      "endpoint" : "\/api\/v1\/family\/session",
+      "files" : {
+        "adhead" : "family_session__public_login.adhead.json",
+        "auth" : "family_session__public_login.auth.b64",
+        "body" : "family_session__public_login.body.b64",
+        "payload" : "family_session__public_login.payload.json"
+      },
+      "note" : "公开调用（Apple 登录：body 无 token 键；adhead 无 userId——登录前不存在）",
+      "stem" : "family_session__public_login"
+    },
+    {
+      "authed" : false,
+      "endpoint" : "\/api\/v1\/session\/start",
+      "files" : {
+        "adhead" : "session_start__proxy_empty.adhead.json",
+        "auth" : "session_start__proxy_empty.auth.b64",
+        "body" : "session_start__proxy_empty.body.b64",
+        "payload" : "session_start__proxy_empty.payload.json"
+      },
+      "note" : "天枢代理公开调用 + 无入参（login 前清空 adhead.userId 的传输形态）",
+      "stem" : "session_start__proxy_empty"
+    },
+    {
+      "authed" : false,
+      "endpoint" : "\/api\/v1\/device\/union",
+      "files" : {
+        "adhead" : "device_union__proxy_array.adhead.json",
+        "auth" : "device_union__proxy_array.auth.b64",
+        "body" : "device_union__proxy_array.body.b64",
+        "payload" : "device_union__proxy_array.payload.json"
+      },
+      "note" : "天枢代理公开调用 + 数组载荷（data 为 JSON 数组而非对象；生产 reportDigitalUnion 同款调用）",
+      "stem" : "device_union__proxy_array"
+    }
+  ],
+  "token" : "session-token-placeholder",
+  "transport" : "iOS 生产 EncryptedAPIClient 真实发出的请求密文（URLProtocol 桩截取）：*.auth.b64 = Authorization 头原值（加密 adhead）；*.body.b64 = 请求体原字节（加密 {\"data\": …, \"token\": …}）；*.adhead.json \/ *.payload.json = 加密前明文（JSONSerialization .sortedKeys，即密文内的确切字节）"
+}

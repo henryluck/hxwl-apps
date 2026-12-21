@@ -1,0 +1,25 @@
+{
+  "aes": {
+    "iv": "abcdef0123456789",
+    "key": "0123456789abcdef"
+  },
+  "entries": [
+    {
+      "files": {
+        "enc": "family_bootstrap__ok.enc.json",
+        "plain": "family_bootstrap__ok.plain.json"
+      },
+      "note": "成功包络（bootstrap：嵌套 snapshot、成员数组、null 键、中文、毫秒时间戳）",
+      "stem": "family_bootstrap__ok"
+    },
+    {
+      "files": {
+        "enc": "family_join__error_9020.enc.json",
+        "plain": "family_join__error_9020.plain.json"
+      },
+      "note": "业务错误包络（9020 订阅门控；无 result 键）",
+      "stem": "family_join__error_9020"
+    }
+  ],
+  "transport": "服务端生产 encrypt_to_b64 加密的真实业务包络：*.enc.json = {\"enc\": …}（main.py 响应加密中间件同款字节）；*.plain.json = 加密的确切明文字节"
+}

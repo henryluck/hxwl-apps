@@ -1,0 +1,67 @@
+{
+  "revision": 1,
+  "default_tab": "home",
+  "identity": {
+    "id": "zaizhema",
+    "name": "在这儿吗",
+    "bundle_id": "com.hxwl.zaizem",
+    "version": "1.0.0",
+    "build": 1
+  },
+  "brand": {
+    "accent": "765CC4"
+  },
+  "onboarding": {
+    "guide_pages": ["GuideFamily", "GuideLocation", "GuideCare"],
+    "continue_label": "继续",
+    "last_page_label": "开始使用"
+  },
+  "integrations": {
+    "zhongtai": {
+      "prdId": "4115210",
+      "baseURL": "http://127.0.0.1:8000",
+      "baseURLProd": "https://TODO-PROD-HOST.example.com",
+      "aesKey": "BHEBEQd6Qz96aroF",
+      "aesIv": "B3FaqODiH2GLRNhP",
+      "encryptedResponses": true,
+      "channel": 61
+    },
+    "amap": {
+      "key": ""
+    },
+    "ads": {
+      "gdt": {
+        "actionSetId": "TODO_GDT_ACTION_SET_ID",
+        "secretKey": "TODO_GDT_SECRET_KEY"
+      }
+    }
+  },
+  "monetization": {
+    "subscription_name": "在这儿吗守护会员",
+    "weekly_product_id": "com.hxwl.zaizem.guard.week",
+    "weekly_renew_price": 18,
+    "weekly_intro_price": 15.8,
+    "yearly_product_id": "com.hxwl.zaizem.guard.year",
+    "yearly_renew_price": 138
+  },
+  "compliance": {
+    "privacy_url": "https://TODO-PROD-HOST.example.com/privacy.html",
+    "terms_url": "https://TODO-PROD-HOST.example.com/terms.html",
+    "support_email": "support@TODO-PROD-HOST.example.com",
+    "legal": {
+      "privacy": { "source": "", "html": "" },
+      "terms": { "source": "", "html": "" }
+    }
+  },
+  "support": {
+    "feedback": {
+      "enabled": true,
+      "fields": [
+        { "key": "type", "label": "问题类型", "kind": "picker",
+          "options": ["功能异常", "体验建议", "其他"], "required": true },
+        { "key": "content", "label": "反馈内容", "kind": "text", "required": true },
+        { "key": "contact", "label": "联系方式（选填）", "kind": "text", "required": false }
+      ]
+    }
+  }
+}

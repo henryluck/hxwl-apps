@@ -1,0 +1,123 @@
+import CoreKit
+import GuardianCore
+import SwiftUI
+
+/// 邀请面板（家庭设置/等待页/首页邀请 chip 共用；原型 `openV4InviteDialog`）。
+public struct InvitePanelView: View {
+    let familyName: String
+    let code: String
+    let memberCount: Int
+    @ObservedObject var router: AppRouter
+    let onClosed: () -> Void
+
+    @State private var qrImage: UIImage?
+    @State private var showQRDialog = false
+    // R-fam-17 单呈现不变量：本面板两个 `.sheet` 分别只由 showQRDialog / shareItems 驱动。
+    // 弹层内的「分享二维码」由 InviteQRDialog 自持分享状态（嵌套呈现），不经本面板转发——
+    // 原「弹层内分享 → 面板内容上的分享 sheet」竞争路径不存在。
+    @State private var shareItems: [Any]?
+
+    public init(familyName: String, code: String, memberCount: Int,
+                router: AppRouter, onClosed: @escaping () -> Void) {
+        self.familyName = familyName
+        self.code = code
+        self.memberCount = memberCount
+        self.router = router
+        self.onClosed = onClosed
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(InviteCopy.panelTitle)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                Spacer()
+                Button(action: onClosed) {
+                    // 审核 34：关闭钮 = 浅紫白底圆 + 紫色描边圆环 + 紫 ×（此前无环、× 深灰）
+                    Image(systemName: "xmark")
+                        .font(.system(size: 16))
+                        .foregroundColor(GuardianTheme.sheetCloseRing)
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(GuardianTheme.background))
+                        .overlay(Circle().stroke(GuardianTheme.sheetCloseRing, lineWidth: 1.5))
+                }
+                .accessibilityIdentifier("invite.panelClose")
+            }
+            if code.isEmpty {
+                Text(InviteCopy.notOwnerMessage(familyName: familyName))
+                    .font(.system(size: 14))
+                    .foregroundColor(GuardianTheme.textSecondary)
+            } else {
+                codeCard
+                Button {
+                    shareItems = [InviteCopy.shareMessage(code)]
+                } label: {
+                    Text(InviteCopy.panelShareCodeButton)
+                }
+                .buttonStyle(InvitePrimaryStyle())
+                .accessibilityIdentifier("invite.panelShareCode")
+                Button {
+                    guard let image = InviteQRCode.image(content: code) else { return }   // 拿不到图不弹空层
+                    qrImage = image
+                    showQRDialog = true
+                } label: {
+                    Label(InviteCopy.panelGenerateQRButton, systemImage: "qrcode")
+                }
+                .buttonStyle(InviteSecondaryStyle())
+                .accessibilityIdentifier("invite.panelQR")
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 20)
+        .padding(.bottom, 24)
+        .presentationDetents([.medium])
+        .background(GuardianTheme.card)
+        .sheet(isPresented: $showQRDialog) {
+            if let qrImage {
+                InviteQRDialog(qrImage: qrImage, code: code, router: router,
+                               onClosed: { showQRDialog = false })
+            } else {
+                Color.clear.onAppear { showQRDialog = false }   // 拿不到图不弹空层（防御）
+            }
+        }
+        .sheet(isPresented: Binding(get: { shareItems != nil },
+                                    set: { if !$0 { shareItems = nil } })) {
+            if let shareItems {
+                ActivityShareSheet(items: shareItems)
+                    .trackedLocalSheet(router)   // 本地弹层在屏登记（Task 41：警示层延后依据）
+            }
+        }
+    }
+
+    /// 邀请码卡（原型 wait-code：标签 + 大码 + 复制）
+    private var codeCard: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(InviteCopy.panelCodeTitle(memberCount: memberCount))
+                    .font(.system(size: 12))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                Text(InviteCopy.grouped(code))
+                    .font(.system(size: 26, weight: .medium))
+                    .kerning(1.2)
+                    .foregroundColor(GuardianTheme.textPrimary)
+            }
+            Spacer()
+            Button {
+                UIPasteboard.general.string = code
+                router.showToast(InviteCopy.copiedToast)
+            } label: {
+                Text(InviteCopy.panelCopyButton)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPurple)
+            }
+            .accessibilityIdentifier("invite.panelCopy")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(Color(hex: "F6F3FC"))
+        )
+    }
+}

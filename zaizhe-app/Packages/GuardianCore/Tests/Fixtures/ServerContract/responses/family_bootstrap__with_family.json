@@ -1,0 +1,66 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "entitlement": {
+      "expiresAt": 1802592000000,
+      "productId": "guard.week",
+      "state": "active"
+    },
+    "pendingSos": [],
+    "snapshot": {
+      "family": {
+        "createdAt": 1800000000000,
+        "id": 1,
+        "inactivity": {
+          "enabled": true,
+          "hours": 12,
+          "message": "",
+          "sendMessage": true
+        },
+        "inviteCode": "520131",
+        "isOwner": true,
+        "memberCount": 1,
+        "myRole": "parent",
+        "name": "幸福一家"
+      },
+      "me": {
+        "createdAt": 1800000000000,
+        "displayName": "王小明",
+        "id": 1,
+        "phone": ""
+      },
+      "members": [
+        {
+          "displayName": "王小明",
+          "isOwner": true,
+          "isSelf": true,
+          "joinedAt": 1800000000000,
+          "latest": null,
+          "phone": "",
+          "role": "parent",
+          "userId": 1
+        }
+      ],
+      "places": [
+        {
+          "address": "",
+          "id": 1,
+          "isHome": true,
+          "lat": 31.23,
+          "lng": 121.47,
+          "name": "家",
+          "radius": 200
+        }
+      ],
+      "serverTime": 1800000000000
+    },
+    "user": {
+      "createdAt": 1800000000000,
+      "displayName": "王小明",
+      "id": 1,
+      "phone": ""
+    }
+  }
+}

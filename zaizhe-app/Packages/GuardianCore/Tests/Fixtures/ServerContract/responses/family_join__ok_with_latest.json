@@ -1,0 +1,80 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "family": {
+      "createdAt": 1800000000000,
+      "id": 1,
+      "inactivity": {
+        "enabled": true,
+        "hours": 12,
+        "message": "记得出门走走，注意身体",
+        "sendMessage": true
+      },
+      "inviteCode": "",
+      "isOwner": false,
+      "memberCount": 3,
+      "myRole": "parent",
+      "name": "幸福之家"
+    },
+    "me": {
+      "createdAt": 1800000000000,
+      "displayName": "赵小刚",
+      "id": 3,
+      "phone": ""
+    },
+    "members": [
+      {
+        "displayName": "王小明",
+        "isOwner": true,
+        "isSelf": false,
+        "joinedAt": 1800000000000,
+        "latest": {
+          "accuracy": 18.0,
+          "insidePlaceIds": [
+            1
+          ],
+          "lat": 31.23,
+          "lng": 121.47,
+          "ts": 1799999970000
+        },
+        "phone": "",
+        "role": "parent",
+        "userId": 1
+      },
+      {
+        "displayName": "小华",
+        "isOwner": false,
+        "isSelf": false,
+        "joinedAt": 1800000000000,
+        "latest": null,
+        "phone": "",
+        "role": "child",
+        "userId": 2
+      },
+      {
+        "displayName": "赵小刚",
+        "isOwner": false,
+        "isSelf": true,
+        "joinedAt": 1800000000000,
+        "latest": null,
+        "phone": "",
+        "role": "parent",
+        "userId": 3
+      }
+    ],
+    "places": [
+      {
+        "address": "",
+        "id": 1,
+        "isHome": true,
+        "lat": 31.23,
+        "lng": 121.47,
+        "name": "家",
+        "radius": 200
+      }
+    ],
+    "serverTime": 1800000000000
+  }
+}

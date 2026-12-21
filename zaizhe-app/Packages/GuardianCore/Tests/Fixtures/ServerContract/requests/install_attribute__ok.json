@@ -1,0 +1,11 @@
+{
+  "data" : {
+    "idfv" : "fixture-idfv-0000",
+    "isSimCardReady" : true,
+    "isVpn" : false,
+    "riskExtras" : {
+      "sim" : true,
+      "vpn" : false
+    }
+  }
+}

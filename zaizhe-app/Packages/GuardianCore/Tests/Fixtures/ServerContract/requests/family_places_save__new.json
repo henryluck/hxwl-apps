@@ -1,0 +1,10 @@
+{
+  "data" : {
+    "address" : "人民公园东门",
+    "lat" : 31.239999999999998,
+    "lng" : 121.48,
+    "name" : "公园",
+    "radius" : 300
+  },
+  "token" : "session-token-placeholder"
+}

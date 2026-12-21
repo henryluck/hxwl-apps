@@ -1,0 +1,48 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "groups": [
+      {
+        "date": "2027-01-15",
+        "items": [
+          {
+            "at": 1800000000000,
+            "canRespond": true,
+            "hasLocation": false,
+            "id": "sos-2",
+            "isSelf": false,
+            "kind": "sos",
+            "refId": 2,
+            "sosId": 2,
+            "sosState": "pending",
+            "state": "待响应",
+            "text": "赵小刚发起了 SOS 求助",
+            "updatedAt": 1800000000000,
+            "whoId": 3,
+            "whoName": "赵小刚"
+          },
+          {
+            "at": 1800000000000,
+            "canRespond": false,
+            "hasLocation": true,
+            "id": "sos-1",
+            "isSelf": false,
+            "kind": "sos",
+            "refId": 1,
+            "sosId": 1,
+            "sosState": "responded",
+            "state": "已响应",
+            "text": "王小明发起了 SOS 求助",
+            "updatedAt": 1800000000000,
+            "whoId": 1,
+            "whoName": "王小明"
+          }
+        ],
+        "label": "今天"
+      }
+    ],
+    "serverTime": 1800000000000
+  }
+}

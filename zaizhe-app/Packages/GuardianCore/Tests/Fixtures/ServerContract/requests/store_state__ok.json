@@ -1,0 +1,7 @@
+{
+  "data" : {
+    "orderId" : "order-golden",
+    "orderState" : "PAY_SUCCESS",
+    "tranId" : "tran-golden"
+  }
+}

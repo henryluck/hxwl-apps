@@ -1,0 +1,15 @@
+{
+  "data" : {
+    "environment" : "Sandbox",
+    "expiresAtMs" : 1802592000000,
+    "orderInfoList" : [
+      {
+        "originTransactionId" : "tx-golden-origin",
+        "transactionId" : "tx-golden-restore"
+      }
+    ],
+    "originalTransactionId" : "tx-golden-origin",
+    "productId" : "guard.year"
+  },
+  "token" : "session-token-placeholder"
+}

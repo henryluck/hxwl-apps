@@ -1,0 +1,131 @@
+{
+  "overpassMinAlpha": 0.4, 
+  "curveViewAdjustSegDistance": 50, 
+  "curveViewAdjustSegCount": 7, 
+  "maxCurveAngle": 20, 
+  "curveSpeed": 1, 
+  "carMinScale": 0.9, 
+  "dynamicMaxZoom": 19.5, 
+  "dynamicMinZoom": 19, 
+  "dynamicMidZoom": 19.3, 
+  "dynamicMaxPitch": 70, 
+  "dynamicMinPitch": 65, 
+  "dynamicPitchSpeed": 0.01, 
+  "dynamicHeaderSpeed": 0.1, 
+  "landscapeDynamicMaxZoom": 19.3, 
+  "landscapeDynamicMinZoom": 18.5, 
+  "landscapeDynamicMidZoom": 19, 
+  "landscapeDynamicMaxPitch": 58, 
+  "landscapeDynamicMinPitch": 53, 
+  "landscapeMaxCurveAngle": 20, 
+  "landscapeDynamicPitchSpeed": 0.05, 
+  "landscapeDynamicHeaderSpeed": 0.3,
+  "guideLineWidth": 3, 
+  "guideLineWidthMinScale": 0.5, 
+  "guideLineLength": 2000, 
+  "roadFaceAlpha": 0.6,
+  "railAlpha": 0.7, 
+  "laneLineAlpha": 0, 
+  "roadBottomAlpha": 0.4, 
+  "greenBeltAlpha": 0, 
+  "bufferLength": 100, 
+  "overpassGuideLineLenAfterCar": 100, 
+  "adjustCongestionInfoThreshold": 50, 
+  "adjustSd2HdThreshold": 50, 
+  "inclinedArrowConfig": {
+    "width": 3, 
+    "frontAlpha": 0.1, 
+    "backAlpha": 0.9, 
+    "speed": 0.5,
+    "repeatLength":20.0,
+    "addLength":20.0
+  }, 
+  "narrowingArrowConfig": {
+    "width": 3, 
+    "frontAlpha": 0.1, 
+    "backAlpha": 0.9, 
+    "speed": 0.1,
+    "repeatLength":20.0,
+    "addLength":20.0
+  },
+  "directArrowConfig": {
+    "width": 3,
+    "frontAlpha": 0.2, 
+    "backAlpha": 0.8, 
+    "speed": 1.0,
+    "repeatLength":50.0
+  },
+  "polygonConfig": {
+    "car_after_dis": 50,
+    "car_gradient_dis": 45
+  },
+  "blurChannelRange": [
+    {
+      "level":17,
+      "range":30
+    },
+    {     
+       "level":18,
+       "range":25
+    },
+    {
+      "level":19,
+       "range":22
+    },
+    {
+      "level":20,
+       "range":10
+    }
+  ]
+}
+
+/* 注释
+{
+  "overpassMinAlpha": 0.4, // 上层道路半透明
+  "curveViewAdjustSegDistance": 50, // 监测点间隔
+  "curveViewAdjustSegCount": 8, // 数量（这个有上限）
+  "maxCurveAngle": 20, // 最大偏转角
+  "curveSpeed": 1, // 转向速度
+  "carMinScale": 0.7, // 自车标，缩放下限
+  "dynamicMaxZoom": 19.8, // 竖屏 动态比例尺区间上限
+  "dynamicMinZoom": 18.6, // 竖屏 动态比例尺区间下限
+  "dynamicMidZoom": 19.6, // 竖屏 动态比例尺区间中间值
+  "dynamicMaxPitch": 84.9, // 动态比例尺区间Pitch上限
+  "dynamicMinPitch": 60, // 动态比例尺区间Pitch下限
+  "landscapeDynamicMaxZoom": 19.8, // 横屏 动态比例尺区间上限
+  "landscapeDynamicMinZoom": 18.6, // 横屏 动态比例尺区间下限
+  "landscapeDynamicMidZoom": 19.6, // 横屏 动态比例尺区间中间值  
+  "landscapeDynamicMaxPitch": 84.9, // 横屏 动态比例尺区间Pitch上限
+  "landscapeDynamicMinPitch": 60, // 横屏 动态比例尺区间Pitch下限
+  "landscapeMaxCurveAngle": 20, // 横屏 最大偏转角
+  "guideLineWidth": 3, // 引导线宽度
+  "guideLineWidthMinScale": 0.6, // 引导线宽度下限
+  "guideLineLength": 2000, // 引导线长度
+  "roadFaceAlpha": 0.6, // 道路面透明
+  "railAlpha": 0, // 护栏透明
+  "laneLineAlpha": 0, // 车道线透明
+  "roadBottomAlpha": 0, // 桥底及侧面透明
+  "greenBeltAlpha": 0, // 绿化带透明
+  "bufferLength": 60, // 上渐变区域
+  "overpassGuideLineLenAfterCar": 100, // 驶过后透明回收距离
+  "adjustCongestionInfoThreshold": 50, // sd点和hd点中间的距离上限
+  "adjustSd2HdThreshold": 50, // 拥堵位置和转向动作的距离上限
+  "inclinedArrowConfig": {
+    "width": 3, // 宽度
+    "frontAlpha": 0.1, // 前透明的比例
+    "backAlpha": 0.9, // 后透明开始比例
+    "speed": 10 // 动画速度
+  }, 
+  "narrowingArrowConfig": {
+    "width": 3, // 宽度
+    "frontAlpha": 0.1, // 前透明的比例
+    "backAlpha": 0.9, // 后透明开始比例
+    "speed": 10 // 动画速度
+  },
+  "polygonConfig": {
+    "car_after_dis": 50,//车后显示距离A，单位m
+    "car_gradient_dis": 30//渐变区间B，单位m
+    }
+ 
+}
+*/

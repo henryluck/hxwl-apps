@@ -1,0 +1,9 @@
+{
+  "images" : [
+    {
+      "idiom" : "universal",
+      "filename" : "paywall-header.jpg"
+    }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}

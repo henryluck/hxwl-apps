@@ -1,0 +1,12 @@
+{
+  "data" : {
+    "environment" : "Sandbox",
+    "expiresAtMs" : 1802592000000,
+    "orderId" : "order-golden",
+    "originalTransactionId" : "tx-golden-origin",
+    "productId" : "guard.week",
+    "simulatesAskToBuyInSandbox" : true,
+    "transactionId" : "tx-golden-parent"
+  },
+  "token" : "session-token-placeholder"
+}

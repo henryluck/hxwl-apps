@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "acc": null,
+    "canRespond": true,
+    "createdAt": 1800000000000,
+    "hasLocation": false,
+    "id": 2,
+    "isSelf": false,
+    "lat": null,
+    "lng": null,
+    "locationAt": 0,
+    "respondedAt": 0,
+    "responderId": null,
+    "responderName": null,
+    "state": "pending",
+    "userId": 3,
+    "userName": "赵小刚"
+  }
+}

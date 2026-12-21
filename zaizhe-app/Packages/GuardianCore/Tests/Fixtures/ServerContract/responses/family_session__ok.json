@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "token": "session-token-placeholder",
+    "user": {
+      "createdAt": 1800000000000,
+      "displayName": "钱小霞",
+      "id": 4,
+      "phone": ""
+    }
+  }
+}

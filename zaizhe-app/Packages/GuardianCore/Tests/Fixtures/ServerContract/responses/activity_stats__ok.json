@@ -1,0 +1,56 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "daily": [
+      {
+        "date": "2027-01-09",
+        "label": "1月9日",
+        "peaceCount": 0
+      },
+      {
+        "date": "2027-01-10",
+        "label": "1月10日",
+        "peaceCount": 0
+      },
+      {
+        "date": "2027-01-11",
+        "label": "1月11日",
+        "peaceCount": 0
+      },
+      {
+        "date": "2027-01-12",
+        "label": "1月12日",
+        "peaceCount": 0
+      },
+      {
+        "date": "2027-01-13",
+        "label": "1月13日",
+        "peaceCount": 0
+      },
+      {
+        "date": "2027-01-14",
+        "label": "昨天",
+        "peaceCount": 0
+      },
+      {
+        "date": "2027-01-15",
+        "label": "今天",
+        "peaceCount": 1
+      }
+    ],
+    "metrics": {
+      "greetReplied": 1,
+      "greetSent": 1,
+      "outingDays": 1,
+      "peaceDays": 1
+    },
+    "range": {
+      "endMs": 1800028800000,
+      "label": "01.09 – 01.15",
+      "startMs": 1799424000000
+    },
+    "serverTime": 1800000000000
+  }
+}

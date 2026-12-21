@@ -1,0 +1,108 @@
+ {
+    "landScape": [
+        {
+            "elementType": 1,
+            "scaleInfos": [
+                {
+                    "minLevel": 19.4,
+                    "maxLevel": 20,
+                    "minScale": 1,
+                    "maxScale": 1.6
+                },
+                {
+                    "minLevel": 3,
+                    "maxLevel": 19.4,
+                    "minScale": 1,
+                    "maxScale": 1
+                }
+            ]
+        },
+        {
+            "elementType": 2,
+            "scaleInfos": [
+                {
+                    "minLevel": 19.4,
+                    "maxLevel": 20,
+                    "minScale": 1,
+                    "maxScale": 1
+                },
+                {
+                    "minLevel": 3,
+                    "maxLevel": 19.4,
+                    "minScale": 1,
+                    "maxScale": 1
+                }
+            ]
+        },
+        {
+            "elementType": 3,
+            "scaleInfos": [
+                {
+                    "minLevel": 19.4,
+                    "maxLevel": 20,
+                    "minScale": 1,
+                    "maxScale": 1.3
+                },
+                {
+                    "minLevel": 3,
+                    "maxLevel": 19.4,
+                    "minScale": 1,
+                    "maxScale": 1
+                }
+            ]
+        }
+    ],
+    "porTrait": [
+        {
+            "elementType": 1,
+            "scaleInfos": [
+                {
+                    "minLevel": 19.4,
+                    "maxLevel": 20,
+                    "minScale": 1,
+                    "maxScale": 1.6
+                },
+                {
+                    "minLevel": 3,
+                    "maxLevel": 19.4,
+                    "minScale": 1,
+                    "maxScale": 1
+                }
+            ]
+        },
+        {
+            "elementType": 2,
+            "scaleInfos": [
+                {
+                    "minLevel": 19.4,
+                    "maxLevel": 20,
+                    "minScale": 1,
+                    "maxScale": 1
+                },
+                {
+                    "minLevel": 3,
+                    "maxLevel": 19.4,
+                    "minScale": 1,
+                    "maxScale": 1
+                }
+            ]
+        },
+        {
+            "elementType": 3,
+            "scaleInfos": [
+                {
+                    "minLevel": 19.4,
+                    "maxLevel": 20,
+                    "minScale": 1,
+                    "maxScale": 1.3
+                },
+                {
+                    "minLevel": 3,
+                    "maxLevel": 19.4,
+                    "minScale": 1,
+                    "maxScale": 1
+                }
+            ]
+        }
+    ]
+}

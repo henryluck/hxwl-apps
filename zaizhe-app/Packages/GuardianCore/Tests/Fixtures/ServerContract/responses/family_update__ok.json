@@ -1,0 +1,62 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "family": {
+      "createdAt": 1800000000000,
+      "id": 1,
+      "inactivity": {
+        "enabled": true,
+        "hours": 12,
+        "message": "",
+        "sendMessage": true
+      },
+      "inviteCode": "520131",
+      "isOwner": true,
+      "memberCount": 2,
+      "myRole": "parent",
+      "name": "幸福之家"
+    },
+    "me": {
+      "createdAt": 1800000000000,
+      "displayName": "王小明",
+      "id": 1,
+      "phone": ""
+    },
+    "members": [
+      {
+        "displayName": "王小明",
+        "isOwner": true,
+        "isSelf": true,
+        "joinedAt": 1800000000000,
+        "latest": null,
+        "phone": "",
+        "role": "parent",
+        "userId": 1
+      },
+      {
+        "displayName": "李小华",
+        "isOwner": false,
+        "isSelf": false,
+        "joinedAt": 1800000000000,
+        "latest": null,
+        "phone": "",
+        "role": "child",
+        "userId": 2
+      }
+    ],
+    "places": [
+      {
+        "address": "",
+        "id": 1,
+        "isHome": true,
+        "lat": 31.23,
+        "lng": 121.47,
+        "name": "家",
+        "radius": 200
+      }
+    ],
+    "serverTime": 1800000000000
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "latest": null,
+    "points": [],
+    "segments": [],
+    "serverTime": 1800000000000
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "configurations" : [
+    {
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "storeKitConfigurationFileReference" : {
+      "identifier" : "../../Products.storekit"
+    }
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Zaizhe.xcodeproj",
+        "name" : "ZaizheUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

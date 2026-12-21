@@ -1,0 +1,65 @@
+
+{
+    "VLMBubbleInfo" : [
+        {
+            "day" : {
+                "Right2X" : "./vlm_bubbles/GuideTrafficEventAbnormalDay@2x.png",
+                "Right3X" : "./vlm_bubbles/GuideTrafficEventAbnormalDay@3x.png",
+                "Left2X" : "./vlm_bubbles/GuideTrafficEventAbnormalDay2@2x.png",
+                "Left3X" : "./vlm_bubbles/GuideTrafficEventAbnormalDay2@3x.png"
+            },
+            "night" : {
+                "Right2X" : "./vlm_bubbles/GuideTrafficEventAbnormalNight@2x.png",
+                "Right3X" : "./vlm_bubbles/GuideTrafficEventAbnormalNight@3x.png",
+                "Left2X" : "./vlm_bubbles/GuideTrafficEventAbnormalNight2@2x.png",
+                "Left3X" : "./vlm_bubbles/GuideTrafficEventAbnormalNight2@3x.png"
+            },
+            "eventIDs" : [536]
+        },
+        {
+            "day" : {
+                "Right2X" : "./vlm_bubbles/GuideTrafficEventAccidentDay@2x.png",
+                "Right3X" : "./vlm_bubbles/GuideTrafficEventAccidentDay@3x.png",
+                "Left2X" : "./vlm_bubbles/GuideTrafficEventAccidentDay2@2x.png",
+                "Left3X" : "./vlm_bubbles/GuideTrafficEventAccidentDay2@3x.png"
+            },
+            "night" : {
+                "Right2X" : "./vlm_bubbles/GuideTrafficEventAccidentNight@2x.png",
+                "Right3X" : "./vlm_bubbles/GuideTrafficEventAccidentNight@3x.png",
+                "Left2X" : "./vlm_bubbles/GuideTrafficEventAccidentNight2@2x.png",
+                "Left3X" : "./vlm_bubbles/GuideTrafficEventAccidentNight2@3x.png"
+            },
+            "eventIDs" : [101, 102]
+        },
+        {
+            "day" : {
+                "Right2X" : "./vlm_bubbles/GuideTrafficEventConstructionDay@2x.png",
+                "Right3X" : "./vlm_bubbles/GuideTrafficEventConstructionDay@3x.png",
+                "Left2X" : "./vlm_bubbles/GuideTrafficEventConstructionDay2@2x.png",
+                "Left3X" : "./vlm_bubbles/GuideTrafficEventConstructionDay2@3x.png"
+            },
+            "night" : {
+                "Right2X" : "./vlm_bubbles/GuideTrafficEventConstructionNight@2x.png",
+                "Right3X" : "./vlm_bubbles/GuideTrafficEventConstructionNight@3x.png",
+                "Left2X" : "./vlm_bubbles/GuideTrafficEventConstructionNight2@2x.png",
+                "Left3X" : "./vlm_bubbles/GuideTrafficEventConstructionNight2@3x.png"
+            },
+            "eventIDs" : [201]
+        }
+    ],
+    "VLMAvoidBubble" : {
+        "day" : {
+            "Right2X" : "AvoidBubbleRight@2x.png",
+            "Right3X" : "AvoidBubbleRight@3x.png",
+            "Left2X" : "AvoidBubbleLeft@2x.png",
+            "Left3X" : "AvoidBubbleLeft@3x.png"
+        },
+        "night" : {
+            "Right2X" : "AvoidBubbleRight@2x.png",
+            "Right3X" : "AvoidBubbleRight@3x.png",
+            "Left2X" : "AvoidBubbleLeft@2x.png",
+            "Left3X" : "AvoidBubbleLeft@3x.png"
+        },
+        "eventIDs" : []
+    }
+}

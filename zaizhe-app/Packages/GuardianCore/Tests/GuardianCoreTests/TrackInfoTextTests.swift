@@ -1,0 +1,105 @@
+import XCTest
+@testable import GuardianCore
+
+/// Task 38：位置与今日轨迹页文案（原型 child.html drawTrack / ranges / point label 逐字）。
+final class TrackInfoTextTests: XCTestCase {
+
+    private func bjt(_ year: Int, _ month: Int, _ day: Int,
+                     _ hour: Int = 0, _ minute: Int = 0) -> Millis {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        let components = DateComponents(year: year, month: month, day: day,
+                                        hour: hour, minute: minute)
+        return Int64(calendar.date(from: components)!.timeIntervalSince1970 * 1000)
+    }
+
+    private let now: Millis = 1_796_797_500_000   // bjt(2026,12,9,14,25)
+
+    // MARK: 页面标题（原型 sub-title：`{name}的位置与今日轨迹`）
+
+    func testNavTitle() {
+        XCTAssertEqual(TrackInfoText.navTitle(memberName: "妈妈"), "妈妈的位置与今日轨迹")
+    }
+
+    // MARK: 地图下说明条（原型 ranges）
+
+    func testRangeBar() {
+        XCTAssertEqual(TrackInfoText.rangeBar(pointCount: 3), "仅保留当天轨迹，每天 0 点清空")
+        XCTAssertEqual(TrackInfoText.rangeBar(pointCount: 0), "今日暂无轨迹 · 每天 0 点清空")
+    }
+
+    // MARK: 记录点汇总行（原型 track-info keyline）
+
+    func testSummaryEmpty() {
+        XCTAssertEqual(TrackInfoText.summary(pointCount: 0, hasMultipleSegments: false,
+                                             allSamePlace: true, now: now),
+                       "今日 · 0 个记录点 · 暂无轨迹")
+    }
+
+    func testSummarySinglePoint() {
+        XCTAssertEqual(TrackInfoText.summary(pointCount: 1, hasMultipleSegments: false,
+                                             allSamePlace: true, now: now),
+                       "今日 · 1 个记录点 · 仅有一个位置点")
+    }
+
+    func testSummarySegmented() {
+        XCTAssertEqual(TrackInfoText.summary(pointCount: 10, hasMultipleSegments: true,
+                                             allSamePlace: false, now: now),
+                       "今日 · 10 个记录点 · 分段显示")
+    }
+
+    func testSummarySamePlace() {
+        XCTAssertEqual(TrackInfoText.summary(pointCount: 7, hasMultipleSegments: false,
+                                             allSamePlace: true, now: now),
+                       "今日 · 7 个记录点 · 记录位于同一地点")
+    }
+
+    func testSummaryMovingSingleSegmentHasNoSuffix() {
+        XCTAssertEqual(TrackInfoText.summary(pointCount: 4, hasMultipleSegments: false,
+                                             allSamePlace: false, now: now),
+                       "今日 · 4 个记录点")
+    }
+
+    // MARK: 记录点行（原型 label：MM-DD HH:mm · {家名|位置记录}）
+
+    func testPointRowInsideHomeUsesHomeName() {
+        let ts = bjt(2026, 12, 9, 13, 5)
+        XCTAssertEqual(
+            TrackInfoText.pointRowLabel(ts: ts, distanceToHomeMeters: 80, homeRadiusMeters: 200,
+                                        homeName: "家", now: now),
+            "12-09 13:05 · 家")
+        // 家名为空串（「家」待设置、无名字）→ 即便在半径内也一律「位置记录」（审查 M-6 补测）
+        XCTAssertEqual(
+            TrackInfoText.pointRowLabel(ts: ts, distanceToHomeMeters: 80, homeRadiusMeters: 200,
+                                        homeName: "", now: now),
+            "12-09 13:05 · 位置记录")
+    }
+
+    func testPointRowOutsideHomeUsesGenericLabel() {
+        let ts = bjt(2026, 12, 9, 8, 12)
+        XCTAssertEqual(
+            TrackInfoText.pointRowLabel(ts: ts, distanceToHomeMeters: 500, homeRadiusMeters: 200,
+                                        homeName: "家", now: now),
+            "12-09 08:12 · 位置记录")
+        XCTAssertEqual(
+            TrackInfoText.pointRowLabel(ts: ts, distanceToHomeMeters: nil, homeRadiusMeters: 200,
+                                        homeName: "家", now: now),
+            "12-09 08:12 · 位置记录", "「家」未设置坐标 → 一律「位置记录」")
+        // 「day.count < 10」防御分支补测（审查 M-6）：TimeText.dayKey 对可达 ts 只产出
+        // ≥ 10 位的键（正常 10 位；极端 ts 被 Foundation 钳成 13 位，如 Int64.max），
+        // < 10 兜底经公开 API 不可达、保留作防御——此处锁定非规范键仍按 suffix(5)
+        // 取「MM-dd HH:mm」尾、家判定照常走空兜底。
+        let extreme = Int64.max
+        XCTAssertGreaterThanOrEqual(TimeText.dayKey(extreme).count, 10)
+        XCTAssertEqual(
+            TrackInfoText.pointRowLabel(ts: extreme, distanceToHomeMeters: nil,
+                                        homeRadiusMeters: 0, homeName: nil, now: now),
+            "\(String(TimeText.dayKey(extreme).suffix(5))) \(TimeText.clock(extreme)) · 位置记录")
+    }
+
+    // MARK: 记录点弹层标题（原型 sheet 标题 `今日的记录点`）
+
+    func testRecordsSheetTitle() {
+        XCTAssertEqual(TrackInfoText.recordsSheetTitle, "今日的记录点")
+    }
+}

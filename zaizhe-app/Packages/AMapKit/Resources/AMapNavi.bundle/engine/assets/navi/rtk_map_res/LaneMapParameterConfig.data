@@ -1,0 +1,47 @@
+{
+  "TexLength_HDLRLaneSubKey_RoadDotLine_White": 30.0,
+  "TexLength_HDLRLaneSubKey_RoadShortDotLine_White":50.0,
+  "TexLength_HDLRLaneSubKey_RoadDoubleDotLine_White":22.5,
+  "TexLength_HDLRLaneSubKey_RoadSolidDotLine_White":3.75,
+  "TexLength_HDLRLaneSubKey_RoadSpeedBump_Left": 5.0,
+  "SpaceRatio_HDLRLaneSubKey_RoadDotLine_White": 0.45,
+  "INROAD_SOLID_SEGMENT_LENGTH": 30.0,
+  "INROAD_SOLID_NULL_SEGMENT_LENGTH": 5.0,
+  "INROAD_DASHED_SEGMENT_LENGTH": 20.0, 
+  "INROAD_SPACE_SEGMENT_LENGTH": 25.0,
+  "INROAD_UPDOWNLINE_SPACE_SEGMENT_LENGTH": 25.0,
+  "INROAD_ARROW_LENGTH": 12.0,
+  "INROAD_MAX_ARROW_RATIO": 0.8,
+  "INROAD_MAX_ARROW_WIDTH": 2.0,
+  "INROAD_SOLID_LINE_WIDTH": 2.0,
+  "HD_FLOW_TEXTURE_SPACING": 1.5,
+  "HD_ZEBRALINE_TEXTURE_SPACING": 0.3,
+  "UD_ZEBRALINE_TEXTURE_SPACING": 0.8,
+  "MODEL_SHOW_LENGTH": 2000.0,
+  "MODEL_DISAPEAR_LENGTH": 2600.0,
+  "VLM_CAR_URL": "https://mapstudio-data.amap.com/mapstudio-model/publish/model/online/11/50346/5501/1753844056311.dat"
+}
+/* 注释 
+{
+  "TexLength_HDLRLaneSubKey_RoadDotLine_White": 50.0,   虚线纹理长度
+  "TexLength_HDLRLaneSubKey_RoadShortDotLine_White":50.0, 短虚线纹理长度
+  "TexLength_HDLRLaneSubKey_RoadDoubleDotLine_White":22.5, 双虚线纹理长度
+  "TexLength_HDLRLaneSubKey_RoadSolidDotLine_White":3.75, 虚实线纹理长度
+  "TexLength_HDLRLaneSubKey_RoadSpeedBump_Left": 5.0,  鲨鱼线纹理长度
+  "SpaceRatio_HDLRLaneSubKey_RoadDotLine_White": 0.6, 虚线空白比例
+  "INROAD_SOLID_SEGMENT_LENGTH": 30.0,  //未使用
+  "INROAD_SOLID_NULL_SEGMENT_LENGTH": 5.0, //未使用
+  "INROAD_DASHED_SEGMENT_LENGTH": 20.0,  // UD虚线长度
+  "INROAD_SPACE_SEGMENT_LENGTH": 25.0, // UD空白长度
+  "INROAD_UPDOWNLINE_SPACE_SEGMENT_LENGTH": 25.0, // UD上下线空白长度
+  "INROAD_ARROW_LENGTH": 12.0, // UD 箭头长度（未使用）
+  "INROAD_MAX_ARROW_RATIO": 0.8, // UD 箭头相关（未使用）
+  "INROAD_MAX_ARROW_WIDTH": 2.0, // UD 箭头相关（未使用）
+  "INROAD_SOLID_LINE_WIDTH": 2.0, //未使用
+  "HD_FLOW_TEXTURE_SPACING": 1.0,  //导流带纹理稀疏度调节
+  "HD_ZEBRALINE_TEXTURE_SPACING": 1.0 //HQ斑马线纹理稀疏度调节
+  "UD_ZEBRALINE_TEXTURE_SPACING": 1.0 //UD斑马线纹理稀疏度调节
+
+}
+
+*/

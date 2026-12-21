@@ -1,0 +1,34 @@
+# SwiftPM 构建产物
+.build/
+.swiftpm/
+
+# Xcode 工程是 xcodegen 生成物（工程配置只写 project.yml），不提交
+*.xcodeproj
+
+# Xcode 用户态与派生数据
+xcuserdata/
+DerivedData/
+build/
+
+# macOS
+.DS_Store
+
+# 本地真实凭据（覆盖 spec.json 占位值；启动时深合并）
+Resources/spec.local.json
+
+# 执行账本与本地工具
+.superpowers/
+
+# AI 工具状态垃圾（参考工程整包复制带入；非 SDK 的一部分）
+.omc/
+.playwright-cli/
+.workbuddy-ai/
+.claude/
+
+# 高德大文件不进 git（>100MB 硬限；恢复方法见 scripts/fetch-vendor.sh 与 docs/SDK-BINARIES.md）
+Packages/AMapKit/Frameworks/AMapSDKs.xcframework/ios-arm64/AMapSDKs.a
+Packages/AMapKit/Frameworks/AMapSDKs.xcframework/ios-arm64-sim/AMapSDKs.a
+Packages/AMapKit/Downloads/
+
+# dev_apple_auth.py 的密钥目录按 CWD 相对取 .dev/——在 App 仓库目录手工跑 mint 也会生成，保险忽略
+.dev/

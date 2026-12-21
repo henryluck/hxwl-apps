@@ -1,0 +1,571 @@
+import Capabilities
+import Combine
+import CoreKit
+import GuardianCore
+import SwiftUI
+
+/// 子女端守护首页（原型 child / child-sibling）。
+/// 选中父母成员 → 地图态（homeMiniMap + 状态胶囊 + 地址行 + 查看轨迹）；选中子女成员 → 日常联系卡。
+/// 今日动态：3 条 + 待响应 SOS 横幅入口（实时业务阶段完整实现，本阶段渲染外壳）。
+public struct ChildHomeView: View {
+    @ObservedObject var router: AppRouter
+    private let familyService: FamilyService
+    private let entitlement: any EntitlementReading
+    private let mapViews: any MapViews
+    private let onInviteTap: () -> Void
+    private let onOpenSettings: () -> Void
+    /// 子女端头部无「我的」入口（原型 child 只有 ⚙️），Tab 切换由 `ChildTabBar` 承担；
+    /// 保留参数与父母端接口对称（Task 35「我的」落地前的占位消费者/后续复用）。
+    private let onOpenProfile: () -> Void
+
+    @StateObject private var feedModel: HomeFeedModel
+    @State private var selectedUserId: Int?
+    @State private var now: Millis = 0
+    @Environment(\.scenePhase) private var scenePhase
+    /// 轮询门控（Task 44 6g-3）：sink 闭包捕获的 scenePhase 环境值不随退后台更新，
+    /// 改读 @State 并由 onChange 维护（与 ParentHomeView/ParentFeedView 同款）
+    @State private var sceneActive = true
+    @State private var pollTimer: AnyCancellable?
+
+    public init(familyService: FamilyService, entitlement: any EntitlementReading,
+                mapViews: any MapViews, router: AppRouter,
+                onInviteTap: @escaping () -> Void,
+                onOpenSettings: @escaping () -> Void,
+                onOpenProfile: @escaping () -> Void) {
+        self.familyService = familyService
+        self.entitlement = entitlement
+        self.mapViews = mapViews
+        self.router = router
+        self.onInviteTap = onInviteTap
+        self.onOpenSettings = onOpenSettings
+        self.onOpenProfile = onOpenProfile
+        _feedModel = StateObject(wrappedValue: HomeFeedModel(familyService: familyService,
+                                                             entitlement: entitlement))
+    }
+
+    private var snapshot: FamilySnapshot? { familyService.snapshot }
+    private var status: SubscriptionStatus { entitlement.status }
+    /// 其他成员（chips 与默认选中源；原型 others = childMembers.filter(!isSelf)）
+    private var otherMembers: [Member] {
+        guard let snapshot else { return [] }
+        return snapshot.members.filter { !$0.isSelf }
+    }
+    private var selected: Member? {
+        otherMembers.first(where: { $0.userId == selectedUserId }) ?? otherMembers.first
+    }
+    private var isGuardianSelected: Bool { selected?.role == FamilyRole.parent.rawValue }
+
+    public var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                header
+                if let member = selected {
+                    if isGuardianSelected {
+                        LockBlockView(lock: .childLocation, status: status, role: .child,
+                                      onTap: { router.presentPaywall(source: .block(.childLocation)) }) {
+                            locationCard(member)
+                        }
+                    } else {
+                        // child-sibling（日常快捷联系卡）的遮罩文案是同一区块（child_contact）
+                        // 在原型里的第二种文案（child.html:952「日常快捷联系 · 点击解锁」），
+                        // 不是 quick-card 的「快捷问候与通话 · 点击解锁」（Task 34 修复轮 I-3）
+                        LockBlockView(lock: .childContact, status: status, role: .child,
+                                      maskText: LockPolicy.siblingContactMaskText(status: status),
+                                      onTap: { router.presentPaywall(source: .block(.childContact)) }) {
+                            siblingCard(member)
+                        }
+                    }
+                }
+                // R-rt-18（修复轮）：快捷卡只在选中父母时显示，与兄弟姐妹卡互斥
+                // （原型 child.html:1018–1019 `$('#quick-card').hidden=!isGuarded;
+                // $('#sibling-card').hidden=isGuarded||!current`；Task 34 起的无条件
+                // 渲染按原型订正）——选中子女成员时只显示兄弟姐妹卡。
+                if isGuardianSelected {
+                    LockBlockView(lock: .childContact, status: status, role: .child,
+                                  onTap: { router.presentPaywall(source: .block(.childContact)) }) {
+                        quickCard
+                    }
+                }
+                urgentBanner
+                LockBlockView(lock: .childFeed, status: status, role: .child,
+                              onTap: { router.presentPaywall(source: .block(.childFeed)) }) {
+                    feedSection
+                }
+            }
+            .padding(.horizontal, GuardianTheme.hMargin)
+            .padding(.top, 4)
+            .padding(.bottom, 20)
+        }
+        .background(GuardianTheme.background.ignoresSafeArea())
+        // 简报裁定「刷新失败展示失败态文案并允许重试」：重试走下拉刷新（失败态文案见 feedSection）
+        // ——与父母端同款（Task 34 修复轮 I-1：上轮代码漏落，本条补上）
+        .refreshable { await feedModel.refresh() }
+        .safeAreaInset(edge: .bottom) {
+            if LockPolicy.isLocked(.childLocation, status: status) {
+                BottomUnlockBar(status: status) {
+                    router.presentPaywall(source: .bottomCta)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("child.root")
+        .task {
+            if selectedUserId == nil {
+                selectedUserId = otherMembers.first?.userId
+            }
+            now = Int64(Date().timeIntervalSince1970 * 1000)
+            await feedModel.refresh()
+        }
+        .onAppear {
+            // 15 秒轮询用 @State 持有订阅，不用 `.onReceive(Timer.publish(...).autoconnect())`
+            // ——后者随每次重渲染重建发布器并重置 15 秒间隔（Task 34 审查 M-8 对 ParentHomeView
+            // 的同类问题已按此模式修复）；轮询触发时一并刷新 `now`，状态胶囊的
+            // 「N 分钟前更新」在子女端不再冻结（Task 34 复审 Minor B：`now` 原本只在
+            // `.task` 设一次）。
+            pollTimer?.cancel()
+            pollTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect().sink { _ in
+                guard sceneActive else { return }   // 退后台暂停（spec §5.7；@State 由 onChange 维护——闭包捕获的环境值不更新）
+                pollTick()
+            }
+        }
+        .onDisappear {
+            pollTimer?.cancel()
+            pollTimer = nil
+        }
+        .onChange(of: scenePhase) { phase in
+            sceneActive = phase == .active
+            if phase == .active {
+                now = Int64(Date().timeIntervalSince1970 * 1000)
+                Task {
+                    await feedModel.refresh()
+                    await onPollSnapshot()
+                }
+            }
+        }
+    }
+
+    /// 一次轮询节拍：feed 刷新 + 成员最新位置（成员位置在快照里；经 SessionStore.bootstrap 拉取）
+    private func pollTick() {
+        now = Int64(Date().timeIntervalSince1970 * 1000)
+        Task {
+            await feedModel.refresh()
+            await onPollSnapshot()
+        }
+    }
+
+    private func onPollSnapshot() async {
+        await familyService.sessionBootstrap()
+    }
+
+    // MARK: 两行顶栏（原型 ce-family-header）
+
+    private var header: some View {
+        VStack(spacing: 4) {
+            HStack {
+                Text(snapshot?.family.name ?? "家庭")
+                    .font(.system(size: 25, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                    .accessibilityIdentifier("child.familyName")
+                Spacer()
+                Button(action: onOpenSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 20))
+                        .foregroundColor(GuardianTheme.textPurple)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityIdentifier("child.settingsButton")
+                .accessibilityLabel("家庭设置")
+            }
+            HStack(spacing: 6) {
+                ForEach(otherMembers, id: \.userId) { member in
+                    chip(member)
+                }
+                if FamilyCapacity.canShowInvite(isOwner: snapshot?.family.isOwner ?? false,
+                                                memberCount: snapshot?.family.memberCount ?? 1) {
+                    inviteChip
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    /// 成员切换 chip（原型 ph-chip：头像 + 名字，选中反色）
+    private func chip(_ member: Member) -> some View {
+        let isSelected = selected?.userId == member.userId
+        return Button {
+            selectedUserId = member.userId
+        } label: {
+            HStack(spacing: 6) {
+                MemberAvatar(name: member.displayName,
+                             role: FamilyRole(rawValue: member.role) ?? .child, diameter: 24)
+                Text(member.displayName)
+                    .font(.system(size: 14, weight: isSelected ? .medium : .regular))
+            }
+            .padding(.leading, 4)
+            .padding(.trailing, 11)
+            .frame(minHeight: 32)
+            .foregroundColor(isSelected ? .white : GuardianTheme.textPrimary)
+            .background(
+                Capsule().fill(isSelected ? GuardianTheme.primary : GuardianTheme.card)
+                    .overlay(Capsule().stroke(GuardianTheme.separator, lineWidth: 1))
+            )
+        }
+        .accessibilityIdentifier("child.chip.\(member.userId)")
+    }
+
+    /// 「邀请」chip（仅创建者且不足 6 人；原型 ph-invite-chip）
+    private var inviteChip: some View {
+        Button(action: onInviteTap) {
+            Label("邀请", systemImage: "plus")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundColor(GuardianTheme.textPurple)
+                .padding(.leading, 11)
+                .padding(.trailing, 13)
+                .frame(minHeight: 32)
+                .background(
+                    Capsule().fill(Color(hex: "FAF8FE"))   // 原型色，无对应令牌
+                        .overlay(Capsule().stroke(Color(hex: "CBBCE6"),   // 原型色，无对应令牌
+                                                  style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                )
+        }
+        .accessibilityLabel("邀请家人加入")
+        .accessibilityIdentifier("child.inviteChip")
+    }
+
+    // MARK: 地图卡（原型 location card；地图经 MapViews.homeMiniMap）
+
+    private func locationCard(_ member: Member) -> some View {
+        VStack(spacing: 10) {
+            ZStack(alignment: .topLeading) {
+                mapViews.homeMiniMap(
+                    members: member.latest.map { latest in
+                        [MapMemberMarker(userId: member.userId, name: member.displayName,
+                                         latitude: latest.lat, longitude: latest.lng)]
+                    } ?? [],
+                    onTapMember: { userId in selectedUserId = userId }
+                )
+                .frame(height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .overlay(alignment: .topLeading) {
+                    Text(statusPill(member))
+                        .font(.system(size: 12))
+                        .foregroundColor(GuardianTheme.textPrimary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(GuardianTheme.card))
+                        .padding(8)
+                }
+            }
+            HStack {
+                Label(addressText, systemImage: "mappin.and.ellipse")
+                    .font(.system(size: 13))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    router.homePath.append(HomeRoute.track(userId: member.userId,
+                                                           memberName: member.displayName))
+                } label: {
+                    Text("查看轨迹")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPurple)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 30)
+                        .background(Capsule().fill(GuardianTheme.lightPurple))
+                }
+                .accessibilityIdentifier("child.trackButton")
+            }
+        }
+        .padding(14)
+        .background(cardBackground)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("child.locationCard")
+    }
+
+    /// 状态胶囊（MemberStatusText；无位置上报兜底）
+    private func statusPill(_ member: Member) -> String {
+        guard let latest = member.latest, let snapshot else { return MemberStatusText.noReport }
+        return MemberStatusText.pill(insidePlaceIds: latest.insidePlaceIds,
+                                     places: snapshot.places,
+                                     ts: latest.ts,
+                                     now: now)
+    }
+
+    /// 地址行（所选成员当前所在地点地址；无命中用「家」地址；都无 → 家庭名）
+    private var addressText: String {
+        guard let snapshot, let selected else { return snapshot?.family.name ?? "家庭" }
+        let insideIds = Set(selected.latest?.insidePlaceIds ?? [])
+        if let inside = snapshot.places.first(where: { insideIds.contains($0.id) && !$0.isHome }),
+           !inside.address.isEmpty {
+            return inside.address
+        }
+        let home = SnapshotQueries.homePlace(in: snapshot)
+        if let home, !home.address.isEmpty {
+            return home.address
+        }
+        if let home, home.address.isEmpty, home.lat != nil {
+            return home.name
+        }
+        return snapshot.family.name
+    }
+
+    // MARK: 日常联系卡（原型 sibling-card：child-sibling 无地图态）
+
+    private func siblingCard(_ member: Member) -> some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                MemberAvatar(name: member.displayName, role: .child, diameter: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(member.displayName)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPrimary)
+                        .accessibilityIdentifier("child.siblingName")
+                    Text("家庭成员 · 仅支持日常联系")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                }
+                Spacer()
+            }
+            HStack(spacing: 8) {
+                Button {
+                    if let selected {
+                        router.present(sheet: .greet(GreetContext(userId: selected.userId,
+                                                                  name: selected.displayName,
+                                                                  role: .child)))
+                    }
+                } label: {
+                    Text("发问候")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPurple)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                        .background(Capsule().fill(GuardianTheme.lightPurple))
+                }
+                .accessibilityIdentifier("child.siblingGreet")
+                Button {
+                    dial(member)
+                } label: {
+                    // 原型 19 / 交互稿 child.html:563 为纯文字按钮（父母端 14 同位带话筒，
+                    // 原型自身不一致；r2 R2-3 裁定按 19 去图标——两处都只动子女端）
+                    Text("打电话")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                        .background(Capsule().fill(GuardianTheme.primary))
+                }
+                .accessibilityIdentifier("child.siblingCall")
+            }
+            HStack(spacing: 6) {
+                ForEach(["在忙吗", "爸妈今天挺好", "晚上通电话"], id: \.self) { text in
+                    Button {
+                        if let selected {
+                            router.present(sheet: .greet(GreetContext(userId: selected.userId,
+                                                                      name: selected.displayName,
+                                                                      role: .child,
+                                                                      preselected: text)))
+                        }
+                    } label: {
+                        Text(text)
+                            .font(.system(size: 13))
+                            .foregroundColor(GuardianTheme.textPurple)
+                            .padding(.horizontal, 11)
+                            .frame(minHeight: 30)
+                            .background(Capsule().fill(Color(hex: "F6F3FC")))   // 原型色，无对应令牌
+                    }
+                    .accessibilityIdentifier("child.siblingSuggestion.\(text)")
+                }
+                Spacer()
+            }
+        }
+        .padding(14)
+        .background(cardBackground)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("child.siblingCard")
+    }
+
+    // MARK: 快捷联系卡（原型 quick-card：guardian 建议语〔吃过啦/注意保暖/记得吃药〕）
+
+    private var quickCard: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("快速联系\(selected?.displayName ?? "家人")")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                    .accessibilityIdentifier("child.quickTitle")
+                Spacer()
+                Button {
+                    if let selected {
+                        router.present(sheet: .greet(GreetContext(userId: selected.userId,
+                                                                  name: selected.displayName,
+                                                                  role: FamilyRole(rawValue: selected.role) ?? .parent)))
+                    }
+                } label: {
+                    Text("发问候")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPurple)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 32)
+                        .background(Capsule().fill(GuardianTheme.lightPurple))
+                }
+                .accessibilityIdentifier("child.greetButton")
+                Button {
+                    if let selected { dial(selected) }
+                } label: {
+                    Text("打电话")   // 同上：子女端纯文字（child.html:563）
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 32)
+                        .background(Capsule().fill(GuardianTheme.primary))
+                }
+                .accessibilityIdentifier("child.callButton")
+            }
+            HStack(spacing: 6) {
+                ForEach(["吃过啦", "注意保暖", "记得吃药"], id: \.self) { text in
+                    Button {
+                        if let selected {
+                            router.present(sheet: .greet(GreetContext(userId: selected.userId,
+                                                                      name: selected.displayName,
+                                                                      role: FamilyRole(rawValue: selected.role) ?? .parent,
+                                                                      preselected: text)))
+                        }
+                    } label: {
+                        Text(text)
+                            .font(.system(size: 13))
+                            .foregroundColor(GuardianTheme.textPurple)
+                            .padding(.horizontal, 11)
+                            .frame(minHeight: 30)
+                            .background(Capsule().fill(Color(hex: "F6F3FC")))   // 原型色，无对应令牌
+                    }
+                    .accessibilityIdentifier("child.suggestion.\(text)")
+                }
+                Spacer()
+            }
+        }
+        .padding(14)
+        .background(cardBackground)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("child.quickCard")
+    }
+
+    // MARK: 待响应 SOS 横幅（原型 child.html:965–967 首页口径，R-rt-19：每条待响应一行
+    // 「{name}发起了 SOS 求助」+「查看位置 ›」，点开对应详情；与动态页共用 SOSUrgentBanner）
+
+    @ViewBuilder private var urgentBanner: some View {
+        if !pendingSosItems.isEmpty {
+            SOSUrgentBanner(items: pendingSosItems, router: router, style: .home)
+        }
+    }
+
+    /// 待响应 SOS 条目（数据源口径不变——R-rt-2 时代的 Task 34 裁定：从 feedModel 的
+    /// 条目里按 pendingSosIds 过滤）
+    private var pendingSosItems: [FeedItem] {
+        guard let feed = feedModel.feed, !feed.pendingSosIds.isEmpty else { return [] }
+        let pendingIds = Set(feed.pendingSosIds)
+        return feed.items.filter {
+            $0.kind == FeedItemKind.sos.rawValue && $0.sosId.map(pendingIds.contains) == true
+        }
+    }
+
+    // MARK: 今日动态（原型 activity-section：标题 + 查看全部 + 3 条）
+
+    private var feedSection: some View {
+        VStack(spacing: 7) {
+            HStack {
+                Text("今日动态")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                Spacer()
+                Button {
+                    // 原型 child.html activity-section 的查看全部 = data-view="activity"（切到动态 Tab；
+                    // Task 39 动态页已接入，替换 Task 34 的过渡 toast。触发时本视图是首页 Tab 根内容，
+                    // homePath 为空，无需先清栈）
+                    router.selectedTab = .activity
+                } label: {
+                    Text("查看全部")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textPurple)
+                }
+                .accessibilityIdentifier("child.feedMore")
+            }
+            VStack(spacing: 0) {
+                if let items = feedModel.feed?.items, !items.isEmpty {
+                    ForEach(items, id: \.id) { item in
+                        feedRow(item)
+                    }
+                } else {
+                    Text(feedModel.loadFailed ? "动态加载失败，下拉重试" : "暂无相关动态")
+                        .font(.system(size: 14))
+                        .foregroundColor(Color(hex: "777183"))   // 原型色，无对应令牌
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 78)
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(cardBackground)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("child.feedSection")
+    }
+
+    /// 动态条目（服务端 text 直接展示；时间 TimeText.feedTime）
+    private func feedRow(_ item: FeedItem) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                Circle()
+                    .fill(item.kind == FeedItemKind.sos.rawValue
+                          ? GuardianTheme.sosRed : Color(hex: "C4B5DF"))   // 原型色，无对应令牌
+                    .frame(width: 7, height: 7)
+                    .padding(.top, 6)
+                Text(feedModel.timeText(item, now: now))
+                    .font(.system(size: 13))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.text)
+                        .font(.system(size: 14))
+                        .foregroundColor(GuardianTheme.textPrimary)
+                    if let state = item.state, !state.isEmpty {
+                        Text(state)
+                            .font(.system(size: 12.5))
+                            .foregroundColor(item.kind == FeedItemKind.sos.rawValue
+                                             ? Color(hex: "C23838") : GuardianTheme.textSecondary)   // 原型色，无对应令牌
+                    }
+                    // 待响应 SOS 行的第三行操作链接「处理求助」（原型 eventRows 行模板
+                    // child.html:731–733 的 'more' 紫色文字链接；审核稿 19 A-2），点开求助详情
+                    if item.kind == FeedItemKind.sos.rawValue, item.sosState == "pending" {
+                        Button {
+                            guard let sosId = item.sosId else { return }
+                            router.presentSOS(sosId: sosId, incoming: false)
+                        } label: {
+                            Text("处理求助")
+                                .font(.system(size: 13))
+                                .foregroundColor(GuardianTheme.textPurple)
+                                .padding(.top, 2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Spacer()
+            }
+            .padding(.vertical, 12)
+            if item.id != feedModel.feed?.items.last?.id {
+                Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)   // 原型色，无对应令牌
+            }
+        }
+    }
+
+    /// 一键拨号（DialCenter：无号码 → 无号码弹层；有号码 → 拨号确认弹层；R-rt-10 子女端样式）
+    private func dial(_ member: Member) {
+        DialCenter.requestCall(memberName: member.displayName, phone: member.phone,
+                               style: .child, router: router)
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: GuardianTheme.cardCorner, style: .continuous)
+            .fill(GuardianTheme.card)
+            .overlay(RoundedRectangle(cornerRadius: GuardianTheme.cardCorner, style: .continuous)
+                .stroke(GuardianTheme.separator, lineWidth: 1))
+    }
+}

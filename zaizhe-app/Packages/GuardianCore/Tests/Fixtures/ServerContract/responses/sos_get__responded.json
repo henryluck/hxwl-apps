@@ -1,0 +1,22 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "acc": 15.0,
+    "canRespond": false,
+    "createdAt": 1800000000000,
+    "hasLocation": true,
+    "id": 1,
+    "isSelf": false,
+    "lat": 31.23,
+    "lng": 121.47,
+    "locationAt": 1799999990000,
+    "respondedAt": 1800000000000,
+    "responderId": 2,
+    "responderName": "小华",
+    "state": "responded",
+    "userId": 1,
+    "userName": "王小明"
+  }
+}
