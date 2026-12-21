@@ -9,7 +9,7 @@
   ],
   "defaultOptions" : {
     "storeKitConfigurationFileReference" : {
-      "identifier" : "../../Products.storekit"
+      "identifier" : "Products.storekit"
     }
   },
   "testTargets" : [

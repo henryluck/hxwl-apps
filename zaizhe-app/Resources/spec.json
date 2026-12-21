@@ -20,7 +20,7 @@
     "zhongtai": {
       "prdId": "4115211",
       "baseURL": "http://127.0.0.1:8000",
-      "baseURLProd": "https://TODO-PROD-HOST.example.com",
+      "baseURLProd": "https://znwxdh.gzhuanxiwl.com",
       "aesKey": "BHEBEQd6Qz96aroF",
       "aesIv": "B3FaqODiH2GLRNhP",
       "encryptedResponses": true,
@@ -45,8 +45,8 @@
     "yearly_renew_price": 138
   },
   "compliance": {
-    "privacy_url": "https://TODO-PROD-HOST.example.com/privacy.html",
-    "terms_url": "https://TODO-PROD-HOST.example.com/terms.html",
+    "privacy_url": "https://znwxdh.gzhuanxiwl.com/privacy.html",
+    "terms_url": "https://znwxdh.gzhuanxiwl.com/terms.html",
     "support_email": "support@TODO-PROD-HOST.example.com",
     "legal": {
       "privacy": { "source": "", "html": "" },
