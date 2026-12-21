@@ -21,3 +21,70 @@ os.environ["TOKEN_API_KEY"] = ""
 for _k in ("QWEATHER_KID", "QWEATHER_PROJECT_ID", "QWEATHER_API_HOST",
            "QWEATHER_PRIVATE_KEY_PATH"):
     os.environ[_k] = ""
+# 「在这儿吗」家庭业务测试隔离：默认关闭（与生产默认一致），family 用例自行开启；
+# 响应加密默认关闭：保持既有用例的明文断言，加密专项用例自行开启。
+os.environ["FAMILY_ENABLED"] = "false"
+os.environ["ENCRYPT_RESPONSES"] = "false"
+for _k in ("FAMILY_DB_PATH", "SESSION_SECRET", "SESSION_TTL_DAYS", "APPLE_JWKS_URL",
+           "APPLE_BUNDLE_ID", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_PRIVATE_KEY_PATH",
+           "APNS_TOPIC", "DEMO_FAMILY_CODE", "ZAIZHE_PRD_IDS"):
+    os.environ.pop(_k, None)
+
+import time  # noqa: E402
+
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+
+class FakeApple:
+    """Apple identityToken 校验替身：预置 token → Apple sub 映射。"""
+    def __init__(self):
+        self.tokens = {}
+
+    def verify(self, token):
+        from app.errors import CODE_UNAUTHENTICATED, FamilyError
+        if not isinstance(token, str) or token not in self.tokens:
+            raise FamilyError(CODE_UNAUTHENTICATED, "Apple 登录凭证校验失败")
+        return {"sub": self.tokens[token]}
+
+    async def verify_async(self, token):
+        return self.verify(token)
+
+
+def _no_network_transport():
+    """家庭业务测试用天枢替身：token provider 与业务接口都返回成功，绝不外呼。"""
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/api/accesstoken"):
+            return httpx.Response(200, json={"success": True, "code": 0, "msg": "ok", "data": {
+                "accessToken": "TOK-TEST", "expiresIn": int(time.time() * 1000) + 86_400_000}})
+        return httpx.Response(200, json={"success": True, "code": 0, "msg": "ok", "data": {}})
+    return httpx.MockTransport(handler)
+
+
+@pytest.fixture
+async def db(tmp_path):
+    """独立临时库（家庭业务服务层单测用）。"""
+    from app.family.db import Database
+    database = Database(str(tmp_path / "unit.db"))
+    await database.open()
+    yield database
+    await database.close()
+
+
+@pytest.fixture
+def family_app(tmp_path, monkeypatch):
+    """带家庭业务的完整应用（临时库 + 假 Apple 校验器 + 不外呼的天枢替身）。产出 (client, app)。"""
+    import app.config as cfg
+    from app.main import create_app
+    monkeypatch.setenv("FAMILY_ENABLED", "true")
+    monkeypatch.setenv("FAMILY_DB_PATH", str(tmp_path / "family.db"))
+    monkeypatch.setenv("FEEDBACK_DB_PATH", str(tmp_path / "feedback.db"))
+    monkeypatch.setenv("TOKEN_CACHE_PATH", "")
+    monkeypatch.setenv("TOKEN_API_URL", "https://provider.example.com/api/accesstoken")
+    monkeypatch.setenv("TOKEN_API_KEY", "provider-api-key")
+    app = create_app(settings=cfg.load_settings(),
+                     http_client=httpx.AsyncClient(transport=_no_network_transport()))
+    with TestClient(app) as client:
+        app.state.apple_verifier = FakeApple()
+        yield client, app

@@ -1,4 +1,5 @@
 """测试请求解析依赖：验证请求头与请求体的解密、IP提取、空body处理及data数组透传。"""
+import logging
 import time
 
 from fastapi import FastAPI
@@ -59,3 +60,67 @@ def test_parse_list_data_passthrough():
                     headers={"Authorization": encrypt_to_b64({}),
                              "Content-Type": "application/json"})
     assert r.json()["data"] == [{"key": "digital_union_id", "val": "DU1"}]
+
+
+def test_parse_extracts_session_token():
+    """请求体带 token 时解析到 ParsedRequest.token；不带时为空串。"""
+    app = FastAPI()
+
+    @app.post("/probe-token")
+    async def probe(parsed: ParsedRequest = Depends_parse()):
+        return {"token": parsed.token}
+
+    client = TestClient(app)
+    body = encrypt_to_b64({"data": {"a": 1}, "token": "sess-123"})
+    r = client.post("/probe-token", content=body, headers={"Content-Type": "application/json"})
+    assert r.json()["token"] == "sess-123"
+    body = encrypt_to_b64({"data": {"a": 1}})
+    r = client.post("/probe-token", content=body, headers={"Content-Type": "application/json"})
+    assert r.json()["token"] == ""
+
+
+def test_sensitive_path_does_not_log_params(caplog):
+    """家庭业务接口的请求参数（位置、电话）不得进入日志。"""
+    import logging
+
+    app = FastAPI()
+
+    @app.post("/api/v1/location/report")
+    async def report(parsed: ParsedRequest = Depends_parse()):
+        return {"ok": True}
+
+    client = TestClient(app)
+    body = encrypt_to_b64({"data": {"points": [{"lat": 31.2, "lng": 121.4}]}})
+    with caplog.at_level(logging.INFO, logger="edge"):
+        client.post("/api/v1/location/report", content=body, headers={"Content-Type": "application/json"})
+    assert "31.2" not in caplog.text
+    assert "/api/v1/location/report" in caplog.text
+
+
+def test_feed_and_activity_paths_are_sensitive(caplog):
+    """动态与统计接口属于家庭业务敏感路径：入参和响应体同样不进日志。"""
+    app = FastAPI()
+
+    @app.post("/api/v1/feed/list")
+    async def feed_list(parsed: ParsedRequest = Depends_parse()):
+        return {"ok": True}
+
+    @app.post("/api/v1/activity/stats")
+    async def stats(parsed: ParsedRequest = Depends_parse()):
+        return {"ok": True}
+
+    @app.post("/api/v1/activity/history")
+    async def history(parsed: ParsedRequest = Depends_parse()):
+        return {"ok": True}
+
+    client = TestClient(app)
+    with caplog.at_level(logging.INFO, logger="edge"):
+        client.post("/api/v1/feed/list", content=encrypt_to_b64({"data": {"limit": 3}}),
+                    headers={"Content-Type": "application/json"})
+        client.post("/api/v1/activity/stats", content=encrypt_to_b64({"data": {"userId": 2}}),
+                    headers={"Content-Type": "application/json"})
+        client.post("/api/v1/activity/history", content=encrypt_to_b64({"data": {"types": ["place"]}}),
+                    headers={"Content-Type": "application/json"})
+    assert "limit" not in caplog.text and "userId" not in caplog.text and "place" not in caplog.text
+    for path in ("/api/v1/feed/list", "/api/v1/activity/stats", "/api/v1/activity/history"):
+        assert path in caplog.text

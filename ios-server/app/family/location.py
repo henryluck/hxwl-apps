@@ -1,0 +1,170 @@
+"""位置上报：写入当天轨迹点、更新成员最新位置、做围栏判定并产生到达/离开动态。"""
+import json
+from typing import Any
+
+from app.errors import CODE_BUSINESS_INVALID, FamilyError
+from app.family import families, geofence
+from app.family.db import Database
+from app.family.timeutil import bjt_day_start_ms
+
+MAX_POINTS_PER_BATCH = 500
+MAX_POINTS_PER_DAY = 2000        # 单成员单日上限，超出丢弃
+FUTURE_TOLERANCE_MS = 5 * 60_000  # 允许客户端时钟超前量
+SEGMENT_GAP_MS = 30 * 60_000  # 相邻点间隔超过 30 分钟即分段
+
+
+def _normalize_points(raw: Any, now: int) -> list:
+    """整理上报点：只留北京时间当天、且不晚于「现在 + 5 分钟」的点；字段不合法的单点丢弃；按时间升序。"""
+    if not isinstance(raw, list):
+        raise FamilyError(CODE_BUSINESS_INVALID, "points 必须是数组")
+    if len(raw) > MAX_POINTS_PER_BATCH:
+        raise FamilyError(CODE_BUSINESS_INVALID, f"单次最多上报 {MAX_POINTS_PER_BATCH} 个位置点")
+    lo, hi = bjt_day_start_ms(now), now + FUTURE_TOLERANCE_MS
+    out = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        try:
+            lat, lng = float(item.get("lat")), float(item.get("lng"))
+            acc = max(0.0, float(item.get("acc") or 0))
+            ts = int(item.get("ts"))
+        except (TypeError, ValueError):
+            continue
+        if -90 <= lat <= 90 and -180 <= lng <= 180 and lo <= ts <= hi:
+            out[ts] = {"ts": ts, "lat": lat, "lng": lng, "acc": acc}  # 同一时刻只留最后一条
+    return [out[ts] for ts in sorted(out)]
+
+
+async def _places_with_coords(db: Database, family_id: int) -> list:
+    """有坐标的地点（「家」未设置坐标时不参与围栏）。"""
+    rows = await db.all("SELECT id, name, lat, lng, radius_m, is_home FROM places "
+                        "WHERE family_id = ? AND lat IS NOT NULL AND lng IS NOT NULL", (family_id,))
+    return [{"id": r["id"], "name": r["name"], "lat": r["lat"], "lng": r["lng"],
+             "radius": r["radius_m"], "isHome": bool(r["is_home"])} for r in rows]
+
+
+async def _record_change(db: Database, family_id: int, user_id: int, place: dict, action: str,
+                         ts: int) -> None:
+    payload = {"placeId": place["id"], "placeName": place["name"], "action": action,
+               "isHome": place["isHome"]}
+    await db.execute(
+        "INSERT INTO events (family_id, actor_id, subject_id, type, payload, created_at) "
+        "VALUES (?, ?, ?, 'place', ?, ?)", (family_id, user_id, user_id, json.dumps(payload), ts))
+
+
+async def report_points(db: Database, user_id: int, payload: Any, now: int) -> dict:
+    """处理一批位置点。返回 {"accepted": 写入的点数, "changes": 产生的到达/离开}。"""
+    m = await families.require_membership(db, user_id)
+    if m["role"] != "parent":
+        raise FamilyError(CODE_BUSINESS_INVALID, "仅父母身份的成员上报位置")
+    p = payload if isinstance(payload, dict) else {}
+    points = _normalize_points(p.get("points"), now)
+    if not points:
+        return {"accepted": 0, "changes": []}
+    places = await _places_with_coords(db, m["family_id"])
+    by_id = {x["id"]: x for x in places}
+    home_id = next((x["id"] for x in places if x["isHome"]), None)
+    newest = None
+    accepted, changes = 0, []
+    async with db.transaction():  # 状态读取放在事务里：读-判-写原子，并发上报不会基于同一快照双发事件
+        state = await db.one("SELECT * FROM member_location WHERE user_id = ?", (user_id,))
+        inside = json.loads(state["inside_place_ids"]) if state else []
+        pending = json.loads(state["pending_place_ids"]) if state else []
+        home_since = state["home_since_at"] if state else 0
+        triggered_at = state["inactivity_triggered_at"] if state else 0
+        latest_ts = state["ts"] if state else None
+        first = state is None  # 这批里的第一个点如果就是该成员的第一个点：只记状态
+        known = set(by_id)  # 状态里已被删除的地点 id 直接丢弃：不产生事件，也不再存进状态
+        inside = [pid for pid in inside if pid in known]
+        pending = [pid for pid in pending if pid in known]
+        used = await db.one("SELECT COUNT(*) AS n FROM location_points WHERE user_id = ? AND ts >= ?",
+                            (user_id, bjt_day_start_ms(now)))
+        room = max(0, MAX_POINTS_PER_DAY - used["n"])
+        for pt in points:
+            if accepted >= room:
+                break  # 当日上限已满：其余丢弃
+            stored = await db.execute_rowcount(
+                "INSERT OR IGNORE INTO location_points (user_id, ts, lat, lng, accuracy) "
+                "VALUES (?, ?, ?, ?, ?)", (user_id, pt["ts"], pt["lat"], pt["lng"], pt["acc"]))
+            if stored == 0:
+                continue
+            accepted += 1
+            if latest_ts is not None and pt["ts"] <= latest_ts:
+                continue  # 早于最新位置的点：只补轨迹，不回放围栏状态
+            if first:
+                inside, pending = geofence.initial_state(places, pt["lat"], pt["lng"])
+                home_since = pt["ts"] if home_id in inside else 0
+                first = False
+            else:
+                inside, pending, produced = geofence.evaluate(inside, pending, places, pt["lat"], pt["lng"])
+                for ch in produced:
+                    place = by_id[ch["placeId"]]
+                    await _record_change(db, m["family_id"], user_id, place, ch["action"], pt["ts"])
+                    changes.append({**ch, "placeName": place["name"], "isHome": place["isHome"],
+                                    "ts": pt["ts"]})
+                    if place["isHome"]:
+                        home_since = pt["ts"] if ch["action"] == "in" else 0
+            newest, latest_ts = pt, pt["ts"]
+        if newest is not None:
+            await db.execute(
+                """INSERT INTO member_location (user_id, lat, lng, accuracy, ts, inside_place_ids,
+                                                pending_place_ids, home_since_at, inactivity_triggered_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(user_id) DO UPDATE SET lat = excluded.lat, lng = excluded.lng,
+                       accuracy = excluded.accuracy, ts = excluded.ts,
+                       inside_place_ids = excluded.inside_place_ids,
+                       pending_place_ids = excluded.pending_place_ids,
+                       home_since_at = excluded.home_since_at,
+                       inactivity_triggered_at = excluded.inactivity_triggered_at""",
+                (user_id, newest["lat"], newest["lng"], newest["acc"], newest["ts"], json.dumps(inside),
+                 json.dumps(pending), home_since, triggered_at))
+    return {"accepted": accepted, "changes": changes}
+
+
+def split_segments(points: list) -> list:
+    """按 30 分钟间隔把当天的点分成若干段（每段是一个点的数组）。"""
+    segments = []
+    for pt in points:
+        if segments and pt["ts"] - segments[-1][-1]["ts"] <= SEGMENT_GAP_MS:
+            segments[-1].append(pt)
+        else:
+            segments.append([pt])
+    return segments
+
+
+async def _place_name(db: Database, family_id: int, place_ids: list) -> str:
+    """最新位置所在的地点名（在外或尚未判定时为空串）。"""
+    names = []
+    for pid in place_ids:
+        row = await db.one("SELECT name FROM places WHERE id = ? AND family_id = ?", (pid, family_id))
+        if row:
+            names.append(row["name"])
+    return "、".join(names)
+
+
+async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
+    """某位父母成员的今日轨迹：最新位置、当天的点、分段。"""
+    m = await families.require_membership(db, viewer_id)
+    try:
+        target_id = int(target_id)
+    except (TypeError, ValueError):
+        target_id = 0
+    target = await db.one("SELECT role FROM members WHERE family_id = ? AND user_id = ?",
+                          (m["family_id"], target_id))
+    if target is None:
+        raise FamilyError(CODE_BUSINESS_INVALID, "该成员不在家庭中")
+    if target["role"] != "parent":
+        raise FamilyError(CODE_BUSINESS_INVALID, "只能查看父母成员的今日轨迹")
+    day_start = bjt_day_start_ms(now)
+    rows = await db.all(
+        "SELECT ts, lat, lng, accuracy FROM location_points "
+        "WHERE user_id = ? AND ts >= ? AND ts <= ? ORDER BY ts", (target_id, day_start, now))
+    points = [{"ts": r["ts"], "lat": r["lat"], "lng": r["lng"], "acc": r["accuracy"]} for r in rows]
+    loc = await db.one("SELECT lat, lng, accuracy, ts, inside_place_ids FROM member_location "
+                       "WHERE user_id = ?", (target_id,))
+    latest = None
+    if loc is not None:
+        latest = {"lat": loc["lat"], "lng": loc["lng"], "acc": loc["accuracy"], "ts": loc["ts"],
+                  "placeName": await _place_name(db, m["family_id"],
+                                                 json.loads(loc["inside_place_ids"]))}
+    return {"latest": latest, "points": points, "segments": split_segments(points), "serverTime": now}

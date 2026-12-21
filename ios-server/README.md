@@ -2,6 +2,17 @@
 
 客户端请求代理服务：解密客户端 AES-128-CBC 密文请求，重构为上游明文请求并转发，再把上游响应统一重映射为本服务包络返回。
 
+**一台 server 服务 3 个产品线**（prdId 由客户端 adhead 透传，服务端按它分流）：
+
+| prdId | 产品 | 响应格式 | 业务 |
+|---|---|---|---|
+| 4115205 | 产品线 A | 明文包络 | 天枢代理 + 天气/高程/AI 对话/订阅策略 |
+| 4115206 | 智能卫星导航 com.hxwl.wxdh | 明文包络 | 同上 |
+| 4115210 | 「在这儿吗」zaizhe-app | `{"enc": base64(AES(JSON))}` | 天枢代理（同上）+ 家庭业务（`FAMILY_ENABLED` 开关） |
+
+> ⚠️ 「在这儿吗」客户端要求**响应也加密**（其他两个产品线是明文）。服务端按 adhead 的 `prdId` 判断：只有 `ZAIZHE_PRD_IDS`（默认 `4115210`）内的请求才把响应包成 `{"enc": ...}`，另外两个产品线零变化。
+> ⚠️ 三条产品线**共用同一份 `AES_KEY`/`AES_IV`**（请求解密用），在这儿吗客户端 `spec.json` 须与本 server `.env` 一致。
+
 ## 响应包络
 
 所有 JSON 接口（除 SSE 流）统一返回：
@@ -10,6 +21,8 @@
 {"ok": true,  "code": 0,    "message": "",       "result": { ...业务数据... }}
 {"ok": false, "code": 9001, "message": "请求解密失败"}
 ```
+
+「在这儿吗」（prdId ∈ ZAIZHE_PRD_IDS 且 ENCRYPT_RESPONSES=true）的响应整体再加密一层：`{"enc": "<base64 AES-128-CBC(上述包络)>"}`，客户端用同一密钥解密。
 
 - 成功：`ok=true`、`code=0`、`result` 为业务数据
 - 失败：`ok=false`、`code` 为错误码、无 `result`
@@ -98,12 +111,51 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 | 9007 | 对话请求超过限流阈值 |
 | 9010 | 领域上游接口失败（天气/高程） |
 | 9011 | 天气上游凭证未配置 |
+| 9020 | 需要有效订阅（在这儿吗家庭业务） |
+| 9021 | 未登录或会话失效（在这儿吗） |
+| 9023 | 邀请码无效（在这儿吗） |
+| 9024 | 已在家庭中（在这儿吗） |
+| 9025 | 无权限，仅家庭创建者可操作（在这儿吗） |
+| 9026 | 家庭已满（在这儿吗） |
+| 9027 | SOS 已不是待响应状态（在这儿吗） |
+| 9028 | 参数业务校验失败（在这儿吗） |
 | 31xxxx | 上游业务错误码（原样透传） |
+
+## 「在这儿吗」家庭业务（FAMILY_ENABLED）
+
+`FAMILY_ENABLED=false`（默认）时整块业务关闭：不挂路由、不建库、不跑定时任务、不做 family 专属启动校验——对另外两个产品线零变化。开启后额外提供 30 个接口（Apple 登录、家庭与成员、订阅权益、常用地点、位置与围栏、动态、问候、SOS、APNs 推送、设备登记），数据存本地 SQLite，完整接口表与客户端对接注意见老仓库 README 或 `app/family/routers_*.py` 各路由 docstring。
+
+**天枢代理类接口（登录/商品/验单/埋点等）三条产品线共用同一份实现**，在这儿吗额外做两件事：
+
+- `/api/v1/store/verify`、`/restore`：请求里 `expiresAtMs`/`productId`/`originalTransactionId`/`environment` 四个字段摘出来记入服务端权益表（家庭业务据此做订阅门控），**不转发天枢**；不带这些字段的请求（其他产品线）原样转发、行为不变。
+- 权益写入失败只记日志、不影响验单/恢复结果。
+
+开启步骤：
+
+```bash
+# 1. 生成会话密钥（prod 必填；多 worker 必须同一把）
+python3 -c "import secrets; print(secrets.token_hex(32))"
+# 2. .env 里设 FAMILY_ENABLED=true、SESSION_SECRET=<上一步>、APPLE_BUNDLE_ID=<Bundle ID>，
+#    需要推送再配 APNS_KEY_ID / APNS_TEAM_ID / APNS_PRIVATE_KEY_PATH / APNS_TOPIC 四项
+# 3. 重启服务（启动时自动建表/迁移 data/zaizhe.db）
+```
+
+模拟器联调登录（开发旁路，仅非 prod）：
+
+```bash
+.venv/bin/python scripts/dev_apple_auth.py serve --port 8099   # 本地假 Apple 签发方
+# .env 设 APPLE_JWKS_URL=http://127.0.0.1:8099/.well-known/jwks.json 后重启服务端
+.venv/bin/python scripts/dev_apple_auth.py mint sim-parent       # 签一个 identityToken 给 App 联调
+```
 
 ## 联调
 
 ```bash
+# 4115205 / 4115206（默认 4115205；PRD_ID 环境变量切换）
 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/session/start --data '{}'
+# 在这儿吗（4115210）：响应 {"enc":...} 会自动解密打印
+PRD_ID=4115210 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/lookup --data '{"code":"000000"}'
+PRD_ID=4115210 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/bootstrap --token <token>
 ```
 
 ## 测试

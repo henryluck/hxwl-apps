@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import time
 import uuid
@@ -11,9 +12,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app.config import Settings, settings as default_settings
-from app.crypto import CryptoError
-from app.errors import CODE_DECRYPT_FAILED, CODE_INTERNAL, error_response
+from app.config import Settings, settings as default_settings, validate_settings
+from app.crypto import CryptoError, decrypt_b64, encrypt_to_b64
+from app.deps import is_sensitive_path
+from app.errors import CODE_DECRYPT_FAILED, CODE_INTERNAL, FamilyError, error_response
 from app.ratelimit import SlidingWindowLimiter
 from app.qweather import QWeatherClient
 from app.routers import (account, admin, attribution, chat, feedback, geo,
@@ -33,17 +35,53 @@ _TOKEN_REFRESH_INTERVAL_SEC = 300  # 5 分钟
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理：启动时创建 HTTP 客户端和天枢客户端，关闭时清理资源"""
-    http = httpx.AsyncClient(timeout=app.state.settings.tianxu_timeout_sec)
-    app.state.http = http
-    app.state.tianxu = TianxuClient(http, app.state.settings)
-    app.state.siliconflow = SiliconFlowClient(http, app.state.settings)  # 复用连接池，超时按请求覆盖
-    app.state.qweather = QWeatherClient(http, app.state.settings)  # 和风天气（未配置时路由层降级 9011）
+    # 先校验配置：坏配置（AES 长度不对、prod 缺关键项）在初始化任何资源前直接拒绝启动
+    validate_settings(app.state.settings)
+    # 测试通过 create_app(http_client=...) 注入客户端时不覆盖：注入的替身在 lifespan 之后必须仍然生效
+    injected = getattr(app.state, "http", None) is not None
+    if not injected:
+        app.state.http = httpx.AsyncClient(timeout=app.state.settings.tianxu_timeout_sec)
+        app.state.tianxu = TianxuClient(app.state.http, app.state.settings)
+        app.state.siliconflow = SiliconFlowClient(app.state.http, app.state.settings)
+        app.state.qweather = QWeatherClient(app.state.http, app.state.settings)
     # 意见反馈：本地 SQLite，启动时建库建表
     app.state.feedback_db_path = app.state.settings.feedback_db_path
     await init_db(app.state.settings.feedback_db_path)
-    logger.info("edge started: env=%s base=%s docs=%s",
+    # 「在这儿吗」家庭业务：FAMILY_ENABLED=true 才初始化（默认关闭，对其他产品线零变化）
+    app.state.family_db = None
+    app.state.apple_verifier = None
+    app.state.apns, app.state.apns_http = None, None
+    app.state.jobs_task = None
+    if app.state.settings.family_enabled:
+        from app.family.apns import APNsClient
+        from app.family.auth import AppleVerifier
+        from app.family.db import Database
+        from app.family import demo_family, jobs, notify
+        from app.family.timeutil import now_ms
+
+        # 家庭业务库：SQLite（WAL），启动时执行迁移
+        app.state.family_db = Database(app.state.settings.family_db_path)
+        await app.state.family_db.open()
+        # Apple 登录校验器（按配置的 bundle id；JWKS 地址非 prod 可指向本地假签发方）
+        app.state.apple_verifier = AppleVerifier(app.state.settings.apple_bundle_id,
+                                                 jwks_url=app.state.settings.apple_jwks_url)
+        # 定时任务（久未出门检查、清理过期数据）
+        app.state.jobs_stop = asyncio.Event()
+        app.state.jobs_task = asyncio.create_task(
+            jobs.run_forever(app.state.family_db, f"worker-{uuid.uuid4().hex[:8]}", app.state.jobs_stop,
+                             notify.dispatcher(app.state)))
+        # APNs 直连：四项配置齐全才启用；未配置时 app.state.apns 为 None，推送为空操作
+        if app.state.settings.apns_enabled:
+            app.state.apns_http = httpx.AsyncClient(http2=True)
+            app.state.apns = APNsClient(
+                app.state.apns_http, app.state.settings.apns_key_id, app.state.settings.apns_team_id,
+                Path(app.state.settings.apns_private_key_path).read_text(), app.state.settings.apns_topic)
+        # 演示家庭（配置了 DEMO_FAMILY_CODE 才启用）
+        await demo_family.ensure(app.state.family_db, app.state.settings.demo_family_code, now_ms())
+    logger.info("edge started: env=%s base=%s docs=%s family=%s",
                 app.state.settings.tianxu_env, app.state.settings.tianxu_base_url,
-                "on" if app.state.settings.docs_enabled else "off")
+                "on" if app.state.settings.docs_enabled else "off",
+                "on" if app.state.settings.family_enabled else "off")
 
     # AccessToken 集中管理：本 server 作为消费方，后台每 5 分钟从 provider
     # 拉取 token 确保新鲜（缓存有效则不发 HTTP，进入提前刷新窗口才真正拉取）。
@@ -57,8 +95,15 @@ async def lifespan(app: FastAPI):
         await token_task
     except asyncio.CancelledError:
         pass
-    # 关闭 HTTP 客户端连接
-    await http.aclose()
+    if not injected:
+        await app.state.http.aclose()
+    if app.state.jobs_task is not None:
+        app.state.jobs_stop.set()
+        await app.state.jobs_task
+    if app.state.family_db is not None:
+        await app.state.family_db.close()
+    if app.state.apns_http is not None:
+        await app.state.apns_http.aclose()
 
 
 async def _token_refresher(tianxu: TianxuClient) -> None:
@@ -125,6 +170,32 @@ def create_app(settings: Optional[Settings] = None,
         # 同上：异常原文（含类名/路径/库版本）只进日志，不下发客户端
         return JSONResponse(status_code=200, content=error_response(CODE_INTERNAL, "内部错误"))
 
+    # 家庭业务错误：返回 HTTP 200 + 业务错误码（文案面向用户，直接下发）
+    @app.exception_handler(FamilyError)
+    async def _family_error_handler(request: Request, exc: FamilyError):
+        logger.info("[%s] family error code=%s msg=%s",
+                    getattr(request.state, "rid", ""), exc.code, exc.msg)
+        return JSONResponse(status_code=200, content=error_response(exc.code, exc.msg))
+
+    def _wants_encrypted_response(request: Request) -> bool:
+        """判断请求是否来自需要加密响应的 App（「在这儿吗」）。
+
+        依据 adhead 里的 prdId（服务端唯一可靠的产品识别字段）：在 ZAIZHE_PRD_IDS 内才加密。
+        其他产品线的响应保持明文，不受影响。adhead 解析失败时按不加密处理（客户端拿到的
+        是 9001 明文错误包络，比拿到无法解密的 enc 包络更易定位问题）。
+        """
+        if not s.encrypt_responses or not s.zaizhe_prd_ids:
+            return False
+        auth = request.headers.get("authorization", "")
+        if not auth.strip():
+            return False
+        try:
+            adhead = decrypt_b64(auth)
+        except CryptoError:
+            return False
+        prd_id = str(adhead.get("prdId") or "").strip() if isinstance(adhead, dict) else ""
+        return prd_id in s.zaizhe_prd_ids
+
     # 请求关联日志中间件：为每个 /api/v1 请求生成 rid，串联「入口→天枢转发→响应」全链路，便于真机联调定位
     @app.middleware("http")
     async def _request_id_middleware(request: Request, call_next):
@@ -142,8 +213,24 @@ def create_app(settings: Optional[Settings] = None,
             return response
         # 读取返回给 app 端的响应体并记录；body_iterator 被消费后需重建响应再返回，否则客户端收到空体
         body = b"".join([chunk async for chunk in response.body_iterator])
-        logger.info("[%s] <- %s %sms body=%s", rid, response.status_code, ms,
-                    body.decode("utf-8", "ignore"))
+        # 响应加密：「在这儿吗」客户端要求响应整体 AES 加密为 {"enc": ...}（客户端用同一密钥解密）。
+        # 只对 ZAIZHE_PRD_IDS 内的 prdId 生效，其他产品线响应保持明文。
+        if (_wants_encrypted_response(request)
+                and response.headers.get("content-type", "").startswith("application/json")):
+            try:
+                envelope = json.loads(body)
+            except ValueError:
+                envelope = None
+            if isinstance(envelope, dict):
+                enc = encrypt_to_b64(envelope, key=s.aes_key, iv=s.aes_iv)
+                logger.info("[%s] <- %s %sms enc-resp", rid, response.status_code, ms)
+                return Response(content=json.dumps({"enc": enc}), status_code=response.status_code,
+                                media_type="application/json")
+        if is_sensitive_path(request.url.path):
+            logger.info("[%s] <- %s %sms (家庭业务接口，不记录响应体)", rid, response.status_code, ms)
+        else:
+            logger.info("[%s] <- %s %sms body=%s", rid, response.status_code, ms,
+                        body.decode("utf-8", "ignore"))
         return Response(content=body, status_code=response.status_code,
                         headers=dict(response.headers), media_type=response.media_type)
 
@@ -158,6 +245,24 @@ def create_app(settings: Optional[Settings] = None,
     app.include_router(paywall.router)
     app.include_router(statistics.router)
     app.include_router(weather.router)
+    # 「在这儿吗」家庭业务路由：FAMILY_ENABLED=true 才挂载（关闭时这些路径 404，对其他产品线零变化）
+    if s.family_enabled:
+        from app.family.routers_account import router as family_account_router
+        from app.family.routers_device import router as device_router
+        from app.family.routers_feed import router as feed_router
+        from app.family.routers_family import router as family_router
+        from app.family.routers_location import router as location_router
+        from app.family.routers_message import router as message_router
+        from app.family.routers_place import router as place_router
+        from app.family.routers_sos import router as sos_router
+        app.include_router(family_account_router)
+        app.include_router(family_router)
+        app.include_router(place_router)
+        app.include_router(device_router)
+        app.include_router(location_router)
+        app.include_router(message_router)
+        app.include_router(sos_router)
+        app.include_router(feed_router)
 
     # 静态 HTML：把 .html 等文件放进 app/static/，即可通过 http://<host>:8000/<文件名> 访问
     # 挂载在根路径并放在所有 API 路由之后，确保 /api/v1/* 与 /docs 等仍优先匹配；html=True 支持 / 目录索引
@@ -170,4 +275,7 @@ def create_app(settings: Optional[Settings] = None,
 
 settings = default_settings
 logging.basicConfig(level=settings.log_level)
+# 第三方库的请求行日志会把 URL 写进日志，而 APNs 的请求路径里有设备令牌；本服务自己的脱敏日志已覆盖推送与天枢转发
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 app = create_app()

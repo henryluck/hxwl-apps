@@ -1,0 +1,105 @@
+"""家庭路由：建家、查邀请码、加入、邀请。"""
+from fastapi import APIRouter, Depends, Request
+
+from app.deps import ParsedRequest, parse_request
+from app.errors import success_response
+from app.family import families, notify
+from app.family.db import Database
+from app.family.dependencies import current_user, get_db, request_data, subscribed_user
+from app.family.ratelimits import check_rate
+from app.family.timeutil import now_ms
+
+router = APIRouter()
+
+
+@router.post("/api/v1/family/create")
+async def create_family(req: ParsedRequest = Depends(parse_request),
+                        user: dict = Depends(current_user),
+                        db: Database = Depends(get_db)):
+    """创建家庭。不要求订阅；邀请能力由邀请接口单独门控。"""
+    data = request_data(req)
+    return success_response(await families.create_family(
+        db, user["id"], data.get("role"), data.get("name"), data.get("home"), now_ms()))
+
+
+@router.post("/api/v1/family/lookup")
+async def lookup(request: Request, req: ParsedRequest = Depends(parse_request)):
+    """凭邀请码查家庭名与人数（登录前校验）。公开接口，按设备限流。"""
+    check_rate(request.app.state, "lookup", req)
+    return success_response(await families.lookup(request.app.state.family_db, request_data(req).get("code")))
+
+
+@router.post("/api/v1/family/join")
+async def join_family(request: Request, req: ParsedRequest = Depends(parse_request),
+                      user: dict = Depends(subscribed_user),
+                      db: Database = Depends(get_db)):
+    """凭邀请码加入家庭。要求有效订阅（9020）。加入后通知创建者。"""
+    check_rate(request.app.state, "join", req)
+    data = request_data(req)
+    snap = await families.join_family(db, user["id"], data.get("code"), data.get("role"), now_ms())
+    fam = snap["family"]
+    owner_id = (await families.get_family(db, fam["id"]))["owner_user_id"]
+    await notify.push(request.app.state, fam["id"], only=(owner_id,), title="家庭成员加入",
+                      body=f"{user['display_name']}加入了你创建的家庭", data={"type": "family"})
+    return success_response(snap)
+
+
+@router.post("/api/v1/family/invite")
+async def invite(req: ParsedRequest = Depends(parse_request),
+                 user: dict = Depends(subscribed_user),
+                 db: Database = Depends(get_db)):
+    """取邀请码与人数：仅创建者。要求有效订阅（9020）。"""
+    return success_response(await families.invite_info(db, user["id"]))
+
+
+@router.post("/api/v1/family/update")
+async def update_family(req: ParsedRequest = Depends(parse_request),
+                        user: dict = Depends(subscribed_user),
+                        db: Database = Depends(get_db)):
+    """改家庭名：仅创建者，要求有效订阅。"""
+    return success_response(await families.update_name(db, user["id"], request_data(req).get("name"), now_ms()))
+
+
+@router.post("/api/v1/family/inactivity")
+async def set_inactivity(req: ParsedRequest = Depends(parse_request),
+                         user: dict = Depends(subscribed_user),
+                         db: Database = Depends(get_db)):
+    """久未出门提醒设置：仅创建者，要求有效订阅。"""
+    return success_response(await families.set_inactivity(db, user["id"], request_data(req), now_ms()))
+
+
+@router.post("/api/v1/family/members/remove")
+async def remove_member(req: ParsedRequest = Depends(parse_request),
+                        user: dict = Depends(subscribed_user),
+                        db: Database = Depends(get_db)):
+    """移出家庭成员：仅创建者，要求有效订阅。"""
+    return success_response(await families.remove_member(
+        db, user["id"], request_data(req).get("userId"), now_ms()))
+
+
+@router.post("/api/v1/family/leave")
+async def leave(req: ParsedRequest = Depends(parse_request),
+                user: dict = Depends(current_user),
+                db: Database = Depends(get_db)):
+    """退出家庭。不要求订阅。"""
+    await families.leave_family(db, user["id"], now_ms())
+    return success_response(None)
+
+
+@router.post("/api/v1/family/log")
+async def family_log(req: ParsedRequest = Depends(parse_request),
+                     user: dict = Depends(current_user),
+                     db: Database = Depends(get_db)):
+    """家庭消息（成员与设置变动），倒序分页：before 游标、limit 条数（默认 50，最多 100）。"""
+    m = await families.require_membership(db, user["id"])
+    data = request_data(req)
+
+    def _int(key: str, default: int) -> int:
+        try:
+            return int(data.get(key) or default)
+        except (TypeError, ValueError):
+            return default
+
+    items = await families.list_log(db, m["family_id"], max(0, _int("before", 0)),
+                                    min(100, max(1, _int("limit", 50))))
+    return success_response(items)

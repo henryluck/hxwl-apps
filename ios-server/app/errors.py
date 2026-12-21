@@ -20,6 +20,24 @@ CODE_RATE_LIMITED = 9007  # 对话请求超过限流阈值（每设备 分钟/�
 CODE_UPSTREAM_FAILED = 9010  # 领域上游接口失败（天气/高程：网络失败或业务错误）
 CODE_WEATHER_NOT_CONFIGURED = 9011  # 未配置天气上游凭证
 
+# —— 「在这儿吗」家庭业务错误码 ——
+CODE_SUBSCRIPTION_REQUIRED = 9020  # 需要有效订阅（家庭业务）
+CODE_UNAUTHENTICATED = 9021  # 未登录或会话失效
+CODE_INVITE_CODE_INVALID = 9023  # 邀请码无效
+CODE_ALREADY_IN_FAMILY = 9024  # 已在家庭中
+CODE_FORBIDDEN = 9025  # 无权限（仅家庭创建者可操作）
+CODE_FAMILY_FULL = 9026  # 家庭已满
+CODE_SOS_NOT_PENDING = 9027  # SOS 已不是待响应状态
+CODE_BUSINESS_INVALID = 9028  # 业务校验失败（参数取值不合法）
+
+
+class FamilyError(Exception):
+    """家庭业务错误：由全局处理器转成 HTTP 200 + 本服务包络。"""
+    def __init__(self, code: int, msg: str):
+        self.code = code
+        self.msg = msg
+        super().__init__(msg)
+
 
 def error_response(code: int, msg: str) -> dict:
     """构造失败包络。

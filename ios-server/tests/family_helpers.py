@@ -1,0 +1,59 @@
+"""家庭业务测试工具：构造加密请求、登录拿令牌、直接建用户。"""
+import uuid
+
+from app.crypto import encrypt_to_b64
+from app.family import families
+from app.family.timeutil import now_ms
+
+ADHEAD = {"deviceId": "dev-1", "prdId": "1", "model": "iPhone15,2", "sysVersion": "17.0",
+          "appVersion": "1.0.0"}
+
+
+def call(client, path, data=None, token=None, adhead=None):
+    """发加密 POST，返回响应（测试环境关闭响应加密，响应为明文包络）。"""
+    payload = {"data": {} if data is None else data}
+    if token:
+        payload["token"] = token
+    return client.post(path, content=encrypt_to_b64(payload),
+                       headers={"Authorization": encrypt_to_b64(adhead or ADHEAD),
+                                "Content-Type": "application/json"})
+
+
+def sign_in(client, app, sub="user-a", name=None):
+    """登记一个 Apple sub 并登录，返回 (token, user_id)。"""
+    app.state.apple_verifier.tokens[f"tok-{sub}"] = sub
+    data = {"identityToken": f"tok-{sub}"}
+    if name:
+        data["name"] = name
+    r = call(client, "/api/v1/family/session", data)
+    assert r.status_code == 200 and r.json()["ok"], r.text
+    result = r.json()["result"]
+    return result["token"], result["user"]["id"]
+
+
+async def make_user(db, name="小明", sub=None, now=1_000_000):
+    """服务层单测直接建用户，返回 user_id。"""
+    return await db.execute(
+        "INSERT INTO users (apple_sub, display_name, created_at) VALUES (?, ?, ?)",
+        (sub or f"sub-{uuid.uuid4().hex}", name, now))
+
+
+DAY = 86_400_000
+HOME = {"lat": 31.23, "lng": 121.47}
+
+
+def grant(client, token):
+    """通过验单接口写入权益记录（模拟已订阅 30 天）。"""
+    r = call(client, "/api/v1/store/verify",
+             {"transactionId": f"tx-{token[-10:]}", "simulatesAskToBuyInSandbox": True,
+              "productId": "guard.week", "expiresAtMs": now_ms() + 30 * DAY}, token=token)
+    assert r.json()["ok"] is True, r.text
+
+
+async def family_with_parent(db, now=1_000_000):
+    """创建者（子女）+ 一位父母成员（「家」在 HOME，半径 200 米）。返回 (owner, parent, family_id)。"""
+    owner = await make_user(db, name="小明", now=now)
+    snap = await families.create_family(db, owner, "child", None, HOME, now)
+    parent = await make_user(db, name="妈妈", now=now + 1)
+    await families.join_family(db, parent, snap["family"]["inviteCode"], "parent", now + 2)
+    return owner, parent, snap["family"]["id"]
