@@ -175,7 +175,7 @@ def load_settings() -> Settings:
         # 关闭时这些路径 404，其余产品线完全不受影响。生产开启前必须先配 SESSION_SECRET。
         family_enabled=os.getenv("FAMILY_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on"),
         # 「在这儿吗」的天枢产品 prdId（逗号分隔可多个）：命中则响应加密为 {"enc": ...}
-        zaizhe_prd_ids=tuple(p.strip() for p in os.getenv("ZAIZHE_PRD_IDS", "4115210").split(",") if p.strip()),
+        zaizhe_prd_ids=tuple(p.strip() for p in os.getenv("ZAIZHE_PRD_IDS", "4115211").split(",") if p.strip()),
         encrypt_responses=os.getenv("ENCRYPT_RESPONSES", "true").strip().lower() in ("1", "true", "yes", "on"),
         family_db_path=os.getenv("FAMILY_DB_PATH", "data/zaizhe.db"),
         session_secret=os.getenv("SESSION_SECRET") or secrets.token_hex(32),

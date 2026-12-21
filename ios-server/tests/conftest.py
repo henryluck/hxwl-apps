@@ -25,7 +25,10 @@ for _k in ("QWEATHER_KID", "QWEATHER_PROJECT_ID", "QWEATHER_API_HOST",
 # 响应加密默认关闭：保持既有用例的明文断言，加密专项用例自行开启。
 os.environ["FAMILY_ENABLED"] = "false"
 os.environ["ENCRYPT_RESPONSES"] = "false"
-for _k in ("FAMILY_DB_PATH", "SESSION_SECRET", "SESSION_TTL_DAYS", "APPLE_JWKS_URL",
+# 本地 .env 若配了 SESSION_SECRET，load_dotenv 会在 import app.config 时把它灌回 os.environ，
+# 而 validate_settings 是运行时实时读 os.getenv 的 —— 这里强制置空，需要配置的用例自行 setenv
+os.environ["SESSION_SECRET"] = ""
+for _k in ("FAMILY_DB_PATH", "SESSION_TTL_DAYS", "APPLE_JWKS_URL",
            "APPLE_BUNDLE_ID", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_PRIVATE_KEY_PATH",
            "APNS_TOPIC", "DEMO_FAMILY_CODE", "ZAIZHE_PRD_IDS"):
     os.environ.pop(_k, None)

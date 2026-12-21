@@ -2,12 +2,12 @@
 
 用法:
     python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/session/start --data '{}'
-    PRD_ID=4115210 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/lookup --data '{"code":"000000"}'
-    PRD_ID=4115210 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/bootstrap --token <会话令牌>
+    PRD_ID=4115211 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/lookup --data '{"code":"000000"}'
+    PRD_ID=4115211 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/bootstrap --token <会话令牌>
 
 - 加密 Key/IV 取自环境变量 AES_KEY / AES_IV（仓库根目录有 .env 时自动加载）。
 - prdId 从环境变量 PRD_ID 读取，默认 `4115205`（本 server 共用的产品线：4115205 / 4115206 /
-  「在这儿吗」4115210），与 App spec.json integrations.edge.prdId 保持一致。
+  「在这儿吗」4115211），与 App spec.json integrations.edge.prdId 保持一致。
 - 响应为 {"enc": ...} 包裹时自动解密（「在这儿吗」开启响应加密时），打印明文包络。
 """
 import argparse
@@ -24,7 +24,7 @@ sys.path.insert(0, str(project_root))
 
 from app.crypto import decrypt_b64, encrypt_to_b64  # noqa: E402
 
-DEFAULT_PRD_ID = "4115205"  # 本产品线 prdId（另一产品线为 4115206，「在这儿吗」为 4115210）
+DEFAULT_PRD_ID = "4115205"  # 本产品线 prdId（另一产品线为 4115206，「在这儿吗」为 4115211）
 
 
 def build_adhead(user_id: str | None = None, prd_id: str = "") -> dict:

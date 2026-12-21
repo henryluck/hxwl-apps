@@ -10,7 +10,7 @@ import app.config as cfg
 from app.crypto import decrypt_b64, encrypt_to_b64
 from app.main import create_app
 
-ZAIZHE_PRD_ID = "4115210"  # 「在这儿吗」
+ZAIZHE_PRD_ID = "4115211"  # 「在这儿吗」
 OTHER_PRD_ID = "4115206"   # 智能卫星导航（共用本 server 的另一产品线）
 
 

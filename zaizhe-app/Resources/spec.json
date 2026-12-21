@@ -18,7 +18,7 @@
   },
   "integrations": {
     "zhongtai": {
-      "prdId": "4115210",
+      "prdId": "4115211",
       "baseURL": "http://127.0.0.1:8000",
       "baseURLProd": "https://TODO-PROD-HOST.example.com",
       "aesKey": "BHEBEQd6Qz96aroF",

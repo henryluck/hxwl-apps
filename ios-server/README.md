@@ -8,9 +8,9 @@
 |---|---|---|---|
 | 4115205 | 产品线 A | 明文包络 | 天枢代理 + 天气/高程/AI 对话/订阅策略 |
 | 4115206 | 智能卫星导航 com.hxwl.wxdh | 明文包络 | 同上 |
-| 4115210 | 「在这儿吗」zaizhe-app | `{"enc": base64(AES(JSON))}` | 天枢代理（同上）+ 家庭业务（`FAMILY_ENABLED` 开关） |
+| 4115211 | 「在这儿吗」zaizhe-app | `{"enc": base64(AES(JSON))}` | 天枢代理（同上）+ 家庭业务（`FAMILY_ENABLED` 开关） |
 
-> ⚠️ 「在这儿吗」客户端要求**响应也加密**（其他两个产品线是明文）。服务端按 adhead 的 `prdId` 判断：只有 `ZAIZHE_PRD_IDS`（默认 `4115210`）内的请求才把响应包成 `{"enc": ...}`，另外两个产品线零变化。
+> ⚠️ 「在这儿吗」客户端要求**响应也加密**（其他两个产品线是明文）。服务端按 adhead 的 `prdId` 判断：只有 `ZAIZHE_PRD_IDS`（默认 `4115211`）内的请求才把响应包成 `{"enc": ...}`，另外两个产品线零变化。
 > ⚠️ 三条产品线**共用同一份 `AES_KEY`/`AES_IV`**（请求解密用），在这儿吗客户端 `spec.json` 须与本 server `.env` 一致。
 
 ## 响应包络
@@ -153,9 +153,9 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 ```bash
 # 4115205 / 4115206（默认 4115205；PRD_ID 环境变量切换）
 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/session/start --data '{}'
-# 在这儿吗（4115210）：响应 {"enc":...} 会自动解密打印
-PRD_ID=4115210 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/lookup --data '{"code":"000000"}'
-PRD_ID=4115210 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/bootstrap --token <token>
+# 在这儿吗（4115211）：响应 {"enc":...} 会自动解密打印
+PRD_ID=4115211 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/lookup --data '{"code":"000000"}'
+PRD_ID=4115211 python scripts/make_request.py --url http://127.0.0.1:8000/api/v1/family/bootstrap --token <token>
 ```
 
 ## 测试

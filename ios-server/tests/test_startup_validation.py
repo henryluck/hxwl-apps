@@ -308,12 +308,12 @@ def test_jwks_url_without_http_scheme_refuses_to_start(monkeypatch):
 
 
 def test_zaizhe_prd_ids_default():
-    assert load_settings().zaizhe_prd_ids == ("4115210",)
+    assert load_settings().zaizhe_prd_ids == ("4115211",)
 
 
 def test_zaizhe_prd_ids_parses_list_and_trims(monkeypatch):
-    monkeypatch.setenv("ZAIZHE_PRD_IDS", " 4115210 , 9999 ,")
-    assert load_settings().zaizhe_prd_ids == ("4115210", "9999")
+    monkeypatch.setenv("ZAIZHE_PRD_IDS", " 4115211 , 9999 ,")
+    assert load_settings().zaizhe_prd_ids == ("4115211", "9999")
 
 
 def encrypt(payload):
