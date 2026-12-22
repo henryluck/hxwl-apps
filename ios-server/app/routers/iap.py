@@ -37,12 +37,17 @@ def _split_app_fields(data: Any) -> tuple:
 
 
 async def _sync_entitlement(state, req: ParsedRequest, meta: dict, result: dict) -> None:
-    """验单/恢复购买成功且带会话令牌与到期时间时，写入服务端权益记录。
+    """验单/恢复购买成功且带会话令牌时，写入服务端权益记录。
+
+    权益字段口径：
+    - 终身会员（非消耗型买断，entitlement.LIFETIME_PRODUCT_IDS）：无到期时间，统一记为永久有效
+      （忽略客户端上报的 expiresAtMs，也不受 400 天上限约束）；
+    - 自动续订商品：必须带 expiresAtMs，且不得晚于现在 + MAX_ENTITLEMENT_SPAN_MS。
 
     任何失败（令牌无效、到期时间非法、写库异常、family_db 未启用）都只记 warning 日志并返回，
     本函数不向外抛异常，保证已成功的转发结果原样返回给客户端（写权益失败不得影响转发结果）。
     """
-    if not result.get("ok") or "expiresAtMs" not in meta or not req.token:
+    if not result.get("ok") or not req.token:
         return
     db = getattr(state, "family_db", None)
     if db is None:
@@ -52,15 +57,21 @@ async def _sync_entitlement(state, req: ParsedRequest, meta: dict, result: dict)
         from app.family.entitlement import MAX_ENTITLEMENT_SPAN_MS
         from app.family.session import parse_token
 
-        user_id = parse_token(state.settings.session_secret, req.token)
+        product_id = str(meta.get("productId") or "")
         now = now_ms()
-        expires_at = int(meta["expiresAtMs"])
-        if expires_at > now + MAX_ENTITLEMENT_SPAN_MS:
-            # 到期时间是客户端上报的，只信合理范围：比现在晚超过上限（最长商品是年订，另留宽限期）
-            # 视为异常数据，拒绝记录（已过期的到期时间不受影响，照常记录）
-            logger.warning("[%s] 权益到期时间超出上限，拒绝记录（不影响验单/恢复结果）", req.rid)
+        if product_id in entitlement.LIFETIME_PRODUCT_IDS:
+            expires_at = entitlement.LIFETIME_EXPIRES_AT_MS
+        elif "expiresAtMs" in meta:
+            expires_at = int(meta["expiresAtMs"])
+            if expires_at > now + MAX_ENTITLEMENT_SPAN_MS:
+                # 到期时间是客户端上报的，只信合理范围：比现在晚超过上限视为异常数据，
+                # 拒绝记录（已过期的到期时间不受影响，照常记录）
+                logger.warning("[%s] 权益到期时间超出上限，拒绝记录（不影响验单/恢复结果）", req.rid)
+                return
+        else:
             return
-        await entitlement.record(db, user_id, str(meta.get("productId") or "")[:PRODUCT_ID_MAX_LEN],
+        user_id = parse_token(state.settings.session_secret, req.token)
+        await entitlement.record(db, user_id, product_id[:PRODUCT_ID_MAX_LEN],
                                  str(meta.get("originalTransactionId") or "")[:ORIGINAL_TX_ID_MAX_LEN],
                                  str(meta.get("environment") or ""), expires_at, now)
     except Exception as e:  # noqa: BLE001  # 权益写入失败只记日志，不影响验单/恢复结果

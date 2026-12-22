@@ -89,6 +89,62 @@ def test_restore_records_entitlement(family_app):
     assert ent["state"] == "active" and ent["productId"] == "guard.year"
 
 
+def test_verify_records_lifetime_entitlement_without_expiry(family_app):
+    """终身买断（非消耗型）交易无 expiresAtMs：按商品 id 记为永久有效。"""
+    client, app = family_app
+    token, _ = sign_in(client, app)
+    r = call(client, "/api/v1/store/verify",
+             {"transactionId": "tx-life-1", "simulatesAskToBuyInSandbox": True,
+              "productId": "com.hxwl.zaizem.unlimited", "environment": "sandbox",
+              "originalTransactionId": "otx-life-1"}, token=token)
+    assert r.json()["ok"] is True
+    ent = call(client, "/api/v1/family/bootstrap", token=token).json()["result"]["entitlement"]
+    assert ent["state"] == "active"
+    assert ent["productId"] == "com.hxwl.zaizem.unlimited"
+    assert ent["expiresAt"] == entitlement.LIFETIME_EXPIRES_AT_MS
+
+
+def test_verify_lifetime_ignores_client_expiry(family_app, monkeypatch):
+    """终身买断忽略客户端上报的 expiresAtMs（即使超过 400 天上限也照常记为永久有效）。"""
+    client, app = family_app
+    fixed_now = now_ms()
+    monkeypatch.setattr(iap, "now_ms", lambda: fixed_now)
+    token, _ = sign_in(client, app)
+    r = call(client, "/api/v1/store/verify",
+             {"transactionId": "tx-life-2", "simulatesAskToBuyInSandbox": True,
+              "productId": "com.hxwl.zaizem.unlimited", "environment": "sandbox",
+              "expiresAtMs": fixed_now + MAX_SPAN + DAY}, token=token)
+    assert r.json()["ok"] is True
+    ent = call(client, "/api/v1/family/bootstrap", token=token).json()["result"]["entitlement"]
+    assert ent["state"] == "active"
+    assert ent["expiresAt"] == entitlement.LIFETIME_EXPIRES_AT_MS
+
+
+def test_restore_records_lifetime_entitlement(family_app):
+    """恢复购买上报终身买断（无 expiresAtMs）：记为永久有效。"""
+    client, app = family_app
+    token, _ = sign_in(client, app)
+    r = call(client, "/api/v1/store/restore",
+             {"orderInfoList": [{"transactionId": "t1", "originTransactionId": "o1"}],
+              "productId": "com.hxwl.zaizem.unlimited", "environment": "sandbox"}, token=token)
+    assert r.json()["ok"] is True
+    ent = call(client, "/api/v1/family/bootstrap", token=token).json()["result"]["entitlement"]
+    assert ent["state"] == "active"
+    assert ent["productId"] == "com.hxwl.zaizem.unlimited"
+    assert ent["expiresAt"] == entitlement.LIFETIME_EXPIRES_AT_MS
+
+
+def test_verify_subscription_without_expiry_records_nothing(family_app):
+    """非终身商品缺少 expiresAtMs → 不记录权益（原有校验口径保持）。"""
+    client, app = family_app
+    token, _ = sign_in(client, app)
+    call(client, "/api/v1/store/verify",
+         {"transactionId": "tx-3", "simulatesAskToBuyInSandbox": True,
+          "productId": "com.hxwl.zaizem.weekly"}, token=token)
+    ent = call(client, "/api/v1/family/bootstrap", token=token).json()["result"]["entitlement"]
+    assert ent["state"] == "none"
+
+
 def test_verify_still_succeeds_when_entitlement_write_fails(family_app, monkeypatch):
     """权益写入抛异常时，验单转发结果不受影响（写权益失败不得影响转发结果）。"""
     client, app = family_app
