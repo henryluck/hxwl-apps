@@ -11,31 +11,31 @@ public struct PaywallPlanConfig: Equatable {
     public let weeklyRenewPrice: Double
     /// 周卡首期优惠价（元，首周）
     public let weeklyIntroPrice: Double
-    /// 年卡 ASC 商品 id
-    public let yearlyProductID: String
-    /// 年卡续费价（元）
-    public let yearlyRenewPrice: Double
+    /// 终身会员（非消耗型买断）ASC 商品 id
+    public let lifetimeProductID: String
+    /// 终身会员一口价（元）
+    public let lifetimePrice: Double
 
     public init(weeklyProductID: String, weeklyRenewPrice: Double, weeklyIntroPrice: Double,
-                yearlyProductID: String, yearlyRenewPrice: Double) {
+                lifetimeProductID: String, lifetimePrice: Double) {
         self.weeklyProductID = weeklyProductID
         self.weeklyRenewPrice = weeklyRenewPrice
         self.weeklyIntroPrice = weeklyIntroPrice
-        self.yearlyProductID = yearlyProductID
-        self.yearlyRenewPrice = yearlyRenewPrice
+        self.lifetimeProductID = lifetimeProductID
+        self.lifetimePrice = lifetimePrice
     }
 }
 
-/// 套餐档位（原型 pay.html 的两张 radio 卡：`value="week"` / `value="year"`）
+/// 套餐档位（两张 radio 卡：周会员自动续期 / 终身会员一次买断）
 public enum PaywallPlan: String, CaseIterable, Equatable {
     case week
-    case year
+    case lifetime
 
-    /// 卡片套餐名（pay.html `plan-name`）
+    /// 卡片套餐名
     public var name: String {
         switch self {
         case .week: return "周会员"
-        case .year: return "年会员"
+        case .lifetime: return "终身会员"
         }
     }
 
@@ -43,7 +43,7 @@ public enum PaywallPlan: String, CaseIterable, Equatable {
     public func productID(in config: PaywallPlanConfig) -> String {
         switch self {
         case .week: return config.weeklyProductID
-        case .year: return config.yearlyProductID
+        case .lifetime: return config.lifetimeProductID
         }
     }
 }
@@ -51,32 +51,32 @@ public enum PaywallPlan: String, CaseIterable, Equatable {
 /// 一张套餐卡的展示产物（PaywallView 直接绑定渲染）
 public struct PaywallPlanDisplay: Equatable {
     public let plan: PaywallPlan
-    /// 套餐名（「周会员」/「年会员」）
+    /// 套餐名（「周会员」/「终身会员」）
     public let name: String
     /// 货币符号（pay.html `price .currency`）
     public let currency: String
-    /// 金额文本（pay.html price 主数字，去尾零；如 "18" / "138"）
+    /// 金额文本（pay.html price 主数字，去尾零；如 "48" / "198"）
     public let priceText: String
-    /// 计费周期后缀（pay.html `.period`，前导空格保留：`" / 周"` / `" / 年"`）
+    /// 计费周期后缀（前导空格保留：`" / 周"`；终身买断无周期，空串）
     public let periodText: String
-    /// 卡片备注行（pay.html `.note`；周卡=「首周优惠¥15.8/ 周」，年卡=「折合 ¥11.5 / 月」）
+    /// 卡片备注行（周卡=「首周优惠¥8/ 周」，终身卡=「一次购买，永久有效」）
     public let noteText: String
-    /// 推荐角标（pay.html `.featured`；仅年卡 true，文案「推荐」由 PaywallView 写死）
+    /// 推荐角标（仅终身卡 true，文案「推荐」由 PaywallView 写死）
     public let isRecommended: Bool
-    /// 订阅按钮文案（pay.html `updateCtaCopy`）
+    /// 订阅按钮文案（随选中套餐变化）
     public let ctaText: String
 }
 
-/// 套餐文案与价格格式化纯函数（文案逐字 pay.html；价格优先 StoreKit displayPrice，
+/// 套餐文案与价格格式化纯函数（价格优先 StoreKit displayPrice，
 /// 缺商品/解析失败回退 spec 配置价——PaywallViewModel 每次渲染时调用）
 public enum PaywallPlanPresenter {
-    /// 默认选中（pay.html 年卡 radio `checked`）
-    public static let defaultPlan: PaywallPlan = .year
+    /// 默认选中（终身会员：一次购买永久有效，作为推荐档）
+    public static let defaultPlan: PaywallPlan = .lifetime
 
     // MARK: 价格文本
 
     /// StoreKit displayPrice（如 "¥18.00" / "US$ 1.99"）→ 纯金额文本。
-    /// 取数字与小数点（丢弃货币符号/千分位逗号/空格），再去小数尾零（"18.00"→"18"，"15.80"→"15.8"）。
+    /// 取数字与小数点（丢弃货币符号/千分位逗号/空格），再去小数尾零（"48.00"→"48"，"8.00"→"8"）。
     /// 无数字时返回 nil（调用方回退 spec 配置价）。
     public static func amountText(fromDisplayPrice displayPrice: String?) -> String? {
         guard let displayPrice, !displayPrice.isEmpty else { return nil }
@@ -95,7 +95,7 @@ public enum PaywallPlanPresenter {
         return digits.isEmpty ? nil : digits
     }
 
-    /// Double 价格 → 展示文本（去尾零；18 → "18"，15.8 → "15.8"，11.5 → "11.5"）
+    /// Double 价格 → 展示文本（去尾零；48 → "48"，8 → "8"，198 → "198"）
     public static func amountText(from value: Double) -> String {
         amountText(fromDisplayPrice: String(value)) ?? String(value)
     }
@@ -106,17 +106,13 @@ public enum PaywallPlanPresenter {
         amountText(fromDisplayPrice: storeDisplayPrice) ?? amountText(from: fallback)
     }
 
-    /// 年卡「折合 ¥x / 月」的月均价文本（yearlyPrice / 12，一位小数去尾零）
-    public static func monthlyText(yearlyPrice: Double) -> String {
-        amountText(from: (yearlyPrice / 12 * 10).rounded() / 10)
-    }
-
     // MARK: 套餐卡展示
 
     /// 组装一张套餐卡的展示产物。
     /// - Parameters:
     ///   - storeDisplayPrice: 该商品 StoreKit `displayPrice`（未加载/非中国店面传 nil）
     ///   - storeIntroPrice: 该商品 StoreKit `subscription.introductoryOffer.displayPrice`
+    ///     （终身买断无首期优惠，恒 nil）
     ///   - introEligible: StoreKit `isEligibleForIntroOffer`（订阅组级；false=用过首期价，
     ///     周卡必须按续费价展示——首期价对无资格用户不成立，实扣≠展示即误导）
     public static func display(for plan: PaywallPlan, config: PaywallPlanConfig,
@@ -137,12 +133,13 @@ public enum PaywallPlanPresenter {
                 plan: plan, name: plan.name, currency: "¥", priceText: price,
                 periodText: " / 周", noteText: "¥\(price) / 周，到期自动续费",
                 isRecommended: false, ctaText: "立即订阅 · ¥\(price) / 周")
-        case .year:
-            let price = priceText(storeDisplayPrice: storeDisplayPrice, fallback: config.yearlyRenewPrice)
+        case .lifetime:
+            // 终身会员（非消耗型买断）：无续费、无首期优惠；一次性展示价
+            let price = priceText(storeDisplayPrice: storeDisplayPrice, fallback: config.lifetimePrice)
             return PaywallPlanDisplay(
                 plan: plan, name: plan.name, currency: "¥", priceText: price,
-                periodText: " / 年", noteText: "折合 ¥\(monthlyText(yearlyPrice: config.yearlyRenewPrice)) / 月",
-                isRecommended: true, ctaText: "立即订阅 · ¥\(price) / 年")
+                periodText: "", noteText: "一次购买，永久有效",
+                isRecommended: true, ctaText: "立即开通 · ¥\(price)")
         }
     }
 
@@ -177,16 +174,16 @@ public enum PaywallPlanPresenter {
     public static let purchaseFailureRetryTitle = "重新尝试"
     /// 恢复成功弹层标题（pay.html `#restore` 成功分支）
     public static let restoreSuccessTitle = "已恢复购买"
-    /// 恢复成功弹层正文前缀（后拼套餐名；原型「检测到有效订阅记录（年会员），已为您恢复全部家庭守护权益。」）
+    /// 恢复成功弹层正文前缀（后拼套餐名；「终身会员」同样适用，故用「会员记录」）
     public static func restoreSuccessBody(planName: String) -> String {
-        "检测到有效订阅记录（\(planName)），已为您恢复全部家庭守护权益。"
+        "检测到有效会员记录（\(planName)），已为您恢复全部家庭守护权益。"
     }
     /// 恢复成功弹层按钮
     public static let restoreSuccessButtonTitle = "立即返回使用"
     /// 恢复失败弹层标题（pay.html `#restore` 无记录分支）
     public static let restoreEmptyTitle = "未检测到有效会员记录"
     /// 恢复失败弹层正文（原型括号里的「可在右侧审核控制台…」为审核稿引导语，不实现）
-    public static let restoreEmptyBody = "当前 Apple ID 下暂无可恢复的家庭守护会员订阅记录。"
+    public static let restoreEmptyBody = "当前 Apple ID 下暂无可恢复的家庭守护会员记录。"
     /// 恢复失败弹层按钮（pay.html `info` 的「知道了」）
     public static let restoreEmptyButtonTitle = "知道了"
     /// 恢复购买过程抛错（AppStore.sync/网络失败）的轻提示（自拟，任务报告列出）

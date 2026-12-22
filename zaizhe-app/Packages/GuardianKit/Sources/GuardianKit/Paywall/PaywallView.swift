@@ -127,7 +127,7 @@ public struct PaywallView: View {
             .stroke(GuardianTheme.separator, lineWidth: 1))
     }
 
-    // MARK: 套餐卡（pay.html `.packages`：两列 grid）
+    // MARK: 套餐卡（两列 grid：周会员自动续期 / 终身会员一次买断）
 
     private var packageCards: some View {
         HStack(spacing: 10) {
@@ -136,9 +136,9 @@ public struct PaywallView: View {
                 selected: viewModel.selectedPlan == .week,
                 action: { viewModel.selectPlan(.week) })
             PaywallPlanCard(
-                display: viewModel.planDisplay(.year),
-                selected: viewModel.selectedPlan == .year,
-                action: { viewModel.selectPlan(.year) })
+                display: viewModel.planDisplay(.lifetime),
+                selected: viewModel.selectedPlan == .lifetime,
+                action: { viewModel.selectPlan(.lifetime) })
         }
     }
 

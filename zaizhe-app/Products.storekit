@@ -4,7 +4,22 @@
 
   ],
   "products" : [
-
+    {
+      "displayPrice" : "¥198",
+      "familyShareable" : false,
+      "internalID" : "1000005",
+      "localizations" : [
+        {
+          "description" : "终身会员 198元，一次购买永久有效",
+          "displayName" : "终身会员",
+          "locale" : "zh_CN"
+        }
+      ],
+      "price" : 198,
+      "productID" : "com.hxwl.zaizem.unlimited",
+      "referenceName" : "终身会员",
+      "type" : "NonConsumable"
+    }
   ],
   "settings" : {
     "_failTransactionsEnabled" : false,
@@ -33,7 +48,7 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "18.00",
+          "displayPrice" : "48.00",
           "familySharable" : false,
           "groupNumber" : 1,
           "internalID" : "1000002",
@@ -41,7 +56,7 @@
             "internalID" : "1000004",
             "localizations" : [
               {
-                "displayPrice" : "15.80",
+                "displayPrice" : "8.00",
                 "locale" : "zh_CN"
               }
             ],
@@ -51,41 +66,14 @@
           },
           "localizations" : [
             {
-              "description" : "周会员 18元/周，首周 15.8 元",
+              "description" : "周会员 48元/周，首周 8 元",
               "displayName" : "周会员",
               "locale" : "zh_CN"
             }
           ],
-          "productID" : "com.hxwl.zaizem.guard.week",
+          "productID" : "com.hxwl.zaizem.weekly",
           "recurringSubscriptionPeriod" : "P1W",
           "referenceName" : "周会员",
-          "type" : "RecurringSubscription",
-          "winbackOffers" : [
-
-          ]
-        },
-        {
-          "adHocOffers" : [
-
-          ],
-          "codeOffers" : [
-
-          ],
-          "displayPrice" : "138.00",
-          "familySharable" : false,
-          "groupNumber" : 1,
-          "internalID" : "1000003",
-          "introductoryOffer" : null,
-          "localizations" : [
-            {
-              "description" : "年会员 138元/年，折合 11.5 元/月",
-              "displayName" : "年会员",
-              "locale" : "zh_CN"
-            }
-          ],
-          "productID" : "com.hxwl.zaizem.guard.year",
-          "recurringSubscriptionPeriod" : "P1Y",
-          "referenceName" : "年会员",
           "type" : "RecurringSubscription",
           "winbackOffers" : [
 

@@ -30,8 +30,12 @@
 - [ ] **`aps-environment` 生产态核对**（执行前扫描 (w)）：工程是单一 entitlements 文件（`project.yml` `entitlements.properties` 内联，`aps-environment: development`，Debug/Release 共用）。Release / Archive 签名时 `aps-environment` 必须是 `production`——自动签名（CODE_SIGN_STYLE=Automatic + 分发描述文件）下 Xcode 按描述文件覆盖该键，本机无法验证；**归档后用 `codesign -d --entitlements :- build/产物.app` 核对 embedded entitlements 为 `production`**；若走手动签名/按配置区分，需要为 Release 配独立 entitlements 文件。列为真机 / ASC 核对项
 - [ ] **描述文件能力开通核对**（本机无法验证，开发者后台 / ASC 核对）：`UIBackgroundModes: [location, remote-notification]`（`project.yml` info.properties 已配）与 `com.apple.developer.usernotifications.time-sensitive`（entitlements 已写 true）在签名描述文件里均已开通——任一缺失则后台定位上报与时间敏感横幅失效
 - [ ] `LSApplicationQueriesSchemes` 保持 `[weixin]`（执行前扫描 (t) 结论：全仓 `canOpenURL` 仅 `RiskExtras.isInstalledWeChat()` 查 `weixin://`，已在白名单；拨号经 R-rt-17 用 `open` 完成回调判失败，**不需要也不得加 `tel`**——加了反而向审核暴露未使用的查询声明）
-- [ ] ASC 建两个自动续期订阅（周 `com.hxwl.zaizem.guard.week` ¥18/周、年 `com.hxwl.zaizem.guard.year` ¥138/年，同一订阅组「在这儿吗守护会员」）
-- [ ] 周卡首周推介优惠（introductory offer ¥15.8）配置并审核通过
+- [ ] ASC 两个商品（与 2026-12-22 ASC 后台配置一致）：
+  - 周会员（自动续期订阅）`com.hxwl.zaizem.weekly`：首周 ¥8（推介优惠）/ 续费 ¥48/周，订阅组「在这儿吗守护会员」
+  - 终身会员（非消耗型）`com.hxwl.zaizem.unlimited`：¥198 一次买断
+- [ ] 周卡首周推介优惠（introductory offer ¥8，1 周）配置并审核通过
+- [ ] **天枢商品目录同步配置**：`store/catalog` 按 `TYPE_AUTO_RENEWAL`（周会员）与 `TYPE_COMSUMABLE`（终身会员）分别返回并绑定 `commodityId`（`iosProductId` 与上列一致）；未配置时客户端下单跳过（fail-open），但无服务端订单与收入锚点
+- [ ] **服务端权益记录支持终身会员**：`ios-server/app/family/entitlement.py` 的 `LIFETIME_PRODUCT_IDS` 含 `com.hxwl.zaizem.unlimited`，验单/恢复无 `expiresAtMs` 时记为永久有效（`LIFETIME_EXPIRES_AT_MS`）；部署后需与客户端同版上线，否则终身会员家庭业务会被 9020 拦截
 - [ ] 沙盒测试账号 ≥2（父母/子女各一，`docs/device-verification.md` 用）
 - [ ] 协议/税务/银行信息（付费 App 必填）
 - [ ] 隐私政策 URL（正式域名，填 ASC「App 隐私」与 spec.json `compliance.privacy_url`）

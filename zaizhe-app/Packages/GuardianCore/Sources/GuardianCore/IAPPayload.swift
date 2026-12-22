@@ -102,23 +102,34 @@ public enum IAPPayload {
         }
     }
 
-    /// /store/restore 请求：orderInfoList（Transaction.all 里本订阅组全部已验证交易）+
-    /// 权益字段取「到期最晚的一笔」（服务端一人一条权益记录，见 app/family/entitlement.py）。
-    /// orders 为空（订阅组无历史）时返回只带空 orderInfoList 的请求。
+    /// /store/restore 请求：orderInfoList（Transaction.all 里本产品全部已验证交易）+ 权益字段取
+    /// 主记录（终身买断优先，否则到期最晚的一笔；服务端一人一条权益记录，见
+    /// app/family/entitlement.py）。orders 为空时返回只带空 orderInfoList 的请求。
     public static func restore(orders: [RestoreOrder]) -> StoreRestoreRequest {
-        let latest = orders
-            .compactMap { order -> IAPTransactionFacts? in order.facts.expiresAtMs == nil ? nil : order.facts }
-            .max { ($0.expiresAtMs ?? 0) < ($1.expiresAtMs ?? 0) }
+        let primary = primaryEntitlementFacts(in: orders)
         return StoreRestoreRequest(
             orderInfoList: orders.map {
                 StoreRestoreOrder(transactionId: $0.facts.transactionID,
                                   originTransactionId: $0.facts.originalTransactionID)
             },
-            expiresAtMs: latest?.expiresAtMs,
-            productId: latest?.productID,
-            originalTransactionId: latest?.originalTransactionID,
-            environment: latest.flatMap { $0.environment.isEmpty ? nil : $0.environment }
+            expiresAtMs: primary?.expiresAtMs,
+            productId: primary?.productID,
+            originalTransactionId: primary?.originalTransactionID,
+            environment: primary.flatMap { $0.environment.isEmpty ? nil : $0.environment }
         )
+    }
+
+    /// 选权益主记录：非消耗型（终身买断，无到期时间）优先——它永久有效，覆盖订阅；
+    /// 否则取到期最晚的一笔自动续期订阅。恢复后补验单也用同一口径。
+    public static func primaryEntitlementFacts(in orders: [RestoreOrder]) -> IAPTransactionFacts? {
+        if let lifetime = orders.first(where: { $0.facts.expiresAtMs == nil }) {
+            return lifetime.facts
+        }
+        return orders.compactMap { order -> IAPTransactionFacts? in
+                guard order.facts.expiresAtMs != nil else { return nil }
+                return order.facts
+            }
+            .max { ($0.expiresAtMs ?? 0) < ($1.expiresAtMs ?? 0) }
     }
 
     /// /store/state 请求（orderState ∈ "PAY_SUCCESS" / "PAY_FAILURE"，spec §5.5 第 3/4 条）

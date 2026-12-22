@@ -8,6 +8,7 @@ import UIKit   // UIApplication.shared / UIWindowScene（GuardianKit 允许 UIKi
 
 /// 订阅管理弹层（已订阅态）：当前套餐（PayService.currentProductID 推导）+
 /// 「管理订阅」按钮 → 系统 `AppStore.showManageSubscriptions`（iOS 15+）。
+/// 终身会员（非消耗型买断）无自动续订，不提供系统订阅管理入口，改为展示「一次购买，无需续订」说明。
 /// 原型已订阅文案是审核占位话术（R-wrap-4），不实现；真实行为即本弹层
 ///（自拟标签，见自拟清单）。
 public struct SubscriptionManageSheet: View {
@@ -16,17 +17,17 @@ public struct SubscriptionManageSheet: View {
     //（UnjoinedFlowModel 的 objectWillChange 转发同款语义）
     private let pay: any PayService
     private let weeklyProductID: String
-    private let yearlyProductID: String
+    private let lifetimeProductID: String
     private let onClose: () -> Void
     private let onOpenFailed: () -> Void
     @State private var opening = false
     @State private var payChangeTick = 0
 
-    public init(pay: any PayService, weeklyProductID: String, yearlyProductID: String,
+    public init(pay: any PayService, weeklyProductID: String, lifetimeProductID: String,
                 onClose: @escaping () -> Void, onOpenFailed: @escaping () -> Void) {
         self.pay = pay
         self.weeklyProductID = weeklyProductID
-        self.yearlyProductID = yearlyProductID
+        self.lifetimeProductID = lifetimeProductID
         self.onClose = onClose
         self.onOpenFailed = onOpenFailed
     }
@@ -61,19 +62,29 @@ public struct SubscriptionManageSheet: View {
                     .foregroundColor(GuardianTheme.textPrimary)
             }
             .padding(.horizontal, 17)
-            Button {
-                openManageSubscriptions()
-            } label: {
-                Text(opening ? "正在打开…" : "管理订阅")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .background(Capsule().fill(GuardianTheme.primary))
+            if isLifetime {
+                Text("终身会员一次购买，无需管理续订")
+                    .font(.system(size: 14))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 17)
+                    .padding(.bottom, 24)
+                    .accessibilityIdentifier("manage.lifetimeNote")
+            } else {
+                Button {
+                    openManageSubscriptions()
+                } label: {
+                    Text(opening ? "正在打开…" : "管理订阅")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(Capsule().fill(GuardianTheme.primary))
+                }
+                .disabled(opening)
+                .padding(.horizontal, 17)
+                .padding(.bottom, 24)
             }
-            .disabled(opening)
-            .padding(.horizontal, 17)
-            .padding(.bottom, 24)
         }
         .background(GuardianTheme.card)
         .accessibilityElement(children: .contain)
@@ -91,17 +102,23 @@ public struct SubscriptionManageSheet: View {
         return Empty<Void, Never>(completeImmediately: false).eraseToAnyPublisher()
     }
 
+    private var derivedPlanName: String {
+        SubscriptionPlanName.name(currentProductID: pay.currentProductID,
+                                  weeklyProductID: weeklyProductID,
+                                  lifetimeProductID: lifetimeProductID)
+    }
+
+    /// 终身会员（买断）没有可管理的自动续订项
+    private var isLifetime: Bool { derivedPlanName == SubscriptionPlanName.lifetime }
+
     private var planName: String {
         let product = pay.currentProductID.flatMap { pay.product(id: $0) }
-        let derived = SubscriptionPlanName.name(currentProductID: pay.currentProductID,
-                                                weeklyProductID: weeklyProductID,
-                                                yearlyProductID: yearlyProductID)
-        // StoreKit 本地化名优先（与商店一致）；未加载时回退周/年推导
+        // StoreKit 本地化名优先（与商店一致）；未加载时回退周/终身推导
         if let displayName = product?.displayName, !displayName.isEmpty,
-           derived != SubscriptionPlanName.fallback {
+           derivedPlanName != SubscriptionPlanName.fallback {
             return displayName
         }
-        return derived
+        return derivedPlanName
     }
 
     private func openManageSubscriptions() {

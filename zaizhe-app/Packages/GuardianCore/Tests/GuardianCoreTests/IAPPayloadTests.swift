@@ -5,13 +5,13 @@ import XCTest
 final class IAPPayloadTests: XCTestCase {
     private let sandboxFacts = IAPTransactionFacts(
         transactionID: "110001", originalTransactionID: "100001",
-        productID: "com.hxwl.zaizem.guard.year.test",
+        productID: "com.hxwl.zaizem.unlimited.test",
         environment: "sandbox", expiresAtMs: 1_800_000_000_000, isRevoked: false,
         uuidString: "D2F1-B003")
 
     private let productionFacts = IAPTransactionFacts(
         transactionID: "110002", originalTransactionID: "100002",
-        productID: "com.hxwl.zaizem.guard.week.test",
+        productID: "com.hxwl.zaizem.weekly.test",
         environment: "production", expiresAtMs: 1_700_000_000_000, isRevoked: false,
         uuidString: "")
 
@@ -30,7 +30,7 @@ final class IAPPayloadTests: XCTestCase {
         XCTAssertEqual(request.uuidString, "D2F1-B003")
         XCTAssertEqual(request.orderId, "600123")
         XCTAssertEqual(request.expiresAtMs, 1_800_000_000_000)
-        XCTAssertEqual(request.productId, "com.hxwl.zaizem.guard.year.test")
+        XCTAssertEqual(request.productId, "com.hxwl.zaizem.unlimited.test")
         XCTAssertEqual(request.originalTransactionId, "100001")
         XCTAssertEqual(request.environment, "sandbox")
         XCTAssertNil(request.receiptData)
@@ -56,9 +56,44 @@ final class IAPPayloadTests: XCTestCase {
         XCTAssertEqual(request.orderInfoList[1].transactionId, "110002")
         // 到期最晚的一笔（sandboxFacts 的 1_800_000_000_000）决定权益字段
         XCTAssertEqual(request.expiresAtMs, 1_800_000_000_000)
-        XCTAssertEqual(request.productId, "com.hxwl.zaizem.guard.year.test")
+        XCTAssertEqual(request.productId, "com.hxwl.zaizem.unlimited.test")
         XCTAssertEqual(request.originalTransactionId, "100001")
         XCTAssertEqual(request.environment, "sandbox")
+    }
+
+    func testRestoreRequestPrefersLifetimeOverSubscriptions() {
+        // 终身买断（非消耗型）无到期时间，权益字段优先取它（永久有效，覆盖订阅）
+        let lifetimeFacts = IAPTransactionFacts(
+            transactionID: "110003", originalTransactionID: "100003",
+            productID: "com.hxwl.zaizem.unlimited.test",
+            environment: "sandbox", expiresAtMs: nil, isRevoked: false,
+            uuidString: "LIFE-UUID")
+        let orders = [
+            IAPPayload.RestoreOrder(facts: sandboxFacts, orderId: "600123"),
+            IAPPayload.RestoreOrder(facts: lifetimeFacts, orderId: "600456"),
+            IAPPayload.RestoreOrder(facts: productionFacts, orderId: nil),
+        ]
+        let request = IAPPayload.restore(orders: orders)
+        XCTAssertEqual(request.orderInfoList.count, 3)
+        XCTAssertNil(request.expiresAtMs, "终身买断无到期时间，服务端按商品 id 记永久有效")
+        XCTAssertEqual(request.productId, "com.hxwl.zaizem.unlimited.test")
+        XCTAssertEqual(request.originalTransactionId, "100003")
+        XCTAssertEqual(request.environment, "sandbox")
+        XCTAssertEqual(IAPPayload.primaryEntitlementFacts(in: orders)?.transactionID, "110003")
+    }
+
+    func testRestoreRequestWithLifetimeOnly() {
+        let lifetimeFacts = IAPTransactionFacts(
+            transactionID: "110003", originalTransactionID: "100003",
+            productID: "com.hxwl.zaizem.unlimited.test",
+            environment: "production", expiresAtMs: nil, isRevoked: false,
+            uuidString: "")
+        let request = IAPPayload.restore(orders: [IAPPayload.RestoreOrder(facts: lifetimeFacts, orderId: nil)])
+        XCTAssertEqual(request.orderInfoList.count, 1)
+        XCTAssertNil(request.expiresAtMs)
+        XCTAssertEqual(request.productId, "com.hxwl.zaizem.unlimited.test")
+        XCTAssertEqual(request.originalTransactionId, "100003")
+        XCTAssertEqual(request.environment, "production")
     }
 
     func testRestoreRequestWithNoOrdersOmitsEntitlementFields() {
@@ -86,11 +121,11 @@ final class IAPPayloadTests: XCTestCase {
     }
 
     func testShouldVerify() {
-        let ids: Set<String> = ["com.hxwl.zaizem.guard.week.test", "com.hxwl.zaizem.guard.year.test"]
+        let ids: Set<String> = ["com.hxwl.zaizem.weekly.test", "com.hxwl.zaizem.unlimited.test"]
         XCTAssertTrue(IAPPayload.shouldVerify(
-            productID: "com.hxwl.zaizem.guard.week.test", subscriptionProductIDs: ids, isRevoked: false))
+            productID: "com.hxwl.zaizem.weekly.test", subscriptionProductIDs: ids, isRevoked: false))
         XCTAssertFalse(IAPPayload.shouldVerify(
-            productID: "com.hxwl.zaizem.guard.week.test", subscriptionProductIDs: ids, isRevoked: true))
+            productID: "com.hxwl.zaizem.weekly.test", subscriptionProductIDs: ids, isRevoked: true))
         XCTAssertFalse(IAPPayload.shouldVerify(
             productID: "com.otherapp.product", subscriptionProductIDs: ids, isRevoked: false))
     }

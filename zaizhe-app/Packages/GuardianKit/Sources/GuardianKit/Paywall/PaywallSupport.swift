@@ -201,7 +201,7 @@ struct PaywallBenefitRow: View {
     }
 }
 
-/// 套餐卡（pay.html `.offer`：圆点选择器 + 套餐名 + 大价格 + 备注 + 推荐角标）
+/// 套餐卡（圆点选择器 + 套餐名 + 大价格 + 备注 + 推荐角标）
 struct PaywallPlanCard: View {
     let display: PaywallPlanDisplay
     let selected: Bool
@@ -270,7 +270,7 @@ struct PaywallPlanCard: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(display.plan == .week ? "paywall.weekCard" : "paywall.yearCard")
+        .accessibilityIdentifier(display.plan == .week ? "paywall.weekCard" : "paywall.lifetimeCard")
     }
 }
 

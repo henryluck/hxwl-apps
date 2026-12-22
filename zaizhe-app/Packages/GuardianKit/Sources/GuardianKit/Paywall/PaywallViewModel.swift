@@ -23,7 +23,7 @@ final class PaywallViewModel: ObservableObject {
 
     // MARK: 可观察状态
 
-    /// 选中套餐（pay.html 年卡 radio 默认 checked）
+    /// 选中套餐（默认终身会员：PaywallPlanPresenter.defaultPlan）
     @Published var selectedPlan: PaywallPlan = PaywallPlanPresenter.defaultPlan
     /// 协议勾选（pay.html `#agree` 默认 checked）
     @Published var agreed = true
@@ -132,7 +132,7 @@ final class PaywallViewModel: ObservableObject {
             if restored {
                 let planName = pay.currentProductID
                     .flatMap { pay.product(id: $0)?.displayName }
-                    ?? PaywallPlan.year.name
+                    ?? PaywallPlan.lifetime.name
                 dialog = .restoreSuccess(planName: planName)
             } else {
                 dialog = .restoreEmpty

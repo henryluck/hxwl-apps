@@ -167,7 +167,7 @@ final class AccountFamilyServiceTests: XCTestCase {
                                 "responderId": NSNull(), "responderName": NSNull(), "respondedAt": 0,
                                 "isSelf": false, "canRespond": true]],   // NSNull 同上
                 "entitlement": ["state": "active", "expiresAt": 1_800_000_000_000,
-                                "productId": "com.hxwl.zaizem.guard.year"],
+                                "productId": "com.hxwl.zaizem.unlimited"],
             ])
         }
         KeychainStore.set("fake-session-jwt", for: SessionStore.tokenKey)   // bootstrap 需要令牌

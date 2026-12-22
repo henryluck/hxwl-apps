@@ -6,11 +6,11 @@ import GuardianCore
 /// Task 28：订阅页状态机（购买成功/取消/失败、协议勾选、恢复三分支）
 final class PaywallViewModelTests: XCTestCase {
     private let config = PaywallPlanConfig(
-        weeklyProductID: "com.hxwl.zaizem.guard.week.test",
-        weeklyRenewPrice: 18,
-        weeklyIntroPrice: 15.8,
-        yearlyProductID: "com.hxwl.zaizem.guard.year.test",
-        yearlyRenewPrice: 138)
+        weeklyProductID: "com.hxwl.zaizem.weekly.test",
+        weeklyRenewPrice: 48,
+        weeklyIntroPrice: 8,
+        lifetimeProductID: "com.hxwl.zaizem.unlimited.test",
+        lifetimePrice: 198)
 
     @MainActor
     private func makeVM(_ fake: FakePayService,
@@ -35,9 +35,9 @@ final class PaywallViewModelTests: XCTestCase {
         fake.purchaseResult = true
         var outcomes: [PaywallOutcome] = []
         let vm = makeVM(fake) { outcomes.append($0) }
-        vm.selectPlan(.year)
+        vm.selectPlan(.lifetime)
         await vm.subscribeTapped()
-        XCTAssertEqual(fake.purchaseCalls, ["com.hxwl.zaizem.guard.year.test"])
+        XCTAssertEqual(fake.purchaseCalls, ["com.hxwl.zaizem.unlimited.test"])
         XCTAssertNil(vm.toast, "订阅页不自带成功提示（通用提示由路由给出，Task 26）")
         XCTAssertEqual(vm.phase, .idle)
         XCTAssertEqual(outcomes, [.purchased])
@@ -70,7 +70,7 @@ final class PaywallViewModelTests: XCTestCase {
         vm.agreed = true
         await vm.failureDialogRetryTapped()
         XCTAssertEqual(vm.dialog, nil)
-        XCTAssertEqual(fake.purchaseCalls, ["com.hxwl.zaizem.guard.year.test"])
+        XCTAssertEqual(fake.purchaseCalls, ["com.hxwl.zaizem.unlimited.test"])
     }
 
     @MainActor
@@ -78,7 +78,7 @@ final class PaywallViewModelTests: XCTestCase {
         let fake = FakePayService(isSubscribed: true, hasSubscriptionHistory: true)
         let vm = makeVM(fake)
         await vm.restoreTapped()
-        XCTAssertEqual(vm.dialog, .restoreSuccess(planName: "年会员"))
+        XCTAssertEqual(vm.dialog, .restoreSuccess(planName: "终身会员"))
         vm.restoreSuccessConfirmed()
         XCTAssertNil(vm.dialog)
     }
@@ -95,7 +95,7 @@ final class PaywallViewModelTests: XCTestCase {
     func testPlanDisplayFallsBackToConfigWhenProductsMissing() {
         let fake = FakePayService()
         let vm = makeVM(fake)
-        XCTAssertEqual(vm.planDisplay(.year).ctaText, "立即订阅 · ¥138 / 年")
-        XCTAssertEqual(vm.planDisplay(.week).noteText, "首周优惠¥15.8/ 周")
+        XCTAssertEqual(vm.planDisplay(.lifetime).ctaText, "立即开通 · ¥198")
+        XCTAssertEqual(vm.planDisplay(.week).noteText, "首周优惠¥8/ 周")
     }
 }

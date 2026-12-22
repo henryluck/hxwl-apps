@@ -46,11 +46,11 @@ final class AppSpecTests: XCTestCase {
       },
       "monetization": {
         "subscription_name": "在这儿吗守护会员",
-        "weekly_product_id": "com.hxwl.zaizem.guard.week",
-        "weekly_renew_price": 18,
-        "weekly_intro_price": 15.8,
-        "yearly_product_id": "com.hxwl.zaizem.guard.year",
-        "yearly_renew_price": 138
+        "weekly_product_id": "com.hxwl.zaizem.weekly",
+        "weekly_renew_price": 48,
+        "weekly_intro_price": 8,
+        "lifetime_product_id": "com.hxwl.zaizem.unlimited",
+        "lifetime_price": 198
       },
       "compliance": {
         "privacy_url": "https://TODO-PROD-HOST.example.com/privacy.html",
@@ -98,11 +98,11 @@ final class AppSpecTests: XCTestCase {
         XCTAssertEqual(spec.integrations?.ads?.gdt?.secretKey, "TODO_GDT_SECRET_KEY")
         let money = try XCTUnwrap(spec.monetization)
         XCTAssertEqual(money.subscription_name, "在这儿吗守护会员")
-        XCTAssertEqual(money.weekly_product_id, "com.hxwl.zaizem.guard.week")
-        XCTAssertEqual(money.weekly_renew_price, 18)
-        XCTAssertEqual(money.weekly_intro_price, 15.8, accuracy: 1e-9)
-        XCTAssertEqual(money.yearly_product_id, "com.hxwl.zaizem.guard.year")
-        XCTAssertEqual(money.yearly_renew_price, 138)
+        XCTAssertEqual(money.weekly_product_id, "com.hxwl.zaizem.weekly")
+        XCTAssertEqual(money.weekly_renew_price, 48)
+        XCTAssertEqual(money.weekly_intro_price, 8, accuracy: 1e-9)
+        XCTAssertEqual(money.lifetime_product_id, "com.hxwl.zaizem.unlimited")
+        XCTAssertEqual(money.lifetime_price, 198)
         let compliance = try XCTUnwrap(spec.compliance)
         XCTAssertEqual(compliance.privacy_url, "https://TODO-PROD-HOST.example.com/privacy.html")
         XCTAssertEqual(compliance.terms_url, "https://TODO-PROD-HOST.example.com/terms.html")

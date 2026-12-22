@@ -286,10 +286,10 @@ final class StubURLProtocol: URLProtocol {
         switch State.shared.payState {
         case "subscribed":
             return .object(["state": .string("active"), "expiresAt": .number(4_102_444_800_000),
-                            "productId": .string("com.hxwl.zaizem.guard.year")])
+                            "productId": .string("com.hxwl.zaizem.unlimited")])
         case "expired":
             return .object(["state": .string("expired"), "expiresAt": .number(1_700_000_000_000),
-                            "productId": .string("com.hxwl.zaizem.guard.week")])
+                            "productId": .string("com.hxwl.zaizem.weekly")])
         default:
             return .object(["state": .string("none"), "expiresAt": .number(0), "productId": .string("")])
         }

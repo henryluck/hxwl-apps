@@ -65,13 +65,16 @@ public struct AppSpec: Decodable, Equatable {
 
     public struct Monetization: Decodable, Equatable {
         public let subscription_name: String
+        /// 周会员（自动续期订阅）ASC 商品 id
         public let weekly_product_id: String
         /// 续费价（元）
         public let weekly_renew_price: Double
         /// 首周优惠价（元）
         public let weekly_intro_price: Double
-        public let yearly_product_id: String
-        public let yearly_renew_price: Double
+        /// 终身会员（非消耗型买断）ASC 商品 id
+        public let lifetime_product_id: String
+        /// 终身会员一口价（元）
+        public let lifetime_price: Double
     }
 
     public struct LegalDoc: Decodable, Equatable {

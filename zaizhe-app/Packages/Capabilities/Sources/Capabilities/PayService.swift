@@ -66,7 +66,7 @@ public struct PaywallProductInfo: Equatable, Identifiable {
     public let displayName: String
     /// 中国店面的 StoreKit 展示价（如 "¥18.00"）；未加载/非中国店面 → nil（回退 spec 配置价）
     public let displayPrice: String?
-    /// 首期优惠展示价（如 "¥15.80"）；无推介/非中国店面 → nil
+    /// 首期优惠展示价（如 "¥8.00"）；无推介/非中国店面 → nil
     public let introDisplayPrice: String?
 
     public init(id: String, displayName: String, displayPrice: String?, introDisplayPrice: String?) {
