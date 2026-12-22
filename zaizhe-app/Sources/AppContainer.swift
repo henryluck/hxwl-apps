@@ -332,6 +332,11 @@ final class AppContainer: ObservableObject {
         // refresh 返回即完成同步，路由按 LockPolicy 决定是否拉订阅页）
         let accountService = AccountService(api: api, session: session)
         self.accountService = accountService
+        // 方案 A：无令牌启动 / 9021 清令牌后，SessionStore 经此闭包换设备匿名会话
+        session.anonymousSignIn = { [weak accountService] in
+            guard let accountService else { throw APIError(code: 9000, message: "服务未就绪") }
+            return try await accountService.signInAnonymously()
+        }
         let familyService = FamilyService(api: api, session: session, entitlement: entitlementStore)
         self.familyService = familyService
         // —— Task 30：高德地图实现 ——
@@ -485,10 +490,11 @@ final class AppContainer: ObservableObject {
     }
 
     /// R-iOS-39：网络恢复后是否需要重试启动 bootstrap 的判据（静态纯函数，宿主可测）：
-    /// 只有会话停在 `.unknown`（令牌在但启动时网络失败，结论未得出）才重试；
-    /// notLoggedIn / noFamily / inFamily 已有结论，重试只会白发请求。
+    /// `.unknown`（令牌在但启动时网络失败，结论未得出）要重试；方案 A 后无令牌 + `.notLoggedIn`
+    /// 也是「匿名会话因网络失败没拿到」的中间态，同样重试（成功即 .noFamily）。
+    /// 有令牌的 notLoggedIn / noFamily / inFamily 已有结论，重试只会白发请求。
     static func shouldRetryBootstrap(state: SessionState, hasToken: Bool) -> Bool {
-        state == .unknown && hasToken
+        state == .unknown || (state == .notLoggedIn && !hasToken)
     }
 
     // MARK: - 消息（Task 40）

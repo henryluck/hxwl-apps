@@ -31,8 +31,11 @@ public enum APIEndpoint {
     public static let supportFeedback = "/api/v1/support/feedback"
 
     // —— 家庭业务（身份只认请求体 token；「订阅」= 服务端要求有效权益否则 9020）——
-    /// Apple 登录（公开，限流）
+    /// Apple 登录（公开，限流）。方案 A 后语义是「绑定 Apple 账号」：设备匿名身份已存在时
+    /// 服务端把 apple_sub 绑到它上面（权益/家庭继承），否则复用该 Apple 账号已有的号
     public static let familySession = "/api/v1/family/session"
+    /// 匿名会话（公开，限流）：按 adhead deviceId 查/建用户并签发令牌。启动时无令牌即调
+    public static let familySessionAnonymous = "/api/v1/family/session/anonymous"
     /// 启动引导（会话，不要求订阅）
     public static let familyBootstrap = "/api/v1/family/bootstrap"
     /// 创建家庭（会话，未加入家庭）

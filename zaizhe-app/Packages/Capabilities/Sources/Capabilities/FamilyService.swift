@@ -73,7 +73,11 @@ public final class FamilyService: ObservableObject {
             return try await api.post(endpoint, body: body, as: type)
         } catch let error as APIError {
             if error.isUnauthenticated {
-                session.signOut()            // 9021：清令牌回未登录（契约 §5）
+                // 9021：清令牌后立即换匿名会话（方案 A：令牌失效 ≠ 回到未登录，设备仍有
+                // 匿名身份；bootstrap 内部 signOut 已做，无令牌路径走 anonymousSignIn）。
+                // 原错误照常抛出——本次请求已失败，调用方的 catch/文案不变。
+                session.signOut()
+                await session.bootstrap()
             } else if error.isSubscriptionRequired {
                 // 9020：先刷新一次权益再重抛（契约 §5）。refresh 返回即完成同步（F1）：
                 // 抛错传到调用方 catch 时读 status 已是刷新后的值，不再有入队慢一拍
@@ -94,7 +98,8 @@ public final class FamilyService: ObservableObject {
                     do {
                         return try await api.post(endpoint, body: body, as: type)
                     } catch let retryError as APIError where retryError.isUnauthenticated {
-                        session.signOut()        // 9021：清令牌回未登录（契约 §5，单点处理）
+                        session.signOut()        // 9021：单点处理（与上方一致：换匿名会话）
+                        await session.bootstrap()
                         throw retryError
                     }
                 }

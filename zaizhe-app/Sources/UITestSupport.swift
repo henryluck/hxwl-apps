@@ -66,6 +66,8 @@ final class StubURLProtocol: URLProtocol {
         APIEndpoint.telemetryProfile: handleOK,
         APIEndpoint.telemetryEventBatch: handleOK,
         APIEndpoint.familySession: handleFamilySession,
+        // 方案 A：无令牌启动自动换匿名会话；桩与 Apple 登录同款应答（设备身份 = 测试我）
+        APIEndpoint.familySessionAnonymous: handleFamilySession,
         APIEndpoint.familyBootstrap: handleFamilyBootstrap,
         APIEndpoint.familyLookup: handleFamilyLookup,
         APIEndpoint.familyCreate: handleFamilyCreate,

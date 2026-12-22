@@ -1,6 +1,13 @@
 """家庭业务库表：按版本追加迁移（PRAGMA user_version 记录当前版本）。
 
 只追加，不改已发布的版本：新表/新列写成新的 (版本号, SQL) 追加到 MIGRATIONS。
+
+V2（匿名会话，2026-12-22）：users 从「Apple sub 唯一准入」改为「设备匿名身份 + 可选 Apple 绑定」。
+- 新增 device_user_id（设备匿名 ID，唯一；有值即可登录）
+- apple_sub 改为可空（未绑定 Apple 的匿名用户为 NULL）；非空值仍唯一（部分唯一索引，
+  SQLite 允许 UNIQUE 列多行 NULL，但原列是 NOT NULL，必须重建表才能放开）
+重建表必须 DROP 旧 users，而子表外键引用它——PRAGMA foreign_keys 在事务内是 no-op，
+所以 V2 走「事务外 DDL」路径（见 apply_migrations 的 OFF_MIGRATIONS 处理）。
 """
 import aiosqlite
 from typing import List, Tuple
@@ -132,12 +139,73 @@ CREATE TABLE job_leases (
 );
 """
 
-MIGRATIONS: List[Tuple[int, str]] = [(1, V1)]
+# V2：重建 users 表（apple_sub 可空 + device_user_id 唯一）。
+# 必须关外键才能 DROP 被引用的旧表，而 PRAGMA foreign_keys 在事务内无效——这段 SQL 由
+# apply_migrations 在事务外执行（OFF_MIGRATIONS 集合标记），前后包 foreign_keys=OFF/ON。
+# 注意：迁移框架按 ; 拆语句，SQL 里不能出现分号字面量。
+V2 = """
+CREATE TABLE users_v2 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    apple_sub TEXT UNIQUE,
+    device_user_id TEXT UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    tianxu_user_id TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+INSERT INTO users_v2 (id, apple_sub, device_user_id, display_name, phone, tianxu_user_id, created_at)
+    SELECT id, apple_sub, NULL, display_name, phone, tianxu_user_id, created_at FROM users;
+DROP TABLE users;
+ALTER TABLE users_v2 RENAME TO users;
+"""
+
+MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2)]
+# 需要在事务外执行的迁移版本（含 DROP 被外键引用的表；见 V2 注释）
+OFF_MIGRATIONS = {2}
 
 
 async def _read_version(db) -> int:
     row = await db.one("PRAGMA user_version")
     return int(row["user_version"]) if row else 0
+
+
+async def _apply_one(db, sql: str) -> None:
+    """按 ; 拆成单条执行（迁移脚本里不能有分号字面量）。"""
+    for statement in sql.split(";"):
+        if statement.strip():
+            await db.execute(statement)
+
+
+async def _apply_off_transaction(db, version: int, sql: str) -> bool:
+    """事务外执行需关外键的 DDL 迁移（V2 重建 users）。返回是否实际应用。
+
+    PRAGMA foreign_keys 在事务内是 no-op，所以顺序必须是：进程内锁 → 关外键 →
+    BEGIN IMMEDIATE（库级写锁，其他 worker 的 writer 阻塞）→ 锁内重读版本（并发
+    首启时后到者在此发现已被应用，直接回滚返回 False）→ 逐条 DDL → 写版本号 →
+    COMMIT → 开外键。整段持锁，不存在「DDL 跑了一半被插队」的窗口。
+    不用 executescript：它会先 COMMIT 挂起的事务，把 BEGIN IMMEDIATE 的保护打掉。
+    """
+    async with db._tx_lock:
+        conn = db._conn
+        await conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            await conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = await (await conn.execute("PRAGMA user_version")).fetchone()
+                if int(row[0]) >= version:
+                    await conn.rollback()
+                    return False
+                for statement in sql.split(";"):
+                    if statement.strip():
+                        await conn.execute(statement)
+                await conn.execute(f"PRAGMA user_version = {version}")
+                await conn.commit()
+            except BaseException:
+                await conn.rollback()
+                raise
+        finally:
+            await conn.execute("PRAGMA foreign_keys=ON")
+    return True
 
 
 async def apply_migrations(db) -> int:
@@ -147,18 +215,24 @@ async def apply_migrations(db) -> int:
     后拿到锁的一方在锁内读到的一定是已提交的最新版本，不会再按旧版本重复建表。
     若仍撞上「表已存在」（如读到了并发提交前的旧快照），重读实际版本：已应用则跳过，
     否则照常抛出让启动失败（库处于未知状态时不应继续）。
+
+    OFF_MIGRATIONS 里的版本（需 DROP 被外键引用的表）走 _apply_off_transaction：
+    进程内锁 + 关外键 + BEGIN IMMEDIATE 全程持锁，锁内重读版本防并发重入。
     """
-    async with db.transaction():
-        current = await _read_version(db)
-        for version, sql in MIGRATIONS:
+    current = await _read_version(db)
+    for version, sql in MIGRATIONS:
+        if version <= current:
+            continue
+        if version in OFF_MIGRATIONS:
+            await _apply_off_transaction(db, version, sql)
+            current = version
+            continue
+        async with db.transaction():
+            current = await _read_version(db)
             if version <= current:
                 continue
             try:
-                # 迁移 SQL 按 ; 拆成单条执行（迁移脚本里不能有分号字面量），
-                # 与版本号写入同处一个事务：要么整体生效，要么整体回滚
-                for statement in sql.split(";"):
-                    if statement.strip():
-                        await db.execute(statement)
+                await _apply_one(db, sql)
             except aiosqlite.OperationalError as e:
                 if "already exists" not in str(e):
                     raise

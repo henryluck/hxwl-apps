@@ -27,6 +27,10 @@ public final class SessionStore: ObservableObject {
     private let client: EncryptedAPIClient
     /// 修复轮 E3：重入防护（启动与网络恢复重试并发时不再发第二个请求）。
     private var isBootstrapping = false
+    /// 匿名会话提供者（方案 A，2026-12-22）：无令牌时调它换会话；nil = 不支持匿名（回到 .notLoggedIn）。
+    /// 由 AppContainer 注入 AccountService.signInAnonymously——SessionStore 不能直接持有
+    /// AccountService（后者持有本类型，会构造环）。
+    public var anonymousSignIn: (() async throws -> User)?
 
     public init(client: EncryptedAPIClient) {
         self.client = client
@@ -37,13 +41,13 @@ public final class SessionStore: ObservableObject {
         return !token.isEmpty
     }
 
-    /// 启动 bootstrap：无令牌 → notLoggedIn（不发请求）；9021 → 清令牌 → notLoggedIn；
-    /// 其他错误保持现状不打断启动（网络恢复后由调用方再试）。
+    /// 启动 bootstrap：无令牌 → 匿名会话（成功后 .noFamily；失败 → .notLoggedIn）；
+    /// 9021 → 清令牌 → 同样走匿名；其他错误保持现状不打断启动（网络恢复后由调用方再试）。
     /// 请求进行中时再次调用直接返回（修复轮 E3）。
     public func bootstrap() async {
         guard !isBootstrapping else { return }
         guard hasToken else {
-            state = .notLoggedIn
+            await bootstrapAnonymously()
             return
         }
         isBootstrapping = true
@@ -61,8 +65,28 @@ public final class SessionStore: ObservableObject {
             }
         } catch let error as APIError where error.isUnauthenticated {
             signOut()
+            await bootstrapAnonymously()
         } catch {
             Log.warn("[Session] bootstrap 失败（保持当前状态）: \(error.localizedDescription)")
+        }
+    }
+
+    /// 无令牌路径：换匿名会话。网络失败留在 .notLoggedIn（根视图落未加入家庭首页，
+    /// 网络恢复后 AppContainer 的重试判据会再调 bootstrap）；服务端拒绝（9028 缺设备号等）
+    /// 同样 .notLoggedIn 并记日志。
+    private func bootstrapAnonymously() async {
+        isBootstrapping = true
+        defer { isBootstrapping = false }
+        guard let signIn = anonymousSignIn else {
+            state = .notLoggedIn
+            return
+        }
+        do {
+            _ = try await signIn()
+            // signIn() 内部已调 self.signIn(token:user:) 把状态置为 .noFamily
+        } catch {
+            Log.warn("[Session] 匿名会话失败: \(error.localizedDescription)")
+            state = .notLoggedIn
         }
     }
 

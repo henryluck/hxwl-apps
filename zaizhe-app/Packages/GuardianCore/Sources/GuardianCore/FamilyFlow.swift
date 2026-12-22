@@ -20,11 +20,10 @@ public enum RolePickerCopy {
     public static let back = "返回"
     /// 创建版式顶栏语境（固定）
     public static let createContext = "创建家庭"
-    /// 创建版式步号徽标：仅「创建 + 未登录」时显示（原型 `<span aria-label="第1步，共2步">· 1/2</span>`
-    /// 的渲染条件 `pendingFlow==='create'&&!signedIn`；已登录直接创建，无需步号）
+    /// 创建版式步号徽标：方案 A（2026-12-22）后建家不再经登录步骤，恒为 nil。
+    /// 参数保留（调用方签名不变，避免连锁改动）；原「未登录显示 · 1/2」的语义已不存在。
     public static func stepBadge(flow: FamilyFlowKind, isSignedIn: Bool) -> String? {
-        guard flow == .create, !isSignedIn else { return nil }
-        return "· 1/2"
+        nil
     }
     /// 加入版式顶栏语境（原型 `${pendingFlow==='create'?'创建家庭':'加入「幸福一家」'}`）
     public static func joinContext(familyName: String) -> String {

@@ -11,6 +11,7 @@ from app.ratelimit import SlidingWindowLimiter, build_key
 # 用途 → (每分钟上限, 每日上限)
 LIMITS = {
     "session": (10, 200),     # Apple 登录
+    "anon": (10, 60),         # 匿名会话（公开接口、deviceId 自报：正常设备只在首次安装时调一次，
     "lookup": (20, 300),      # 查询邀请码
     "join": (10, 100),        # 加入家庭
     "register": (60, 2000),   # 设备登记

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Request
 
 from app.deps import ParsedRequest, parse_request
-from app.errors import success_response
+from app.errors import CODE_BUSINESS_INVALID, FamilyError, success_response
 from app.family import families, users
 from app.family.auth import display_name_from_apple
 from app.family.db import Database
@@ -14,15 +14,39 @@ from app.family.timeutil import now_ms
 router = APIRouter()
 
 
+@router.post("/api/v1/family/session/anonymous")
+async def anonymous_session(request: Request, req: ParsedRequest = Depends(parse_request)):
+    """匿名会话：按 adhead 的 deviceId 查/建用户并签发会话令牌。公开接口（按设备限流）。
+
+    方案 A（2026-12-22）：用户锚点从 Apple sub 改为设备匿名 ID，Apple 登录变成可选的
+    「绑定」（见 /family/session）。deviceId 缺失/非法时 9023（参数不合法），不建孤儿用户。
+    """
+    check_rate(request.app.state, "anon", req)
+    device_user_id = users.device_user_id_from(req.adhead)
+    if not device_user_id:
+        raise FamilyError(CODE_BUSINESS_INVALID, "缺少设备标识")
+    db: Database = request.app.state.family_db
+    user, _ = await users.upsert_anonymous(db, device_user_id, now_ms())
+    await users.bind_device(db, req.adhead, user["id"], now_ms())
+    s = request.app.state.settings
+    return success_response({"token": issue_token(s.session_secret, user["id"], s.session_ttl_days),
+                             "user": users.public(user)})
+
+
 @router.post("/api/v1/family/session")
 async def sign_in(request: Request, req: ParsedRequest = Depends(parse_request)):
-    """Apple 登录：校验 identityToken → 建号/找号 → 绑定设备 → 签发会话令牌。公开接口（按设备限流）。"""
+    """Apple 登录：校验 identityToken → 建号/找号/绑号 → 绑定设备 → 签发会话令牌。公开接口（按设备限流）。
+
+    归属规则见 users.resolve_apple_login：Apple sub 已有账号则复用（匿名期间的身份让位）；
+    否则绑到当前设备的匿名用户（权益/家庭继承）；都没有则新建。
+    """
     check_rate(request.app.state, "session", req)
     data = req.data if isinstance(req.data, dict) else {}
     claims = await request.app.state.apple_verifier.verify_async(data.get("identityToken"))
     db: Database = request.app.state.family_db
-    user, _ = await users.upsert_by_apple_sub(db, claims["sub"],
-                                              display_name_from_apple(data.get("name")), now_ms())
+    user, _ = await users.resolve_apple_login(db, claims["sub"],
+                                              display_name_from_apple(data.get("name")),
+                                              users.device_user_id_from(req.adhead), now_ms())
     await users.bind_device(db, req.adhead, user["id"], now_ms())
     s = request.app.state.settings
     return success_response({"token": issue_token(s.session_secret, user["id"], s.session_ttl_days),

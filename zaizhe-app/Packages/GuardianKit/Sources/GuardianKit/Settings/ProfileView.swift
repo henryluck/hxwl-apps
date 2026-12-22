@@ -11,11 +11,10 @@ public struct ProfileView: View {
     private let session: SessionStore
     private let familyService: FamilyService
     private let entitlement: any EntitlementReading
-    /// 保留：接口签名按前序计划冻结；当前实现未使用（Apple 账号操作本页暂无入口）
+    /// Apple 账号绑定入口（方案 A）：isAppleLinked 决定「已绑定/未绑定」两态
     private let account: AccountService
-    /// 保留：接口签名按前序计划冻结（ASC 备案 URL 由壳层注入）；当前实现未使用——协议入口走 App 内协议页（onOpenLegal）
+    /// 绑定弹层的协议链接（ASC 备案 URL 由壳层注入）
     private let privacyURL: URL
-    /// 保留：接口签名按前序计划冻结（ASC 备案 URL 由壳层注入）；当前实现未使用——协议入口走 App 内协议页（onOpenLegal）
     private let termsURL: URL
     /// 未订阅/过期点会员卡按钮 → 拉订阅页（壳层闭包）
     private let onPaywall: () -> Void
@@ -62,6 +61,19 @@ public struct ProfileView: View {
                 }
                 heroCard
                 vipCard
+                // 方案 A（2026-12-22）：Apple 账号从登录准入改为可选绑定——已绑显示「已绑定」
+                // 不可点，未绑点开绑定弹层（换机/重装可凭 Apple ID 找回家庭与权益）
+                serviceSection(title: "账号", rows: [
+                    ServiceRow(symbol: account.isAppleLinked ? "checkmark.shield" : "apple.logo",
+                               title: "Apple 账号",
+                               detail: account.isAppleLinked ? "已绑定" : "未绑定") {
+                        guard !account.isAppleLinked else { return }
+                        router.present(sheet: .appleLogin(AppleLoginContext(
+                            entry: .link, privacyURL: privacyURL, termsURL: termsURL,
+                            onSignedIn: { router.showToast("Apple 账号已绑定") })))
+                    },
+                ])
+                .accessibilityIdentifier("profile.accountSection")
                 serviceSection(title: "隐私与协议", rows: [
                     ServiceRow(symbol: "lock", title: "隐私政策", detail: nil) {
                         onOpenLegal(.privacy)

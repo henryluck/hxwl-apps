@@ -19,6 +19,57 @@ async def get_user(db: Database, user_id: int) -> Optional[dict]:
     return await db.one("SELECT * FROM users WHERE id = ?", (user_id,))
 
 
+async def resolve_apple_login(db: Database, apple_sub: str, display_name: str,
+                              device_user_id: str, now: int) -> tuple:
+    """Apple 登录的用户归属（匿名会话改造的核心规则）。
+
+    记 B = 该 Apple sub 已绑定的用户，A = 该设备当前的匿名用户（device_user_id 命中且 apple_sub 为空）。
+    原则：**身份跟着 Apple ID 走，设备归属跟着最新登录走**。
+      1. B 存在 → 复用 B；若设备不归 B，把 device_user_id 挪到 B（原持有者失去设备归属，
+         但它若有 apple_sub 仍可通过 Apple 登录找回；若是空壳匿名号则不再被命中）。
+      2. B 不存在、A 存在 → apple_sub 绑到 A（匿名期间买的权益、建过的家庭全部保留）。
+      3. B 不存在、A 不存在或 A 已绑别的 Apple 账号（同设备切换 Apple ID）→ 新建 C，
+         device_user_id 挪到 C（同规则 1 的挪法）。
+    返回 (user, created)。
+    """
+    b = await db.one("SELECT * FROM users WHERE apple_sub = ?", (apple_sub,))
+    if b is not None:
+        created = False
+        target = b  # 老用户称呼可能是自填的，不用本次 Apple 姓名覆盖
+    else:
+        a = (await db.one("SELECT * FROM users WHERE device_user_id = ?", (device_user_id,))
+             if device_user_id else None)
+        if a is not None and not a.get("apple_sub"):
+            # Apple 没给姓名（仅首次授权才返回 fullName）→ 保留匿名期间用户自填的称呼
+            await db.execute("UPDATE users SET apple_sub = ?, display_name = ? WHERE id = ?",
+                             (apple_sub, display_name or a["display_name"] or DEFAULT_DISPLAY_NAME,
+                              a["id"]))
+            return await get_user(db, a["id"]), False
+        created = True
+        name = display_name or DEFAULT_DISPLAY_NAME
+        try:
+            new_id = await db.execute(
+                "INSERT INTO users (apple_sub, display_name, phone, created_at) VALUES (?, ?, '', ?)",
+                (apple_sub, name, now))
+        except sqlite3.IntegrityError:
+            # 并发首登同一 sub：对方刚建了号 → 复用（与 upsert_by_apple_sub 同款保护）
+            b = await db.one("SELECT * FROM users WHERE apple_sub = ?", (apple_sub,))
+            if b is None:
+                raise
+            created, new_id = False, b["id"]
+        target = {"id": new_id}
+    if device_user_id and target.get("device_user_id") != device_user_id:
+        await _move_device(db, device_user_id, target["id"])
+    return await get_user(db, target["id"]), created
+
+
+async def _move_device(db: Database, device_user_id: str, user_id: int) -> None:
+    """把 device_user_id 的归属挪到 user_id（先清原持有者，避免 UNIQUE 冲突）。"""
+    await db.execute("UPDATE users SET device_user_id = NULL WHERE device_user_id = ? AND id != ?",
+                     (device_user_id, user_id))
+    await db.execute("UPDATE users SET device_user_id = ? WHERE id = ?", (device_user_id, user_id))
+
+
 async def upsert_by_apple_sub(db: Database, apple_sub: str, display_name: str, now: int) -> tuple:
     """按 Apple sub 找号；找不到则建号。返回 (user, created)。
 
@@ -38,6 +89,48 @@ async def upsert_by_apple_sub(db: Database, apple_sub: str, display_name: str, n
             raise  # 不是并发建号（号又被并发删了等）：按原样抛给上层
         return user, False
     return await get_user(db, user_id), True
+
+
+def device_user_id_from(adhead: dict) -> str:
+    """从 adhead 取设备匿名 ID（去空白、限长；无效返回空串）。"""
+    value = str((adhead or {}).get("deviceId") or "").strip()
+    return value if 0 < len(value) <= MAX_DEVICE_ID_LEN else ""
+
+
+async def upsert_anonymous(db: Database, device_user_id: str, now: int) -> tuple:
+    """按设备匿名 ID 找号；找不到则建号（apple_sub 为空，未绑定 Apple）。返回 (user, created)。
+
+    与 upsert_by_apple_sub 同款并发保护：撞 UNIQUE(device_user_id) 的一方复用对方的号。
+    """
+    user = await db.one("SELECT * FROM users WHERE device_user_id = ?", (device_user_id,))
+    if user:
+        return user, False
+    try:
+        user_id = await db.execute(
+            "INSERT INTO users (apple_sub, device_user_id, display_name, phone, created_at) "
+            "VALUES (NULL, ?, ?, '', ?)", (device_user_id, DEFAULT_DISPLAY_NAME, now))
+    except sqlite3.IntegrityError:
+        user = await db.one("SELECT * FROM users WHERE device_user_id = ?", (device_user_id,))
+        if user is None:
+            raise
+        return user, False
+    return await get_user(db, user_id), True
+
+
+async def bind_apple_sub(db: Database, user_id: int, apple_sub: str) -> Optional[dict]:
+    """把 Apple sub 绑到已有用户（匿名用户首次 Apple 登录时调用；权益/家庭/位置随之继承）。
+
+    返回更新后的用户行；该 apple_sub 已绑在别的用户上时返回 None（调用方应改走
+        upsert_by_apple_sub 复用那个号，并把当前设备切过去）。
+    """
+    try:
+        changed = await db.execute_rowcount(
+            "UPDATE users SET apple_sub = ? WHERE id = ?", (apple_sub, user_id))
+    except sqlite3.IntegrityError:
+        return None
+    if not changed:
+        return None
+    return await get_user(db, user_id)
 
 
 async def bind_device(db: Database, adhead: dict, user_id: int, now: int) -> None:

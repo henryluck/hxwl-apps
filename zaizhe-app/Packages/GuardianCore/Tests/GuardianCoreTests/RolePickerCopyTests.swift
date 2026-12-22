@@ -13,12 +13,11 @@ final class RolePickerCopyTests: XCTestCase {
         XCTAssertEqual(RolePickerCopy.fixedHint, "身份选定后不可修改")
     }
 
-    func testStepBadgeOnlyForUnsignedCreate() {
-        XCTAssertEqual(RolePickerCopy.stepBadge(flow: .create, isSignedIn: false), "· 1/2")
-        XCTAssertNil(RolePickerCopy.stepBadge(flow: .create, isSignedIn: true),
-                     "已登录直接创建，无步号（原型渲染条件 create && !signedIn）")
-        XCTAssertNil(RolePickerCopy.stepBadge(flow: .join, isSignedIn: false),
-                     "加入版式没有步号")
+    func testStepBadgeNeverShown() {
+        // 方案 A：建家不再经登录步骤，步号徽标在所有组合下都不显示
+        XCTAssertNil(RolePickerCopy.stepBadge(flow: .create, isSignedIn: false))
+        XCTAssertNil(RolePickerCopy.stepBadge(flow: .create, isSignedIn: true))
+        XCTAssertNil(RolePickerCopy.stepBadge(flow: .join, isSignedIn: false))
         XCTAssertNil(RolePickerCopy.stepBadge(flow: .join, isSignedIn: true))
     }
 

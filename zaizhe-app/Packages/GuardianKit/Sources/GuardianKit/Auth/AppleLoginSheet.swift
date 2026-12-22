@@ -4,14 +4,12 @@ import CoreKit
 import GuardianCore
 import SwiftUI
 
-// MARK: - Apple 登录弹层（family.html `auth` 入口逐字复刻；仅支持 Apple 登录）
+// MARK: - Apple 账号绑定弹层（方案 A，2026-12-22：从「登录准入」改为「可选的账号绑定」）
 
-/// 登录入口（决定弹层描述文案；复刻原型 `openFamilyAuth` 的四段 desc 拼接逻辑）
+/// 弹层入口。方案 A 后建家/加入不再要求登录，唯一入口是「我的」页的 Apple 账号绑定。
 public enum AppleLoginEntry: Equatable {
-    case create(role: FamilyRole)
-    case join(role: FamilyRole, familyName: String)
-    case joinCode(familyName: String)
-    case joinScan
+    /// 绑定 Apple 账号：换机/重装可凭 Apple ID 找回当前设备上的家庭与权益
+    case link
 }
 
 /// 弹层装配参数（AppRouter.case 载荷）
@@ -30,17 +28,18 @@ public struct AppleLoginContext {
         self.onSignedIn = onSignedIn
     }
 
-    /// 原型 `openFamilyAuth` 的描述文案（逐字）
+    /// 描述文案
     var descriptionText: String {
         switch entry {
-        case .joinCode(let familyName):
-            return "登录后将校验守护会员状态，并继续加入「\(familyName)」。"
-        case .joinScan:
-            return "登录后将校验守护会员状态，并开启扫码加入家庭。"
-        case .create(let role):
-            return "登录后将以\(role == .parent ? "父母" : "子女")身份创建家庭。"
-        case .join(let role, let familyName):
-            return "登录后将以\(role == .parent ? "父母" : "子女")身份加入「\(familyName)」。"
+        case .link:
+            return "绑定后，本机的家庭成员与会员权益将跟随此 Apple 账号——换机或重装时可找回。"
+        }
+    }
+
+    /// 标题
+    var titleText: String {
+        switch entry {
+        case .link: return "绑定 Apple 账号"
         }
     }
 }
@@ -68,7 +67,7 @@ public struct AppleLoginSheet: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             headRow
-            Text("登录「在这儿吗」")
+            Text(context.titleText)
                 .font(.system(size: 21, weight: .semibold))
                 .foregroundColor(GuardianTheme.textPrimary)
                 .padding(.top, 8)
@@ -130,9 +129,9 @@ public struct AppleLoginSheet: View {
         }
     }
 
-    /// 仅支持 Apple 登录说明（原型 `.v43-legal-box` 文案逐字）
+    /// 账号说明（原型 `.v43-legal-box` 文案口径）
     private var onlyAppleNotice: some View {
-        Text("在这儿吗仅支持通过 Apple 登录。我们仅在您明确授权的范围内收集必要信息，保护全家隐私安全。")
+        Text("账号绑定完全可选。我们仅在您明确授权的范围内收集必要信息，保护全家隐私安全。")
             .font(.system(size: 13))
             .foregroundColor(Color(hex: "4C455E"))   // 原型色，无对应令牌
             .lineSpacing(4)
@@ -184,7 +183,7 @@ public struct AppleLoginSheet: View {
                 } label: {
                     HStack(spacing: 9) {
                         IconAsset("IconAppleLogoFill", size: 19)
-                        Text("通过 Apple 登录")
+                        Text("通过 Apple 绑定")
                             .font(.system(size: 15.5, weight: .semibold))
                     }
                     .foregroundColor(.white)

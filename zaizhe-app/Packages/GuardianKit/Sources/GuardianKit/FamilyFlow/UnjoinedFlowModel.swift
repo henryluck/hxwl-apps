@@ -99,18 +99,18 @@ public final class UnjoinedFlowModel: ObservableObject {
 
     // MARK: - 选身份（创建版式）
 
-    /// 创建版式「下一步」：未登录先弹 Apple 登录（登录成功续接建家），已登录直接建家。
+    /// 创建版式「下一步」：直接建家。方案 A（2026-12-22）后会话来自设备匿名身份，
+    /// 不再弹 Apple 登录；只有无令牌（匿名会话因网络失败没拿到）时才提示重试。
     public func roleNext(_ role: FamilyRole) {
-        if session.hasToken {
-            createFamily(role: role)
+        guard session.hasToken else {
+            router.showToast("网络不给力，请稍后重试")
             return
         }
-        presentLogin(entry: .create(role: role)) { [weak self] in
-            self?.createFamily(role: role)
-        }
+        createFamily(role: role)
     }
 
-    /// 弹 Apple 登录层（原型 auth 入口；onSignedIn 为登录成功后的续接动作）
+    /// 弹 Apple 账号绑定层（方案 A 后唯一入口在「我的」页；本方法保留给未来可能的流程内
+    /// 引导，onSignedIn 为绑定成功后的续接动作）
     public func presentLogin(entry: AppleLoginEntry, continuation: @escaping () -> Void) {
         let context = AppleLoginContext(entry: entry, privacyURL: privacyURL, termsURL: termsURL,
                                         onSignedIn: continuation)
@@ -217,22 +217,20 @@ public final class UnjoinedFlowModel: ObservableObject {
         }
     }
 
-    /// 登录门 → 订阅门（原型 acceptFamilyCode 的三段判定）
+    /// 订阅门（原型 acceptFamilyCode 的三段判定，方案 A 后登录门退化为「有会话即可」）
     /// I-2：查码是异步请求，返回时用户可能已点「返回」退出流程——已退出则静默丢弃续接。
     private func proceedAfterLookup(code: String, familyName: String) {
         guard isJoinFlowActive else { return }
         router.pendingJoinCode = code
         router.pendingJoinFamilyName = familyName   // Task 31 审查 Minor-1：家庭名随码保存（不读会话快照）
-        if !session.hasToken {
-            presentLogin(entry: .joinCode(familyName: familyName)) { [weak self] in
-                self?.continueJoinAfterLogin(code: code)
-            }
+        guard session.hasToken else {
+            codeError = "网络不给力，请稍后重试"   // 匿名会话未拿到（启动时网络失败）
             return
         }
         continueJoinAfterLogin(code: code)
     }
 
-    /// 登录成功（或已登录）后续接：校验订阅状态——未订阅/过期拉订阅页 joinFamily(.codeInput)，
+    /// 有会话后续接：校验订阅状态——未订阅/过期拉订阅页 joinFamily(.codeInput)，
     /// 关闭回本页并提示（backToCodeInput 续接在 AppRouter.perform）；已订阅进加入版式选身份
     /// I-2：登录续接也在用户可操作之外异步完成，写回前同样核对流程仍在途中。
     private func continueJoinAfterLogin(code: String) {
@@ -245,12 +243,10 @@ public final class UnjoinedFlowModel: ObservableObject {
         router.familyFlow = .rolePicker(kind: .join)
     }
 
-    /// 扫码入口（输入邀请码页的扫码卡）：未登录先登录（joinScan 描述）→ 订阅门 → 扫码弹层
+    /// 扫码入口（输入邀请码页的扫码卡）：有会话 → 订阅门 → 扫码弹层
     public func openScannerEntry() {
-        if !session.hasToken {
-            presentLogin(entry: .joinScan) { [weak self] in
-                self?.continueScanAfterLogin()
-            }
+        guard session.hasToken else {
+            codeError = "网络不给力，请稍后重试"
             return
         }
         continueScanAfterLogin()

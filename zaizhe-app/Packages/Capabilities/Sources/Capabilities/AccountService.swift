@@ -17,6 +17,12 @@ public final class AccountService: ObservableObject {
     /// Apple `sub` 的 Keychain 键（启动复核 getCredentialState 用）
     private static let appleSubKey = "zaizhe.appleSub"
 
+    /// 是否已绑定 Apple 账号（Keychain 有 appleSub）。「我的」页绑定入口的已绑/未绑两态用。
+    public var isAppleLinked: Bool {
+        guard let sub = KeychainStore.get(Self.appleSubKey) else { return false }
+        return !sub.isEmpty
+    }
+
     public init(api: GuardianCore.EncryptedAPIClient, session: SessionStore) {
         self.api = api
         self.session = session
@@ -70,6 +76,17 @@ public final class AccountService: ObservableObject {
         return result.user
     }
 
+    /// 匿名会话（方案 A，2026-12-22）：无令牌启动时按设备身份换会话。
+    /// 不写 appleSub（未绑定 Apple，启动复核不介入）；服务端按 adhead deviceId 查/建用户。
+    /// 失败原样抛出（调用方 SessionStore.bootstrap 决定留在 .unknown 还是 .notLoggedIn）。
+    @discardableResult
+    public func signInAnonymously() async throws -> User {
+        let result = try await api.postPublic(APIEndpoint.familySessionAnonymous,
+                                              body: EmptyBody(), as: SessionResult.self)
+        session.signIn(token: result.token, user: result.user)
+        return result.user
+    }
+
     /// 启动复核：Keychain 有 appleSub 时 getCredentialState——revoked / notFound /
     /// transferred 都清会话登出（R-iOS-37：`.transferred` = 设备上换了 Apple ID，
     /// 旧会话属于前一个账号，必须按新用户处理，计划原文「transferred 保留」是缺陷；
@@ -80,9 +97,12 @@ public final class AccountService: ObservableObject {
             let state = try await ASAuthorizationAppleIDProvider().credentialState(forUserID: appleSub)
             switch state {
             case .revoked, .notFound, .transferred:
-                // 三种失效态统一登出：令牌与快照随 session.signOut() 清空，appleSub 一并移除
+                // 三种失效态统一登出后换匿名会话（方案 A）：令牌与快照随 signOut() 清空，
+                // appleSub 一并移除；bootstrap 的无令牌路径会拿回设备匿名身份，
+                // 用户仍可用（功能受订阅门控制），需要时再去「我的」重新绑定 Apple。
                 session.signOut()
                 KeychainStore.remove(Self.appleSubKey)
+                await session.bootstrap()
             case .authorized:
                 break
             @unknown default:

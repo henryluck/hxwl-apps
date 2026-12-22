@@ -19,16 +19,29 @@ def call(client, path, data=None, token=None, adhead=None):
                                 "Content-Type": "application/json"})
 
 
-def sign_in(client, app, sub="user-a", name=None):
-    """登记一个 Apple sub 并登录，返回 (token, user_id)。"""
+def sign_in(client, app, sub="user-a", name=None, adhead=None):
+    """登记一个 Apple sub 并登录，返回 (token, user_id)。adhead 可指定设备（默认 ADHEAD）。"""
     app.state.apple_verifier.tokens[f"tok-{sub}"] = sub
     data = {"identityToken": f"tok-{sub}"}
     if name:
         data["name"] = name
-    r = call(client, "/api/v1/family/session", data)
+    r = call(client, "/api/v1/family/session", data, adhead=adhead)
     assert r.status_code == 200 and r.json()["ok"], r.text
     result = r.json()["result"]
     return result["token"], result["user"]["id"]
+
+
+def anon_sign_in(client, adhead=None):
+    """匿名会话登录，返回 (token, user_id)。"""
+    r = call(client, "/api/v1/family/session/anonymous", {}, adhead=adhead)
+    assert r.status_code == 200 and r.json()["ok"], r.text
+    result = r.json()["result"]
+    return result["token"], result["user"]["id"]
+
+
+def device(n: int) -> dict:
+    """第 n 台设备的 adhead（deviceId 不同，其余同 ADHEAD）。"""
+    return {**ADHEAD, "deviceId": f"dev-{n}"}
 
 
 async def make_user(db, name="小明", sub=None, now=1_000_000):
