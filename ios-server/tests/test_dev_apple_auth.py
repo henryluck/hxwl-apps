@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.errors import CODE_UNAUTHENTICATED, FamilyError
 from app.family.auth import APPLE_ISSUER, AppleVerifier
@@ -45,13 +45,13 @@ class _LocalJWKS:
 
 
 def test_jwks_document_shape(tmp_path):
-    """JWKS 文档含 kid/kty=EC/crv=P-256/x/y（PyJWKClient 可直接消费的形状）。"""
+    """JWKS 文档形态同 Apple 官方：kid/kty=RSA/alg=RS256/n/e（PyJWKClient 可直接消费）。"""
     mod = _load()
     key, kid = mod.load_or_create_key(str(tmp_path))
     entry = mod.public_jwks(key, kid)["keys"][0]
     assert entry["kid"] == kid
-    assert entry["kty"] == "EC" and entry["crv"] == "P-256"
-    assert entry["x"] and entry["y"]
+    assert entry["kty"] == "RSA" and entry["alg"] == "RS256"
+    assert entry["n"] and entry["e"]
 
 
 def test_kid_is_stable_across_reloads(tmp_path):
@@ -83,7 +83,7 @@ def test_token_signed_by_unknown_key_rejected(tmp_path):
     key, kid = mod.load_or_create_key(str(tmp_path))
     svc = _LocalJWKS(mod, key, kid)
     try:
-        rogue = ec.generate_private_key(ec.SECP256R1())
+        rogue = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         token = mod.mint_token(rogue, kid, "sim-rogue", AUD, 3600)
         with pytest.raises(FamilyError) as ei:
             AppleVerifier(AUD, jwks_url=svc.url).verify(token)

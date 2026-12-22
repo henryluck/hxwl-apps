@@ -25,6 +25,8 @@ app-wxdh/Packages/BaiduMapKit/Frameworks/BaiduSDKs.xcframework/ios-arm64-simulat
 keys/
 data/
 *.db
+# 本地假 Apple 签发方的开发私钥（scripts/dev_apple_auth.py 生成）
+.dev/
 
 # ===== Python =====
 __pycache__/

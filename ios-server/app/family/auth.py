@@ -1,6 +1,7 @@
 """Apple 登录（Sign in with Apple）凭证校验。"""
 import asyncio
 import http.client
+import logging
 
 import jwt
 from jwt import PyJWKClient
@@ -8,13 +9,15 @@ from jwt import PyJWKClient
 from app.errors import (CODE_NO_CREDENTIALS, CODE_UNAUTHENTICATED, CODE_UPSTREAM_UNREACHABLE,
                         FamilyError)
 
+logger = logging.getLogger("edge")
+
 APPLE_ISSUER = "https://appleid.apple.com"
 APPLE_JWKS_URL = "https://appleid.apple.com/auth/keys"
 MAX_DISPLAY_NAME = 10
 
 
 class AppleVerifier:
-    """校验 Apple identityToken（ES256 JWT）：签名、aud、iss、exp。"""
+    """校验 Apple identityToken（RS256 JWT）：签名、aud、iss、exp。"""
 
     def __init__(self, bundle_id: str, jwks_url: str = APPLE_JWKS_URL):
         self._bundle_id = bundle_id
@@ -29,14 +32,25 @@ class AppleVerifier:
             raise FamilyError(CODE_UNAUTHENTICATED, "缺少 Apple 登录凭证")
         try:
             signing_key = self._jwks.get_signing_key_from_jwt(identity_token)
+        except jwt.PyJWKClientConnectionError as e:
+            # 拉 Apple 公钥失败（网络/证书/超时）：PyJWKClientConnectionError 是 PyJWTError 子类，
+            # 必须排在它前面，否则会被误报成「凭证校验失败」。
+            logger.warning("apple jwks fetch failed: %s: %s", type(e).__name__, e)
+            raise FamilyError(CODE_UPSTREAM_UNREACHABLE, "Apple 登录服务暂不可用，请稍后重试") from e
         except jwt.PyJWTError as e:
+            logger.warning("apple token key lookup failed: %s: %s", type(e).__name__, e)
             raise FamilyError(CODE_UNAUTHENTICATED, "Apple 登录凭证校验失败") from e
         except (OSError, http.client.HTTPException) as e:
+            logger.warning("apple jwks fetch failed: %s: %s", type(e).__name__, e)
             raise FamilyError(CODE_UPSTREAM_UNREACHABLE, "Apple 登录服务暂不可用，请稍后重试") from e
         try:
-            return jwt.decode(identity_token, signing_key.key, algorithms=["ES256"],
+            # Apple identityToken 实际由 RS256 签发（官方 JWKS 当前 3 把 key 全为 kty=RSA/alg=RS256），
+            # 早期按文档写成 ES256 会让 PyJWT prepare_key 抛 TypeError（非 PyJWTError，接不住且不打日志）。
+            # 白名单同时保留 ES256 以兼容 Apple 日后轮换；两者都校验，不会降级到 none。
+            return jwt.decode(identity_token, signing_key.key, algorithms=["RS256", "ES256"],
                               audience=self._bundle_id, issuer=APPLE_ISSUER)
-        except jwt.PyJWTError as e:
+        except (jwt.PyJWTError, TypeError, ValueError) as e:
+            logger.warning("apple token decode failed: %s: %s", type(e).__name__, e)
             raise FamilyError(CODE_UNAUTHENTICATED, "Apple 登录凭证校验失败") from e
 
     async def verify_async(self, identity_token: str) -> dict:

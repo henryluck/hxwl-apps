@@ -35,7 +35,7 @@ from urllib.parse import urlparse
 
 import jwt
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 DEFAULT_PORT = 8099
 DEFAULT_KEY_DIR = ".dev"  # 相对仓库根目录（联调命令都在根目录执行）
@@ -50,10 +50,15 @@ def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
+def _int_to_bytes(n: int) -> bytes:
+    """非负整数 → 最短大端字节串（JWK n/e 字段编码用）。"""
+    return n.to_bytes((n.bit_length() + 7) // 8 or 1, "big")
+
+
 def kid_for(public_key) -> str:
-    """由 P-256 公钥的 x/y 坐标派生稳定 kid：同一把钥匙重启后 JWKS 不变。"""
+    """由 RSA 公钥的 (n, e) 派生稳定 kid：同一把钥匙重启后 JWKS 不变。"""
     numbers = public_key.public_numbers()
-    raw = numbers.x.to_bytes(32, "big") + numbers.y.to_bytes(32, "big")
+    raw = _int_to_bytes(numbers.n) + _int_to_bytes(numbers.e)
     return hashlib.sha256(raw).hexdigest()[:16]
 
 
@@ -83,8 +88,19 @@ def load_or_create_key(key_dir: str = DEFAULT_KEY_DIR):
     path = key_dir / KEY_FILE
     if path.exists():
         private_key = serialization.load_pem_private_key(path.read_bytes(), password=None)
+        if not isinstance(private_key, rsa.RSAPrivateKey):
+            # 2026-12-22 前生成的旧开发密钥是 EC/P-256（ES256）；Apple 实际为 RS256，
+            # 旧密钥无法按 RSA 派生 kid，直接换新并提示（开发密钥可随时重签，无兼容负担）。
+            print(f"[dev-apple-auth] 旧开发密钥为 EC（ES256），已按 Apple 实际形态（RS256）重新生成：{path}",
+                  file=sys.stderr)
+            path.unlink(missing_ok=True)
+            private_key = None
     else:
-        private_key = ec.generate_private_key(ec.SECP256R1())
+        private_key = None
+    if private_key is None:
+        # RS256（RSA 2048）：与 Apple 官方 JWKS 当前形态一致（kty=RSA/alg=RS256），
+        # 避免本地联调用 ES256 过、线上真实 token 却因算法不匹配失败。
+        private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         pem = private_key.private_bytes(serialization.Encoding.PEM,
                                         serialization.PrivateFormat.PKCS8,
                                         serialization.NoEncryption())
@@ -118,16 +134,15 @@ def _load_key_or_exit(key_dir: str, action: str):
 
 
 def public_jwks(private_key, kid: str) -> dict:
-    """私钥 → JWKS 文档（PyJWT 的 PyJWKClient 可直接消费）。"""
+    """私钥 → JWKS 文档（PyJWT 的 PyJWKClient 可直接消费；形态同 Apple 官方：RSA/RS256）。"""
     numbers = private_key.public_key().public_numbers()
     return {"keys": [{
-        "kty": "EC",
-        "crv": "P-256",
+        "kty": "RSA",
         "kid": kid,
         "use": "sig",
-        "alg": "ES256",
-        "x": _b64url(numbers.x.to_bytes(32, "big")),
-        "y": _b64url(numbers.y.to_bytes(32, "big")),
+        "alg": "RS256",
+        "n": _b64url(_int_to_bytes(numbers.n)),
+        "e": _b64url(_int_to_bytes(numbers.e)),
     }]}
 
 
@@ -137,7 +152,7 @@ def mint_token(private_key, kid: str, sub: str, aud: str = DEFAULT_AUD,
     now = int(time.time())
     return jwt.encode(
         {"iss": APPLE_ISSUER, "aud": aud, "sub": sub, "iat": now, "exp": now + int(ttl_sec)},
-        private_key, algorithm="ES256", headers={"typ": "JWT", "kid": kid})
+        private_key, algorithm="RS256", headers={"typ": "JWT", "kid": kid})
 
 
 class _JWKSHandler(BaseHTTPRequestHandler):
