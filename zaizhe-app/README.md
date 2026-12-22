@@ -13,12 +13,12 @@
 project.yml Products.storekit README.md my-rules.md
 scripts/     gen.sh build.sh build-tests.sh test-core.sh test-ui.sh check-sim.sh simctl.sh timeout.sh fetch-vendor.sh release-check.sh check-spec.sh sim-push.sh e2e.sh
 Sources/     壳层：@main、AppContainer、RootView、AppSpec（后续任务填充）
-Resources/   spec.json（占位值）+ Assets.xcassets + PrivacyInfo.xcprivacy
+Resources/   spec.json（占位值）+ Assets.xcassets + Motion/（V4.11 动效视频）+ Legal/ + PrivacyInfo.xcprivacy
 Packages/
-  GuardianCore/  纯逻辑与网络层（swift test 的家）
+  GuardianCore/  纯逻辑与网络层（swift test 的家）；MotionAssets 动效清单
   CoreKit/       Log / KeychainStore / PhotoSaver / Color(hex:)
   Capabilities/  能力协议层 + 天枢客户端 + StoreKit 2
-  GuardianKit/   业务页面、状态、主题令牌（骨架）
+  GuardianKit/   业务页面、状态、主题令牌（骨架）；Media/MotionBackdrop 静音背景视频组件
   AMapKit/       高德静态库封装与资源包（复制）
   AMapUI/        高德地图视图与地图能力（骨架）
   Integrations/  AdsGDT / AdsJuliang / RiskShumeng

@@ -18,135 +18,24 @@ public enum LegalKind: Equatable {
     }
 }
 
-/// 订阅页头图（pay.html `map-head`：头图 + 脉冲光晕 + 状态胶囊；底部 36.3% 高度由 PaywallView 给定）
-/// R-48-10：渐隐遮罩只作用于插画层（pay.html 的 mask 挂在 map-art/map-scene 上）——
-/// 此前把胶囊一起罩进遮罩导致「已到家 / 今日平安」贴底且近乎不可见；胶囊改为按原型
-/// `.map-tag` 定位（is-home 右缘 37%、top 52%；is-well 左缘 62%、top 35%），不透明清晰。
-/// 头像素材 pay-01.jpg 本身已含大头针头像，原型 `map-portrait`（pay-02.svg）是与大头针
-/// 窗口对位的叠加层；App 曾以 scaledToFit(132) 右下摆放，把叠加层里的小头像错位渲染到
-/// 插画右缘（对照 B 级「多余头像」）——整个叠加层移除，头像只保留插画自带的一处。
+/// 订阅页头图（V4.11 马甲工厂动效版：`Resources/Motion/paywall.mp4` 循环播放，1320×1044，
+/// 9.6 秒，H.264 / 30fps / 无音轨）。
+///
+/// 动效口径（motion.json / index.html）：
+///   · 社区背景缓慢推近再还原，银发妈妈定位标周围交替扩散两层波纹；
+///   · 默认视频自带「已到家」「今日平安」两个浮动标签与定位针头像——应用层不再另绘
+///     标签与脉冲光晕（否则与视频重叠）；若工厂另绘标签或文字，改用
+///     variants/paywall-clean.mp4（无标签循环）；
+///   · 视频不含可操作控件：关闭 / 恢复购买工具条仍由 PaywallView 叠加绘制；
+///   · 减少动效 / 播放失败 / 仅静态图环境回退静态备用图 PaywallHeader（paywall.png，
+///     含标签与定位针，无文字与操作）。
+/// 注意：V4.11 素材底部已自带渐隐到页面底色 #F2EEF9（视频与静态图同款），不要再套
+/// SwiftUI `.mask`——mask 的离屏合成不渲染 AVPlayerLayer，会把视频层吃掉只剩底图。
 struct PaywallHeader: View {
-    /// is-home 胶囊按右缘定位，需先量出自身宽度（is-well 按左缘定位无需测量）
-    @State private var homeTagWidth: CGFloat = 84
-
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            art
-            PaywallPulseHalo()
-            GeometryReader { geo in
-                ZStack(alignment: .topLeading) {
-                    statusChip(icon: "house", text: "已到家")
-                        .background(
-                            GeometryReader { tag in
-                                Color.clear.preference(key: PaywallHomeTagWidthKey.self,
-                                                       value: tag.size.width)
-                            }
-                        )
-                        .offset(x: geo.size.width * 0.37 - homeTagWidth,
-                                y: geo.size.height * 0.52)
-                    statusChip(icon: "checkmark.circle", text: "今日平安")
-                        .offset(x: geo.size.width * 0.62,
-                                y: geo.size.height * 0.35)
-                }
-            }
-        }
-        .clipped()
-        .onPreferenceChange(PaywallHomeTagWidthKey.self) { homeTagWidth = $0 }
-    }
-
-    /// 插画层（pay.html `map-art`；渐隐遮罩按原型只挂在这一层）
-    private var art: some View {
-        Image("PaywallHeader")
-            .resizable()
-            .scaledToFill()
-            .mask(
-                LinearGradient(
-                    stops: [
-                        .init(color: .black, location: 0),
-                        .init(color: .black.opacity(1), location: 0.62),
-                        .init(color: .black.opacity(0.95), location: 0.67),
-                        .init(color: .black.opacity(0.8), location: 0.72),
-                        .init(color: .black.opacity(0.49), location: 0.8),
-                        .init(color: .black.opacity(0.17), location: 0.88),
-                        .init(color: .black.opacity(0), location: 0.98),
-                    ],
-                    startPoint: .top, endPoint: .bottom)
-            )
-    }
-
-    /// 状态胶囊（pay.html `.map-tag`：白底 88%、白描边 82%、圆角 9px、紫灰字）
-    private func statusChip(icon: String, text: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-            Text(text)
-        }
-        .font(.system(size: 12))
-        .foregroundColor(Color(hex: "594770"))   // 原型色，无对应令牌
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(GuardianTheme.card.opacity(0.88))
-        .overlay(RoundedRectangle(cornerRadius: 9).stroke(GuardianTheme.card.opacity(0.82), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 9))
-    }
-}
-
-/// is-home 胶囊宽度测量（右缘按 37% 宽度定位需要）
-private struct PaywallHomeTagWidthKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
-/// 头像定位针外圈光晕（pay.html `.map-pulse-svg`：r=118 双环雷达脉冲，中心 (658, 310.5)@1320×880）。
-/// 几何与头图同 cover 口径（scaledToFill 等价），动画参数照搬原型 CSS
-/// （3.2s cubic-bezier(.22,.61,.36,1)；第二环 1.6s 相位差）。Task 48 收尾修复
-/// （WP-C 审查 Minor①②）：第二环改「延时触发同一无 delay 动画」——挂在
-/// repeatForever 里的 delay 会被计入每次重复（第二环周期变 4.8s、两环相位随时间
-/// 漂移），原型 CSS 的 animation-delay 只延迟首个循环；reduceMotion 静止在原型
-/// 0% 关键帧（scale .86 / opacity .85）并隐藏第二环（原实现静止在 1/1 且双环叠画）。
-struct PaywallPulseHalo: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulsing = false
-    /// 第二环相位（延时 1.6s 置位，与第一环共用同一无 delay 动画）
-    @State private var secondPulsing = false
-
-    var body: some View {
-        GeometryReader { geo in
-            let scale = max(geo.size.width / 1320, geo.size.height / 880)
-            let diameter = 236 * scale
-            let center = CGPoint(
-                x: 658 * scale - (1320 * scale - geo.size.width) / 2,
-                y: 310.5 * scale - (880 * scale - geo.size.height) / 2)
-            ZStack {
-                ring(diameter: diameter, strokeWidth: max(1, 5.5 * scale), pulsing: pulsing)
-                if !reduceMotion {
-                    ring(diameter: diameter, strokeWidth: max(1, 5.5 * scale), pulsing: secondPulsing)
-                        // 1.6s 后才置位起动画 = 恒定 1.6s 相位差（.task 随视图消失取消）
-                        .task {
-                            try? await Task.sleep(nanoseconds: 1_600_000_000)
-                            guard !Task.isCancelled else { return }
-                            secondPulsing = true
-                        }
-                }
-            }
-            .position(center)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onAppear {
-            guard !reduceMotion else { return }
-            pulsing = true
-        }
-    }
-
-    private func ring(diameter: CGFloat, strokeWidth: CGFloat, pulsing: Bool) -> some View {
-        Circle()
-            .fill(GuardianTheme.primary.opacity(0.12))
-            .overlay(Circle().stroke(GuardianTheme.primary.opacity(0.66), lineWidth: strokeWidth))
-            .frame(width: diameter, height: diameter)
-            .scaleEffect(reduceMotion ? 0.86 : (pulsing ? 1.78 : 0.86))
-            .opacity(reduceMotion ? 0.85 : (pulsing ? 0 : 0.85))
-            .animation(.timingCurve(0.22, 0.61, 0.36, 1, duration: 3.2)
-                .repeatForever(autoreverses: false), value: pulsing)
+        MotionBackdrop(asset: MotionAssets.paywall, contentMode: .fill)
+            .clipped()
+            .accessibilityHidden(true)
     }
 }
 

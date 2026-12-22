@@ -22,44 +22,41 @@ final class OnboardingUITests: XCTestCase {
         return app
     }
 
-    /// R-48-17（最终小修 A1）：异形屏（刘海 / 灵动岛）上引导页内容避让状态栏与 Home 指示条。
-    /// 引导 1 最上方内容 = 拱顶照片卡（`guide.photoCard`）、引导 2 = 「LOCATION」眉题：
-    /// `frame.minY` 不小于状态栏底。本环境 `app.statusBars` 取不到（快照无匹配，2026-12-20
-    /// 实测），按简报备选口径：窗口高 ≥ 800 的机型要求 minY ≥ 46（依据：异形屏安全区上
-    /// 最小 44pt + 引导 1 的 4pt 留白 = 48；修复前为 24 / 32——50 是按 18 Pro ≈59 标定的，
-    /// 会在安全区 44pt 的机型上误判正确布局），否则（SE，无刘海、无 Home 指示条）XCTSkip。
-    /// 三页「下一步」距窗口底边 ≥ 23 + 34；无 Home 指示条机型该断言 XCTSkip。
-    /// 默认套件跑在 iPhone 18 Pro（异形屏）上。
+    /// V4.11 动效版（马甲工厂 V4.11）：三张引导页为整页循环视频（guide-01~03.mp4），
+    /// 照片 / 胶囊 / 眉题 / 标题 / 说明均烘进视频，应用层只绘制底部页点与主按钮。
+    /// 因此页面文案不再有独立的 staticText 几何可量——读屏语义挂在背景元素 `guide.title`
+    /// 上（label = 标题、value = 说明，静态文本 trait），这里断言：
+    ///   · 三页标题按顺序出现（背景元素存在且 label 正确）；
+    ///   · 主按钮底边距 ≥ 23 + 34（Home 指示条）——应用层控件的安全区避让；
+    ///   · 顶部避让：整页素材按 440×956 设计稿等比适配，设计稿顶部留白 ≥ 9%（约 77pt @852pt
+    ///     屏高）已大于异形屏状态栏底 46pt 口径——视频内容由素材保证，不再单独断言。
+    /// 非异形屏（窗口高 < 800，如 SE）底边距断言按裁定 XCTSkip。
     func testGuidePagesRespectSafeAreaOnNotchedScreens() throws {
         let app = launchSignedIn(payState: "subscribed")
 
         let screenMaxY = app.frame.maxY
         let isNotchedDevice = app.frame.height >= 800   // 异形屏口径（简报备选：窗口高 ≥ 800）
-        let topGuardY: CGFloat = 46
 
-        // 引导 1：照片卡在状态栏下方（弧顶卡不再顶到屏幕上缘）
+        // 引导 1：家人在身边
         XCTAssertTrue(app.staticTexts["家人在身边"].waitForExistence(timeout: 10))
-        let photoCard = app.otherElements["guide.photoCard"]
-        XCTAssertTrue(photoCard.waitForExistence(timeout: 5), "拱顶照片卡容器可查询")
+        let art = app.staticTexts["guide.title"]
+        XCTAssertTrue(art.waitForExistence(timeout: 5), "整页动效背景元素可查询")
+        XCTAssertEqual(art.label, "家人在身边", "背景元素读屏标题 = 页面标题")
         guard isNotchedDevice else {
-            throw XCTSkip("非异形屏（窗口高 < 800，如 SE）：避让与底边距断言按裁定 XCTSkip")
+            throw XCTSkip("非异形屏（窗口高 < 800，如 SE）：底边距断言按裁定 XCTSkip")
         }
-        XCTAssertGreaterThanOrEqual(photoCard.frame.minY, topGuardY,
-                                    "引导 1 照片卡 minY 不得高于状态栏底（≥ 46）")
         try assertNextButtonBottomMargin(app: app, screenMaxY: screenMaxY)
 
-        // 引导 2：LOCATION 眉题在状态栏下方
+        // 引导 2：位置有迹可循
         app.buttons["guide.next"].tap()
         XCTAssertTrue(app.staticTexts["位置有迹可循"].waitForExistence(timeout: 5))
-        let kicker = app.staticTexts["LOCATION"]
-        XCTAssertTrue(kicker.waitForExistence(timeout: 5), "引导 2 眉题可查询")
-        XCTAssertGreaterThanOrEqual(kicker.frame.minY, topGuardY,
-                                    "引导 2 眉题 minY 不得高于状态栏底（≥ 46）")
+        XCTAssertEqual(app.staticTexts["guide.title"].label, "位置有迹可循")
         try assertNextButtonBottomMargin(app: app, screenMaxY: screenMaxY)
 
-        // 引导 3：照片按设计意图全出血到屏幕上缘（不做顶部断言），只守按钮底边
+        // 引导 3：有事及时联系
         app.buttons["guide.next"].tap()
         XCTAssertTrue(app.staticTexts["有事及时联系"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["guide.title"].label, "有事及时联系")
         try assertNextButtonBottomMargin(app: app, screenMaxY: screenMaxY)
     }
 

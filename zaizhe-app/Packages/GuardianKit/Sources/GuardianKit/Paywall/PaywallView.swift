@@ -118,7 +118,7 @@ public struct PaywallView: View {
             Divider().background(Color(hex: "F2EFF7")).padding(.leading, 49)   // 原型色，无对应令牌
             PaywallBenefitRow(icon: .route, name: "今日轨迹回顾", detail: "查看当天的出行记录")
             Divider().background(Color(hex: "F2EFF7")).padding(.leading, 49)   // 原型色，无对应令牌
-            PaywallBenefitRow(icon: .siren, name: "紧急求助优先通知", detail: "多渠道即时触达全家")
+            PaywallBenefitRow(icon: .siren, name: "家人求助响应", detail: "向家人发出求助并查看位置")
         }
         .padding(.vertical, 2)
         .background(GuardianTheme.card)

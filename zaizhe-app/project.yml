@@ -41,6 +41,11 @@ targets:
       # 正式法律文本上线前替换这两个 .md，见 docs/launch-checklist.md）
       - path: Resources/Legal
         type: folder
+      # 动效物料（V4.11 马甲工厂动效版）：folder reference 整目录原样拷进主包 Motion/
+      # 子目录，MotionAssets.url(for:in:) 用 Bundle.main.url(forResource:withExtension:subdirectory:"Motion")
+      # 读取。splash 单次播放；guide-01~03 与 paywall 循环播放（静音无音轨）。
+      - path: Resources/Motion
+        type: folder
       # 高德 SDK 按 [NSBundle mainBundle] 相对路径取 "AMap.bundle/..."，资源必须落主包根
       # （SPM 不挂 target resources，见 Packages/AMapKit/Package.swift 头注释）
       - path: Packages/AMapKit/Resources

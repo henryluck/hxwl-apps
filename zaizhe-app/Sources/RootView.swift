@@ -727,91 +727,57 @@ struct ToastBannerView: View {
     }
 }
 
-/// Splash（R-48-1 对齐原型审核稿：室内照片 + 深紫渐变遮罩 + 紫色圆角图标 +
-/// 「在这儿吗」+「距离再远，关心都在」+ 白色胶囊「开始」）。放行策略（R-48-1 修订，
-/// 分支只在 BootFlow reducer、本视图不按用户类型分支）：首次启动停在启动页等点击
-/// 「开始」；回访用户（引导已完成）权益就绪 / 1.5 秒超时自动进主流程，按钮恒渲染恒可点。
-/// 精确值取审核稿 CSS（family 源 V2 覆盖层）：
-/// 渐变四段停靠点、padding 28/22/26、logo 76×76 r22 #765CC4@.92、按钮白胶囊 #5C4891。
+/// Splash（V4.11 马甲工厂动效版：开机加载图 → 启动视频播放一次 → 停帧品牌画面 + 应用层
+/// 白色胶囊「开始」）。
+///
+/// 动效口径（motion.json / index.html）：
+///   · 先显示开机加载图 splash-load.png（MotionAssets.splashLoadImageName）——视频首帧
+///     就绪前不闪白；
+///   · 紧接着播放启动视频 `Resources/Motion/splash.mp4`（1320×2868，3.6 秒，单次播放）：
+///     照片先出现，标识与标题 0.8 秒内渐入、房屋图标呼吸，播完停在最后一帧（品牌画面）；
+///   · 减少动效 / 播放失败 / 仅静态图环境回退静态启动备用图 splash.png（SplashStill，
+///     带完整品牌画面，无按钮）；
+///   · 视频不含「开始」按钮：白色胶囊按钮由应用层绘制（底部 26 + 安全区、左右 22、
+///     高 48、#5C4891 字）。
+///
+/// 放行策略不变（R-48-1 修订，分支只在 BootFlow reducer、本视图不按用户类型分支）：
+/// 首次启动停在启动页等点击「开始」；回访用户（引导已完成）权益就绪 / 1.5 秒超时自动
+/// 进主流程，按钮恒渲染恒可点。
 struct SplashView: View {
     let onStart: () -> Void
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                stops: [
-                    .init(color: Color(red: 42 / 255, green: 30 / 255, blue: 62 / 255).opacity(0.10), location: 0),
-                    .init(color: Color(red: 44 / 255, green: 30 / 255, blue: 66 / 255).opacity(0.26), location: 0.44),
-                    .init(color: Color(red: 34 / 255, green: 22 / 255, blue: 54 / 255).opacity(0.84), location: 0.78),
-                    .init(color: Color(red: 28 / 255, green: 18 / 255, blue: 46 / 255).opacity(0.94), location: 1.0),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 0) {
-                SplashLogo()
-                    .accessibilityHidden(true)   // 审查 M-1：品牌装饰图标对读屏隐藏
-                Text("在这儿吗")
-                    .font(.system(size: 36, weight: .medium))
-                    .kerning(1.08)   // 原型 letter-spacing .03em × 36px
-                    .foregroundColor(.white)
-                    .padding(.top, 15)
-                    .padding(.bottom, 8)
-                Text("距离再远，关心都在")
-                    .font(.system(size: 15.5))
-                    .foregroundColor(Color.white.opacity(0.94))
-                Button(action: onStart) {
-                    Text("开始")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(GuardianTheme.textPurple)
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 48)
-                        .background(Capsule().fill(Color.white))
-                        .shadow(color: Color(red: 24 / 255, green: 16 / 255, blue: 38 / 255).opacity(0.22),
-                                radius: 10, x: 0, y: 6)
-                }
-                .accessibilityIdentifier("splash.start")
-                .padding(.top, 28)   // 原型 .splash-content margin-bottom 28
+        // 整页按 440×956 设计稿坐标：外层整体 ignoresSafeArea，按钮底边距取设计稿的
+        // 2.4%（≈26pt，物理屏底）——素材副标题结束于 88.7%，设计稿按钮区就在其下方；
+        // 若再叠安全区下边距（+34）按钮会顶到副标题上（2026-12-21 模拟器截图实证）。
+        // 按钮 48pt 高、底距 26pt，仍在 Home 指示条（底部约 8–13pt）之上。
+        ZStack(alignment: .bottom) {
+            GuardianTheme.background
+            // 整页启动动效（加载图占位 → 视频单次播放 → 停帧；降级见视图头注释）
+            MotionBackdrop(asset: MotionAssets.splash,
+                           placeholder: MotionAssets.splashLoadImageName,
+                           contentMode: .fit)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("在这儿吗，距离再远，关心都在")
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityIdentifier("splash.brand")
+            Button(action: onStart) {
+                Text("开始")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPurple)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 48)
+                    .background(Capsule().fill(Color.white))
+                    .shadow(color: Color(red: 24 / 255, green: 16 / 255, blue: 38 / 255).opacity(0.22),
+                            radius: 10, x: 0, y: 6)
             }
+            .accessibilityIdentifier("splash.start")
             .padding(.horizontal, 22)
-            .padding(.bottom, 26)
+            .padding(.bottom, 26)   // 设计稿 2.4% / 原型 .splash-content margin-bottom 26
         }
-        // 照片挂 .background：scaledToFill 的 Image 只做绘制、绝不参与布局——它按 733×1100
-        // 素材会撑出 445pt 宽的视图边界，当布局子视图时会把 ZStack 连同品牌块一起顶出
-        // 屏幕左缘（对照表 01 登记的「品牌块贴左缘、首字被裁」正是这个原因）。
-        .background(
-            Image("GuestFacade")
-                .resizable()
-                .scaledToFill()
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        )
-        .clipped()
+        .ignoresSafeArea()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("splash.root")
-    }
-}
-
-/// 品牌图标：76×76 圆角 22 的 #765CC4@.92 底 + 白描边房子（原型 icon('home',42) outline），
-/// 3.6s 微呼吸（scale 1↔1.045，审核稿 v3-splash-breathe 口径）。
-struct SplashLogo: View {
-    @State private var breathing = false
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(GuardianTheme.primary.opacity(0.92))
-            IconAsset("IconHouseOutline", size: 42)
-                .foregroundColor(.white)
-        }
-        .frame(width: 76, height: 76)
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .strokeBorder(Color.white.opacity(0.30), lineWidth: 1))
-        .shadow(color: Color(red: 24 / 255, green: 16 / 255, blue: 38 / 255).opacity(0.32),
-                radius: 13, x: 0, y: 10)
-        .scaleEffect(breathing ? 1.045 : 1.0)
-        .animation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: breathing)
-        .onAppear { breathing = true }
     }
 }
 
