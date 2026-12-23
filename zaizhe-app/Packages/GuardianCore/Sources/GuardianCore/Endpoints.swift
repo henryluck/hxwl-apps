@@ -52,6 +52,8 @@ public enum APIEndpoint {
     public static let familyInactivity = "/api/v1/family/inactivity"
     /// 更新称呼/电话（会话）
     public static let familyMembersMe = "/api/v1/family/members/me"
+    /// 上传我的头像（会话；body.image = JPEG/PNG base64，≤400KB）
+    public static let familyMembersMeAvatar = "/api/v1/family/members/me/avatar"
     /// 移出成员（创建者，订阅）
     public static let familyMembersRemove = "/api/v1/family/members/remove"
     /// 退出家庭（会话）

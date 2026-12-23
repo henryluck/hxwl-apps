@@ -3,6 +3,7 @@ import Combine
 import CoreKit
 import GuardianCore
 import Foundation
+import UIKit
 
 /// 家庭设置页模型（如何显示我 / 我的电话 / 家庭名称 / 移出成员 / 注销账号）。
 /// 服务端校验先行由 FamilyFieldRules 拦截；全部方法返回 nil = 成功，非 nil = 展示文案。
@@ -55,6 +56,23 @@ public final class FamilySettingsModel: ObservableObject {
     public func removeMember(_ member: Member) async -> String? {
         await run {
             _ = try await self.familyService.removeMember(userId: member.userId)
+        }
+    }
+
+    /// 更换我的头像（/family/members/me/avatar；客户端先压 512×512 JPEG）
+    public func saveAvatar(_ image: UIImage) async -> String? {
+        guard let base64 = AvatarPreprocessor.jpegBase64(image) else {
+            return "图片处理失败，请换一张试试"   // 自拟
+        }
+        return await run {
+            _ = try await self.familyService.updateAvatar(base64Image: base64)
+        }
+    }
+
+    /// 恢复默认头像（/family/members/me 传 avatar: ""）
+    public func resetAvatar() async -> String? {
+        await run {
+            _ = try await self.familyService.clearAvatar()
         }
     }
 

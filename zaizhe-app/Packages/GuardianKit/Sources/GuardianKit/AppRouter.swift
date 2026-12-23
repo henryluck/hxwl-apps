@@ -202,9 +202,12 @@ public final class AppRouter: ObservableObject {
     public struct SOSAlertContext: Equatable {
         public let sosId: Int
         public let senderName: String
-        public init(sosId: Int, senderName: String) {
+        /// 发起人头像绝对 URL（sos/get 查到后覆盖；推送阶段为 nil 用默认插画）
+        public let senderAvatarURL: URL?
+        public init(sosId: Int, senderName: String, senderAvatarURL: URL? = nil) {
             self.sosId = sosId
             self.senderName = senderName
+            self.senderAvatarURL = senderAvatarURL
         }
     }
 
@@ -229,9 +232,10 @@ public final class AppRouter: ObservableObject {
 
     /// 前台 SOS 推送呈现（Task 42）/警示层重开入口：紧急层优先，先清在屏 sheet
     ///（与 presentPaywall 同款——sheet 的关闭动画期间本层 binding 不放行，无并发呈现）
-    public func showSOSAlert(sosId: Int, senderName: String) {
+    public func showSOSAlert(sosId: Int, senderName: String, senderAvatarURL: URL? = nil) {
         if presentedSheet != nil { presentedSheet = nil }
-        sosAlert = SOSAlertContext(sosId: sosId, senderName: senderName)
+        sosAlert = SOSAlertContext(sosId: sosId, senderName: senderName,
+                                   senderAvatarURL: senderAvatarURL)
     }
 
     /// 关闭警示层。reason == .call 时把当前上下文暂存为「拨号后回警示层」的待登记；

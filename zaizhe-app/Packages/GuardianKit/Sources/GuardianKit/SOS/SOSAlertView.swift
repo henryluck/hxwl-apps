@@ -6,16 +6,19 @@ import SwiftUI
 public struct SOSAlertView: View {
     let senderName: String
     let senderRole: FamilyRole?
+    /// 发起人头像绝对 URL；nil 用默认插画
+    let senderAvatarURL: URL?
     let onProcess: () -> Void
     let onCall: () -> Void
     let onLater: () -> Void
 
-    public init(senderName: String, senderRole: FamilyRole?,
+    public init(senderName: String, senderRole: FamilyRole?, senderAvatarURL: URL? = nil,
                 onProcess: @escaping () -> Void,
                 onCall: @escaping () -> Void,
                 onLater: @escaping () -> Void) {
         self.senderName = senderName
         self.senderRole = senderRole
+        self.senderAvatarURL = senderAvatarURL
         self.onProcess = onProcess
         self.onCall = onCall
         self.onLater = onLater
@@ -37,7 +40,8 @@ public struct SOSAlertView: View {
                     .font(.system(size: 14))
                     .foregroundColor(GuardianTheme.textSecondary)
                 HStack(spacing: 10) {
-                    MemberAvatar(name: senderName, role: senderRole ?? .parent, diameter: 44)
+                    MemberAvatar(name: senderName, role: senderRole ?? .parent, diameter: 44,
+                                 avatarURL: senderAvatarURL)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(senderName)
                             .font(.system(size: 17, weight: .medium))

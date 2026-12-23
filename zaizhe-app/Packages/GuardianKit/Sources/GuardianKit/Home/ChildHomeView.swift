@@ -26,6 +26,8 @@ public struct ChildHomeView: View {
     /// 改读 @State 并由 onChange 维护（与 ParentHomeView/ParentFeedView 同款）
     @State private var sceneActive = true
     @State private var pollTimer: AnyCancellable?
+    /// 已见过的待响应 SOS id（前台轮询兜底弹警示层用；测试反馈 12.23 row=16）
+    @State private var seenPendingSosIds: Set<Int>?
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
                 mapViews: any MapViews, router: AppRouter,
@@ -155,6 +157,24 @@ public struct ChildHomeView: View {
 
     private func onPollSnapshot() async {
         await familyService.sessionBootstrap()
+        presentNewPendingSosIfAny()
+    }
+
+    /// 前台轮询兜底（测试反馈 12.23 row=16：父母端发 SOS，子女端在 App 内要弹框）。
+    /// 推送 `.sosAlert` 是主路径；推送延迟 / 未注册时靠 15 秒轮询的 bootstrap.pendingSos：
+    /// 首次只记基线不弹；之后**新出现、非本人发起、创建 ≤ 2 分钟**的待响应 SOS → 全屏警示层。
+    /// 用户正在用弹层 / 订阅页 / 已有警示层时不打断（与推送路径的 sosAlert 门控同口径）。
+    private func presentNewPendingSosIfAny() {
+        let pending = familyService.pendingSos
+        let ids = Set(pending.map(\.id))
+        defer { seenPendingSosIds = ids }
+        guard let seen = seenPendingSosIds else { return }   // 首帧只记基线
+        guard router.presentedSheet == nil, router.presentedPaywall == nil, router.sosAlert == nil else { return }
+        let fresh = Int64(Date().timeIntervalSince1970 * 1000) - 2 * 60 * 1000
+        guard let item = pending.first(where: { !seen.contains($0.id) && !$0.isSelf && $0.createdAt >= fresh })
+        else { return }
+        router.showSOSAlert(sosId: item.id, senderName: item.userName,
+                            senderAvatarURL: familyService.avatarURL(item.userAvatarUrl))
     }
 
     // MARK: 两行顶栏（原型 ce-family-header）
@@ -168,8 +188,9 @@ public struct ChildHomeView: View {
                     .accessibilityIdentifier("child.familyName")
                 Spacer()
                 Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 20))
+                    // 测试反馈（12.22 表 row=13）：设置图标不对——此前用 SF gearshape（实心粗齿轮），
+                    // 与等待页 / 原型的线稿齿轮（IconGearOutline，.ce-settings 24）不一致，统一。
+                    IconAsset("IconGearOutline", size: 24)
                         .foregroundColor(GuardianTheme.textPurple)
                         .frame(width: 44, height: 44)
                 }
@@ -198,7 +219,9 @@ public struct ChildHomeView: View {
         } label: {
             HStack(spacing: 6) {
                 MemberAvatar(name: member.displayName,
-                             role: FamilyRole(rawValue: member.role) ?? .child, diameter: 24)
+                             role: FamilyRole(rawValue: member.role) ?? .child, diameter: 24,
+                             seed: member.userId,
+                             avatarURL: familyService.avatarURL(member.avatarUrl))
                 Text(member.displayName)
                     .font(.system(size: 14, weight: isSelected ? .medium : .regular))
             }
@@ -315,7 +338,8 @@ public struct ChildHomeView: View {
     private func siblingCard(_ member: Member) -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                MemberAvatar(name: member.displayName, role: .child, diameter: 44)
+                MemberAvatar(name: member.displayName, role: .child, diameter: 44, seed: member.userId,
+                             avatarURL: familyService.avatarURL(member.avatarUrl))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(member.displayName)
                         .font(.system(size: 18, weight: .medium))

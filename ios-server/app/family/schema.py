@@ -159,7 +159,15 @@ DROP TABLE users;
 ALTER TABLE users_v2 RENAME TO users;
 """
 
-MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2)]
+# V3（2026-12-23 头像上传）：users 加 avatar_key（头像文件名；空 = 用默认头像）。
+# 文件落 data/avatars/<key>，经 StaticFiles 以 /avatars/<key> 公开读；key 含随机段不可枚举。
+# 换头像时写新文件 + 删旧文件 + 覆盖 key（avatar_version 用 key 里的时间戳承载，客户端拼
+# URL 带版本参数即可穿透 CDN/URLCache）。ALTER ADD COLUMN 可在事务内执行。
+V3 = """
+ALTER TABLE users ADD COLUMN avatar_key TEXT NOT NULL DEFAULT ''
+"""
+
+MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3)]
 # 需要在事务外执行的迁移版本（含 DROP 被外键引用的表；见 V2 注释）
 OFF_MIGRATIONS = {2}
 

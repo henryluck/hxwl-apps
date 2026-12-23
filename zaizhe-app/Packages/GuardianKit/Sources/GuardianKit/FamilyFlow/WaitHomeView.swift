@@ -17,12 +17,15 @@ public struct WaitHomeView: View {
     let onAddMemberTap: () -> Void
     /// 头像称呼（「{称呼}，进入我的」无障碍标签用）
     let memberName: String
+    /// 我的头像绝对 URL（「我的」头像钮；nil 用默认插画）
+    let memberAvatarURL: URL?
     let onOpenSettings: (() -> Void)?
     let onOpenProfile: (() -> Void)?
 
     public init(role: FamilyRole, familyName: String, isOwner: Bool,
                 onInviteTap: @escaping () -> Void, onAddMemberTap: @escaping () -> Void,
                 memberName: String = "家人",
+                memberAvatarURL: URL? = nil,
                 onOpenSettings: (() -> Void)? = nil,
                 onOpenProfile: (() -> Void)? = nil) {
         self.role = role
@@ -31,6 +34,7 @@ public struct WaitHomeView: View {
         self.onInviteTap = onInviteTap
         self.onAddMemberTap = onAddMemberTap
         self.memberName = memberName
+        self.memberAvatarURL = memberAvatarURL
         self.onOpenSettings = onOpenSettings
         self.onOpenProfile = onOpenProfile
     }
@@ -92,7 +96,8 @@ public struct WaitHomeView: View {
                     }
                     if let onOpenProfile {
                         Button(action: onOpenProfile) {
-                            MemberAvatar(name: memberName, role: .parent, diameter: 39)
+                            MemberAvatar(name: memberName, role: .parent, diameter: 39,
+                                         avatarURL: memberAvatarURL)
                         }
                         .accessibilityIdentifier("wait.profileButton")
                         .accessibilityLabel("\(memberName)，进入我的")

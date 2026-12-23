@@ -9,10 +9,28 @@ public struct User: Decodable, Equatable {
     public let id: Int
     public let displayName: String
     public let phone: String
+    /// 头像 URL（相对路径；空 = 未设置）
+    public let avatarUrl: String
     public let createdAt: Millis
 
-    public init(id: Int, displayName: String, phone: String, createdAt: Millis) {
-        self.id = id; self.displayName = displayName; self.phone = phone; self.createdAt = createdAt
+    public init(id: Int, displayName: String, phone: String, avatarUrl: String = "",
+                createdAt: Millis) {
+        self.id = id; self.displayName = displayName; self.phone = phone
+        self.avatarUrl = avatarUrl; self.createdAt = createdAt
+    }
+
+    // 服务端旧版本不下发 avatarUrl：解码缺失时取空串
+    enum CodingKeys: String, CodingKey {
+        case id, displayName, phone, avatarUrl, createdAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        displayName = try c.decode(String.self, forKey: .displayName)
+        phone = try c.decode(String.self, forKey: .phone)
+        avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl) ?? ""
+        createdAt = try c.decode(Millis.self, forKey: .createdAt)
     }
 }
 
@@ -71,6 +89,8 @@ public struct Member: Decodable, Equatable {
     public let userId: Int
     public let displayName: String
     public let phone: String
+    /// 头像 URL（相对路径 /avatars/<key>?v=<ts>；空 = 未设置，客户端用默认插画）
+    public let avatarUrl: String
     /// "parent" | "child"
     public let role: String
     public let joinedAt: Millis
@@ -78,6 +98,38 @@ public struct Member: Decodable, Equatable {
     public let isSelf: Bool
     /// 仅父母成员且已有位置上报时非 nil
     public let latest: MemberLatest?
+
+    public init(userId: Int, displayName: String, phone: String, avatarUrl: String = "",
+                role: String, joinedAt: Millis, isOwner: Bool, isSelf: Bool,
+                latest: MemberLatest? = nil) {
+        self.userId = userId
+        self.displayName = displayName
+        self.phone = phone
+        self.avatarUrl = avatarUrl
+        self.role = role
+        self.joinedAt = joinedAt
+        self.isOwner = isOwner
+        self.isSelf = isSelf
+        self.latest = latest
+    }
+
+    // 服务端旧版本不下发 avatarUrl：解码缺失时取空串（默认头像），不致整页解码失败
+    enum CodingKeys: String, CodingKey {
+        case userId, displayName, phone, avatarUrl, role, joinedAt, isOwner, isSelf, latest
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try c.decode(Int.self, forKey: .userId)
+        displayName = try c.decode(String.self, forKey: .displayName)
+        phone = try c.decode(String.self, forKey: .phone)
+        avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl) ?? ""
+        role = try c.decode(String.self, forKey: .role)
+        joinedAt = try c.decode(Millis.self, forKey: .joinedAt)
+        isOwner = try c.decode(Bool.self, forKey: .isOwner)
+        isSelf = try c.decode(Bool.self, forKey: .isSelf)
+        latest = try c.decodeIfPresent(MemberLatest.self, forKey: .latest)
+    }
 }
 
 /// 未加入家庭时 snapshot 为 null（bootstrap 口径）
@@ -128,15 +180,43 @@ public struct SOSItem: Decodable, Equatable {
     /// 相对查看者而言
     public let isSelf: Bool
     public let canRespond: Bool
+    /// 发起人头像（"/avatars/…" 相对路径；无头像为 ""。旧服务端不下发时按 "" 处理）
+    public let userAvatarUrl: String
+
+    enum CodingKeys: String, CodingKey {
+        case id, userId, userName, lat, lng, acc, locationAt, hasLocation, state, createdAt
+        case responderId, responderName, respondedAt, isSelf, canRespond, userAvatarUrl
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        userId = try c.decode(Int.self, forKey: .userId)
+        userName = try c.decode(String.self, forKey: .userName)
+        lat = try c.decodeIfPresent(Double.self, forKey: .lat)
+        lng = try c.decodeIfPresent(Double.self, forKey: .lng)
+        acc = try c.decodeIfPresent(Double.self, forKey: .acc)
+        locationAt = try c.decodeIfPresent(Millis.self, forKey: .locationAt) ?? 0
+        hasLocation = try c.decode(Bool.self, forKey: .hasLocation)
+        state = try c.decode(String.self, forKey: .state)
+        createdAt = try c.decode(Millis.self, forKey: .createdAt)
+        responderId = try c.decodeIfPresent(Int.self, forKey: .responderId)
+        responderName = try c.decodeIfPresent(String.self, forKey: .responderName)
+        respondedAt = try c.decodeIfPresent(Millis.self, forKey: .respondedAt) ?? 0
+        isSelf = try c.decode(Bool.self, forKey: .isSelf)
+        canRespond = try c.decode(Bool.self, forKey: .canRespond)
+        userAvatarUrl = try c.decodeIfPresent(String.self, forKey: .userAvatarUrl) ?? ""
+    }
 
     /// Task 24 起补充的公开构造（FeedMerge 合并与测试夹具构造用；字段与服务端 JSON 键一致）
     public init(id: Int, userId: Int, userName: String, lat: Double?, lng: Double?, acc: Double?,
                 locationAt: Millis, hasLocation: Bool, state: String, createdAt: Millis,
                 responderId: Int?, responderName: String?, respondedAt: Millis,
-                isSelf: Bool, canRespond: Bool) {
+                isSelf: Bool, canRespond: Bool, userAvatarUrl: String = "") {
         self.id = id
         self.userId = userId
         self.userName = userName
+        self.userAvatarUrl = userAvatarUrl
         self.lat = lat
         self.lng = lng
         self.acc = acc
@@ -194,6 +274,8 @@ public struct FeedItem: Decodable, Equatable {
     public let sosId: Int?
     public let sosState: String?
     public let hasLocation: Bool?
+    /// 动作人头像（"/avatars/…" 相对路径；无头像或旧服务端不下发为 nil）
+    public let whoAvatarUrl: String?
 
     /// Task 24 起补充的公开构造（FeedMerge 由 SOSItem 合成条目、测试夹具构造用；字段与服务端 JSON 键一致）
     public init(id: String, refId: Int, kind: String, at: Millis, updatedAt: Millis,
@@ -201,7 +283,9 @@ public struct FeedItem: Decodable, Equatable {
                 place: FeedPlace? = nil, messageId: Int? = nil, body: String? = nil,
                 replied: Bool? = nil, canReply: Bool? = nil, hours: Int? = nil,
                 careMessageId: Int? = nil, careBody: String? = nil,
-                sosId: Int? = nil, sosState: String? = nil, hasLocation: Bool? = nil) {
+                sosId: Int? = nil, sosState: String? = nil, hasLocation: Bool? = nil,
+                whoAvatarUrl: String? = nil) {
+        self.whoAvatarUrl = whoAvatarUrl
         self.id = id
         self.refId = refId
         self.kind = kind

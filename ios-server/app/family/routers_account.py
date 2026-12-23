@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request
 from app.deps import ParsedRequest, parse_request
 from app.errors import CODE_BUSINESS_INVALID, FamilyError, success_response
 from app.family import families, users
+from app.family.avatar import AvatarStore
 from app.family.auth import display_name_from_apple
 from app.family.db import Database
 from app.family.dependencies import current_user, get_db
@@ -62,13 +63,47 @@ async def bootstrap(req: ParsedRequest = Depends(parse_request),
 
 
 @router.post("/api/v1/family/members/me")
-async def update_me(req: ParsedRequest = Depends(parse_request),
+async def update_me(request: Request, req: ParsedRequest = Depends(parse_request),
                     user: dict = Depends(current_user),
                     db: Database = Depends(get_db)):
-    """更新称呼/电话。不要求订阅。"""
+    """更新称呼/电话（avatar 传空串 = 清除头像）。不要求订阅。"""
     data = req.data if isinstance(req.data, dict) else {}
     updated = await users.update_me(db, user["id"], data.get("displayName"), data.get("phone"))
+    if data.get("avatar") == "":
+        updated = await _clear_avatar(request, user["id"], updated)
     return success_response(users.public(updated))
+
+
+@router.post("/api/v1/family/members/me/avatar")
+async def upload_avatar(request: Request, req: ParsedRequest = Depends(parse_request),
+                        user: dict = Depends(current_user),
+                        db: Database = Depends(get_db)):
+    """上传/更换我的头像（不要求订阅）。body: {"image": "<base64 JPEG/PNG>"}。
+
+    所有业务接口都是 AES 加密信封（JSON），图片走 base64 内嵌；客户端已压到 ≤ 512×512，
+    服务端只校验魔数与大小（≤ 400 KB），不解析像素。流程：解码 → 写新文件 → 删旧文件 →
+    更新 avatar_key。限流按用户维度（头像不像登录有 adhead 设备号可依，走 uid 键）。
+    """
+    data = req.data if isinstance(req.data, dict) else {}
+    image = data.get("image")
+    if not isinstance(image, str):
+        raise FamilyError(CODE_BUSINESS_INVALID, "缺少头像图片数据")
+    store: AvatarStore = request.app.state.avatar_store
+    raw, ext = store.decode(image)
+    now = now_ms()
+    key = store.write(user["id"], now, raw, ext)
+    old = user.get("avatar_key") or ""
+    updated = await users.set_avatar_key(db, user["id"], key)
+    store.delete(old)   # 库已切到新 key 后再删旧文件：读者不会撞到「库指已删文件」
+    return success_response(users.public(updated))
+
+
+async def _clear_avatar(request: Request, user_id: int, user: dict) -> dict:
+    """清除头像：删文件 + 清 key（members/me 的 avatar == "" 分支）。"""
+    store: AvatarStore = request.app.state.avatar_store
+    updated = await users.set_avatar_key(request.app.state.family_db, user_id, "")
+    store.delete(user.get("avatar_key") or "")
+    return updated
 
 
 @router.post("/api/v1/family/account/delete")

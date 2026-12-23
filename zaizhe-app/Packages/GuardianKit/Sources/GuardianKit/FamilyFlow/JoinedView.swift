@@ -55,7 +55,8 @@ public struct JoinedView: View {
                     ForEach(snapshot?.members ?? [], id: \.userId) { member in
                         MemberAvatar(name: member.displayName,
                                      role: FamilyRole(rawValue: member.role) ?? .child,
-                                     diameter: 40)
+                                     diameter: 40, seed: member.userId,
+                                     avatarURL: model.familyService.avatarURL(member.avatarUrl))
                     }
                 }
                 Text(JoinedCopy.memberCountNote(snapshot?.family.memberCount ?? 1))

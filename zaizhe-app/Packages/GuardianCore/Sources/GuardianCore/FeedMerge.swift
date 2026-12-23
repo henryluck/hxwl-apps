@@ -108,7 +108,8 @@ public enum FeedMerge {
             state: state,
             sosId: sos.id,
             sosState: sos.state,
-            hasLocation: sos.hasLocation
+            hasLocation: sos.hasLocation,
+            whoAvatarUrl: sos.userAvatarUrl.isEmpty ? nil : sos.userAvatarUrl
         )
     }
 

@@ -12,16 +12,20 @@ public final class SOSDetailModel: ObservableObject {
     @Published public private(set) var loadFailed = false
     @Published public private(set) var responding = false      // 响应请求进行中
     @Published public private(set) var errorText = ""
+    /// 求助位置的文字地址（高德逆地理；拿不到为 nil，页面只显示坐标时间）
+    @Published public private(set) var addressText: String?
 
     public let sosId: Int
-    private let familyService: FamilyService
+    let familyService: FamilyService   // 同模块 View 用于拼头像绝对 URL
+    private let mapService: any MapService
     /// 权益读取（模型侧不做本地裁决——响应资格以服务端为准；保留注入以便后续扩展）
     private let entitlement: any EntitlementReading
     private let router: AppRouter
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
-                sosId: Int, router: AppRouter) {
+                mapService: any MapService, sosId: Int, router: AppRouter) {
         self.familyService = familyService
+        self.mapService = mapService
         self.entitlement = entitlement
         self.sosId = sosId
         self.router = router
@@ -40,8 +44,20 @@ public final class SOSDetailModel: ObservableObject {
         do {
             item = try await familyService.getSOS(sosId: sosId)
             loadFailed = false
+            await resolveAddress()
         } catch {
             loadFailed = true
+        }
+    }
+
+    /// 逆地理把经纬度翻成地址文字（测试反馈 12.23 row=14：SOS 弹窗要展示地址）。
+    /// 只在位置变化时查一次；失败静默（地图与时间仍在，不阻塞）。
+    private func resolveAddress() async {
+        guard let item, item.hasLocation, let lat = item.lat, let lng = item.lng,
+              mapService.isAvailable, addressText == nil else { return }
+        if let g = try? await mapService.reGeocode(latitude: lat, longitude: lng),
+           !g.formattedAddress.isEmpty {
+            addressText = g.formattedAddress
         }
     }
 

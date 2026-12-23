@@ -60,8 +60,9 @@ public struct ActivityView: View {
         }
         .background(GuardianTheme.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
+            // 过期态近 7 天概况已放行（展示类），但续费入口仍要露出：按「互动是否需订阅」判定
             if model.parentChoices.isEmpty == false,
-               LockPolicy.isLocked(.activityWeek, status: status) {
+               LockPolicy.isInteractionLocked(status: status) {
                 BottomUnlockBar(status: status) {
                     router.presentPaywall(source: .bottomCta)
                 }
@@ -155,7 +156,9 @@ public struct ActivityView: View {
                     model.selectParent(member.userId)
                 } label: {
                     HStack(spacing: 6) {
-                        MemberAvatar(name: member.displayName, role: .parent, diameter: 24)
+                        MemberAvatar(name: member.displayName, role: .parent, diameter: 24,
+                                     seed: member.userId,
+                                     avatarURL: model.familyService.avatarURL(member.avatarUrl))
                         Text(member.displayName)
                             .font(.system(size: 14, weight: isSelected ? .medium : .regular))
                     }

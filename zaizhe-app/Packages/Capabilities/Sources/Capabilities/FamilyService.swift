@@ -202,12 +202,40 @@ public final class FamilyService: ObservableObject {
     /// 读 session.user 立即见新称呼，不用等下次快照/登录）；快照里成员列表的称呼
     /// 仍由下次 bootstrap/快照刷新。
     @discardableResult
-    public func updateMe(displayName: String?, phone: String?) async throws -> User {
+    public func updateMe(displayName: String?, phone: String?, avatar: String? = nil) async throws -> User {
         let newMe = try await send(APIEndpoint.familyMembersMe,
-                                   body: UpdateMeRequest(displayName: displayName, phone: phone),
+                                   body: UpdateMeRequest(displayName: displayName, phone: phone, avatar: avatar),
                                    as: User.self)
         session.apply(user: newMe)
         return newMe
+    }
+
+    /// 头像等静态资源的服务根地址（avatarUrl 是 "/avatars/…" 相对路径，由页面拼绝对 URL）
+    public var baseURL: URL { api.baseURL }
+
+    /// 把服务端下发的相对 avatarUrl 拼成可加载的绝对 URL；空串/已是绝对地址原样处理。
+    public func avatarURL(_ path: String) -> URL? {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if let absolute = URL(string: trimmed), absolute.scheme != nil { return absolute }
+        return URL(string: api.baseURL.absoluteString + trimmed)
+    }
+
+    /// /family/members/me/avatar（会话）：image 为 JPEG/PNG 的 base64（不带 data URL 前缀，
+    /// 服务端限 400KB）。返回新用户资料并写穿 session.apply(user:)。
+    @discardableResult
+    public func updateAvatar(base64Image: String) async throws -> User {
+        let newMe = try await send(APIEndpoint.familyMembersMeAvatar,
+                                   body: UploadAvatarRequest(image: base64Image),
+                                   as: User.self)
+        session.apply(user: newMe)
+        return newMe
+    }
+
+    /// 恢复默认头像（/family/members/me 传 avatar: ""，服务端删文件并清 key）
+    @discardableResult
+    public func clearAvatar() async throws -> User {
+        try await updateMe(displayName: nil, phone: nil, avatar: "")
     }
 
     /// /family/members/remove（创建者，订阅；成员回到未加入状态）

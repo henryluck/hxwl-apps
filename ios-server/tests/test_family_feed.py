@@ -135,9 +135,13 @@ async def test_peace_item_can_reply_recipient_only(db):
     assert (await peace_item(parent))["canReply"] is False
     assert (await peace_item(third))["canReply"] is False
     await messages.reply(db, owner, {"messageId": p["id"], "text": "收到啦"}, T0 + 60_000)
+    # 回复文案按查看者视角（测试反馈 12.23 row=19）：收件人「已回复：」/ 发件人「{收件人}回复：」
+    # / 第三方「{收件人}回复了{发件人}：」——回复人是收件人，不再错写成发件人回复
+    expected = {owner: "已回复：收到啦", parent: "小明回复：收到啦", third: "小明回复了妈妈：收到啦"}
     for viewer in (owner, parent, third):
         item = await peace_item(viewer)
-        assert (item["canReply"], item["replied"], item["state"]) == (False, True, "已回复")
+        assert (item["canReply"], item["replied"], item["state"]) == (False, True, expected[viewer])
+    assert (await peace_item(parent))["state"] == "小明回复：收到啦"
 
 
 async def test_history_labels_and_empty_greet_stats(db):
@@ -192,14 +196,46 @@ async def test_stats_counts_days_and_reply_ratio(db):
     assert ei.value.code == CODE_BUSINESS_INVALID
 
 
+def _grant_expired(client, token):
+    """写入一条已过期的权益记录（有过订阅、现已过期）。"""
+    r = call(client, "/api/v1/store/verify",
+             {"transactionId": f"tx-exp-{token[-10:]}", "simulatesAskToBuyInSandbox": True,
+              "productId": "guard.week", "expiresAtMs": now_ms() - 1_000}, token=token)
+    assert r.json()["ok"] is True, r.text
+
+
 def test_feed_over_http(family_app):
     client, app = family_app
     token, _ = sign_in(client, app)
-    for path in ("/api/v1/feed/list", "/api/v1/activity/stats", "/api/v1/activity/history"):
-        assert call(client, path, {}, token=token).json()["code"] == 9020
     call(client, "/api/v1/family/create", {"role": "child", "home": HOME}, token=token)
     grant(client, token)
     r = call(client, "/api/v1/feed/list", {}, token=token).json()["result"]
     assert r["items"] == [] and r["pendingSos"] == []
     assert isinstance(r["serverTime"], int) and r["serverTime"] > 0
     assert call(client, "/api/v1/activity/history", {}, token=token).json()["result"]["groups"] == []
+
+
+def test_feed_readable_without_or_after_subscription(family_app):
+    """权益过期不清家庭数据：首页动态 / 近 7 天概况 / 历史动态不要求订阅，过期照常可读。
+
+    互动环节（查看轨迹等）仍走 9020——此处只断言轨迹门没被一并放开。"""
+    client, app = family_app
+    token, _ = sign_in(client, app)
+    call(client, "/api/v1/family/create", {"role": "child", "home": HOME}, token=token)
+    readable = ("/api/v1/feed/list", "/api/v1/activity/stats", "/api/v1/activity/history")
+    for state in ("none", "expired"):
+        if state == "expired":
+            _grant_expired(client, token)
+            boot = call(client, "/api/v1/family/bootstrap", {}, token=token).json()["result"]
+            assert boot["entitlement"]["state"] == "expired"
+        for path in readable:
+            body = call(client, path, {}, token=token).json()
+            # 订阅门已放开：成功或至多是业务校验（9028 如「只能查看父母成员」），绝不是 9020
+            assert body["code"] != 9020, (state, path, body)
+        assert call(client, "/api/v1/feed/list", {}, token=token).json()["ok"] is True
+        assert call(client, "/api/v1/activity/history", {}, token=token).json()["ok"] is True
+        # 快照仍在：家庭成员没被清掉
+        snap = call(client, "/api/v1/family/bootstrap", {}, token=token).json()["result"]["snapshot"]
+        assert snap is not None and snap["family"]["name"]
+        # 查看轨迹是互动环节：过期仍 9020
+        assert call(client, "/api/v1/location/track", {"userId": 0}, token=token).json()["code"] == 9020

@@ -11,11 +11,6 @@ public struct ProfileView: View {
     private let session: SessionStore
     private let familyService: FamilyService
     private let entitlement: any EntitlementReading
-    /// Apple 账号绑定入口（方案 A）：isAppleLinked 决定「已绑定/未绑定」两态
-    private let account: AccountService
-    /// 绑定弹层的协议链接（ASC 备案 URL 由壳层注入）
-    private let privacyURL: URL
-    private let termsURL: URL
     /// 未订阅/过期点会员卡按钮 → 拉订阅页（壳层闭包）
     private let onPaywall: () -> Void
     /// 协议入口（收尾阶段换 App 内协议页；此前系统浏览器）
@@ -27,18 +22,14 @@ public struct ProfileView: View {
     @State private var showDeleteConfirm = false
 
     public init(session: SessionStore, familyService: FamilyService,
-                entitlement: any EntitlementReading, account: AccountService, router: AppRouter,
-                privacyURL: URL, termsURL: URL,
+                entitlement: any EntitlementReading, router: AppRouter,
                 onPaywall: @escaping () -> Void,
                 onOpenLegal: @escaping (LegalKind) -> Void,
                 onOpenSettings: (() -> Void)? = nil) {
         self.session = session
         self.familyService = familyService
         self.entitlement = entitlement
-        self.account = account
         self.router = router
-        self.privacyURL = privacyURL
-        self.termsURL = termsURL
         self.onPaywall = onPaywall
         self.onOpenLegal = onOpenLegal
         self.onOpenSettings = onOpenSettings
@@ -61,19 +52,6 @@ public struct ProfileView: View {
                 }
                 heroCard
                 vipCard
-                // 方案 A（2026-12-22）：Apple 账号从登录准入改为可选绑定——已绑显示「已绑定」
-                // 不可点，未绑点开绑定弹层（换机/重装可凭 Apple ID 找回家庭与权益）
-                serviceSection(title: "账号", rows: [
-                    ServiceRow(symbol: account.isAppleLinked ? "checkmark.shield" : "apple.logo",
-                               title: "Apple 账号",
-                               detail: account.isAppleLinked ? "已绑定" : "未绑定") {
-                        guard !account.isAppleLinked else { return }
-                        router.present(sheet: .appleLogin(AppleLoginContext(
-                            entry: .link, privacyURL: privacyURL, termsURL: termsURL,
-                            onSignedIn: { router.showToast("Apple 账号已绑定") })))
-                    },
-                ])
-                .accessibilityIdentifier("profile.accountSection")
                 serviceSection(title: "隐私与协议", rows: [
                     ServiceRow(symbol: "lock", title: "隐私政策", detail: nil) {
                         onOpenLegal(.privacy)
@@ -129,7 +107,9 @@ public struct ProfileView: View {
     /// 个人名片（原型 v4-prof-hero：头像 + 称呼 + 角色徽 + 电话 + 家庭徽）
     private var heroCard: some View {
         HStack(spacing: 14) {
-            MemberAvatar(name: familyService.snapshot?.me.displayName ?? "家人", role: myRole, diameter: 54)
+            MemberAvatar(name: familyService.snapshot?.me.displayName ?? "家人", role: myRole,
+                         diameter: 54, seed: familyService.snapshot?.me.id,
+                         avatarURL: familyService.avatarURL(familyService.snapshot?.me.avatarUrl ?? ""))
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
                     Text(familyService.snapshot?.me.displayName ?? "家人")

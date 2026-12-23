@@ -7,12 +7,23 @@ from app.family.db import Database
 
 DEFAULT_DISPLAY_NAME = "家人"
 MAX_DEVICE_ID_LEN = 128  # 设备号上限（adhead 来自客户端，进库前限长）
+# 头像 URL 前缀（StaticFiles 挂在 /avatars；见 main.py）。相对路径——客户端按 baseURL 拼。
+AVATAR_URL_PREFIX = "/avatars/"
+
+
+def avatar_url(user: dict) -> str:
+    """有头像 key 才给 URL；带 ?v=<ts> 版本参数穿透 URLCache/CDN。无头像返回空串（客户端用默认插画）。"""
+    key = user.get("avatar_key") or ""
+    if not key:
+        return ""
+    from app.family.avatar import AvatarStore
+    return f"{AVATAR_URL_PREFIX}{key}?v={AvatarStore.version(key)}"
 
 
 def public(user: dict) -> dict:
     """对外只暴露安全字段。"""
     return {"id": user["id"], "displayName": user["display_name"], "phone": user["phone"],
-            "createdAt": user["created_at"]}
+            "avatarUrl": avatar_url(user), "createdAt": user["created_at"]}
 
 
 async def get_user(db: Database, user_id: int) -> Optional[dict]:
@@ -166,6 +177,15 @@ async def update_me(db: Database, user_id: int, display_name: Optional[str],
     if sets:
         params.append(user_id)
         await db.execute(f"UPDATE users SET {', '.join(sets)} WHERE id = ?", params)
+    user = await get_user(db, user_id)
+    if user is None:
+        raise FamilyError(CODE_UNAUTHENTICATED, "登录已失效，请重新登录")
+    return user
+
+
+async def set_avatar_key(db: Database, user_id: int, key: str) -> dict:
+    """写入头像 key（空串 = 清除）。文件由调用方（routers_account）经 AvatarStore 管理。"""
+    await db.execute("UPDATE users SET avatar_key = ? WHERE id = ?", (key, user_id))
     user = await get_user(db, user_id)
     if user is None:
         raise FamilyError(CODE_UNAUTHENTICATED, "登录已失效，请重新登录")

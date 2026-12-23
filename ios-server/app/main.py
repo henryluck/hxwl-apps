@@ -263,6 +263,12 @@ def create_app(settings: Optional[Settings] = None,
         app.include_router(message_router)
         app.include_router(sos_router)
         app.include_router(feed_router)
+        # 用户头像静态目录：data/avatars/ → /avatars/<key>（key 含随机段不可枚举；文件由
+        # routers_account.upload_avatar 写入）。必须先于根挂载 mount("/")，否则被根静态吃掉。
+        from app.family.avatar import AvatarStore
+        avatar_dir = AvatarStore(Path(s.family_db_path).parent)
+        app.state.avatar_store = avatar_dir
+        app.mount("/avatars", StaticFiles(directory=str(avatar_dir.dir)), name="avatars")
 
     # 静态 HTML：把 .html 等文件放进 app/static/，即可通过 http://<host>:8000/<文件名> 访问
     # 挂载在根路径并放在所有 API 路由之后，确保 /api/v1/* 与 /docs 等仍优先匹配；html=True 支持 / 目录索引

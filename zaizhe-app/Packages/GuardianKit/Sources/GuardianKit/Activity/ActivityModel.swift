@@ -34,7 +34,7 @@ public final class ActivityModel: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var loadMoreTask: Task<Void, Never>?
 
-    private let familyService: FamilyService
+    let familyService: FamilyService   // 同模块 View 用于拼头像绝对 URL
     private let entitlement: any EntitlementReading
     private let session: SessionStore
 
@@ -60,6 +60,7 @@ public final class ActivityModel: ObservableObject {
     public func selectParent(_ userId: Int) {
         guard selectedParentId != userId else { return }
         selectedParentId = userId
+        stats = nil   // 换人后旧概况不再属于当前父母（避免显示上一个人的数字；失败不回填）
         startRefresh()
     }
 
@@ -116,7 +117,10 @@ public final class ActivityModel: ObservableObject {
             // `await pendingTask` 会让未完成的横幅请求随作用域取消，走 loadPendingSos
             // 的「失败保留旧值」路径（M-2）——旧父母的横幅得以保留，不被新代际清写。
             guard gen == generation else { return }   // 过代际：不写任何状态（I-1）
-            stats = fresh
+            // 测试反馈 12.23 row=17：下拉几次概况就没了——此前 `try?` 失败把 nil 写进 stats，
+            // 一次瞬时失败整个「近 7 天概况」卡片消失。改为失败保留旧值（与横幅 M-2 同口径）；
+            // 切换父母时旧值在新值到达前短暂保留，由 selectedParentId 驱动的标题已先变。
+            if let fresh { stats = fresh }
         }
         if !historyLocked {
             await loadHistoryPage(reset: true, generation: gen)

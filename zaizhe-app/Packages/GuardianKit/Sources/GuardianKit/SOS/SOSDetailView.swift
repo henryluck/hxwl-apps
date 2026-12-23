@@ -13,7 +13,7 @@ public struct SOSDetailView: View {
     @StateObject private var model: SOSDetailModel
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
-                mapViews: any MapViews, router: AppRouter,
+                mapViews: any MapViews, mapService: any MapService, router: AppRouter,
                 sosId: Int, incoming: Bool) {
         self.entitlement = entitlement
         self.mapViews = mapViews
@@ -21,6 +21,7 @@ public struct SOSDetailView: View {
         self.incoming = incoming
         _model = StateObject(wrappedValue: SOSDetailModel(familyService: familyService,
                                                           entitlement: entitlement,
+                                                          mapService: mapService,
                                                           sosId: sosId, router: router))
     }
 
@@ -59,7 +60,9 @@ public struct SOSDetailView: View {
             }
         }
         .padding(20)
-        .presentationDetents([.large])
+        // 高度贴合内容：内容（抬头 + 180 地图 + 按钮）只有 ~370pt，此前 `.large` 近全屏，
+        // sheet 把内容垂直居中 → 上下各空出 ~140pt（12.23 真机截图）。
+        .sheetFitContentHeight(estimatedHeight: 450, maxHeight: 640)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sos.detail")
         .task { await model.refresh() }
@@ -72,7 +75,8 @@ public struct SOSDetailView: View {
     /// 抬头行（原型 sos-from：头像 + 姓名 + 「HH:mm 发起 · 待响应/已响应」）
     private func headerRow(_ item: SOSItem) -> some View {
         HStack(spacing: 10) {
-            MemberAvatar(name: item.userName, role: .parent, diameter: 44)
+            MemberAvatar(name: item.userName, role: .parent, diameter: 44,
+                         avatarURL: model.familyService.avatarURL(item.userAvatarUrl))
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.userName)
                     .font(.system(size: 17, weight: .medium))
@@ -99,6 +103,12 @@ public struct SOSDetailView: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundColor(GuardianTheme.textPrimary)
             if item.hasLocation {
+                // 地址文字（逆地理；未解析出来时显示经纬度兜底）
+                Text(model.addressText ?? String(format: "%.5f, %.5f", item.lat ?? 0, item.lng ?? 0))
+                    .font(.system(size: 14))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                    .lineLimit(2)
+                    .accessibilityIdentifier("sos.address")
                 Text(TimeText.clock(item.locationAt) + " 记录")
                     .font(.system(size: 12))
                     .foregroundColor(GuardianTheme.textSecondary)
@@ -139,7 +149,8 @@ public struct SOSDetailView: View {
                 }
             }
             if isPending {
-                if LockPolicy.isLocked(.childFeed, status: status) {
+                if LockPolicy.isInteractionLocked(status: status) {
+                    // 响应 SOS 是互动环节：过期仍需订阅（服务端 sos/respond 9020），提示照旧
                     Text(LockPolicy.sosResponseHint)   // 「可查看求助位置，响应需订阅」（原型逐字）
                         .font(.system(size: 12.5))
                         .foregroundColor(GuardianTheme.textSecondary)

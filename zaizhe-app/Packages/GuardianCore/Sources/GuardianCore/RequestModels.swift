@@ -62,10 +62,19 @@ public struct InactivitySettingsRequest: Encodable, Equatable {
 public struct UpdateMeRequest: Encodable, Equatable {
     public var displayName: String?
     public var phone: String?
-    public init(displayName: String?, phone: String?) {
+    /// 传 "" = 恢复默认头像；nil = 不改（Optional 键缺省）
+    public var avatar: String?
+    public init(displayName: String?, phone: String?, avatar: String? = nil) {
         self.displayName = displayName
         self.phone = phone
+        self.avatar = avatar
     }
+}
+
+/// 上传我的头像（/family/members/me/avatar；image = 图片 base64，不带 data URL 前缀）
+public struct UploadAvatarRequest: Encodable, Equatable {
+    public var image: String
+    public init(image: String) { self.image = image }
 }
 
 /// 移出成员（/family/members/remove）

@@ -90,6 +90,8 @@ public final class EncryptedAPIClient {
     }
 
     private let config: Config
+    /// 服务根地址（头像等静态资源的相对路径以此拼接；只读）
+    public var baseURL: URL { config.baseURL }
     private let adhead: AdheadBuilder
     private let session: URLSession
     private let tokenProvider: () -> String?

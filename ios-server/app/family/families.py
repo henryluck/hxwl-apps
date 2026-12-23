@@ -8,6 +8,7 @@ from app.family import entitlement
 from app.family.db import Database
 from app.family.invite import CODE_RE, generate_invite_code
 from app.family.users import get_user, public as public_user
+from app.family import users
 
 MAX_MEMBERS = 6
 MAX_PLACES = 5
@@ -59,7 +60,7 @@ async def list_log(db: Database, family_id: int, before: int = 0, limit: int = 5
 async def list_members(db: Database, family_id: int, viewer_id: int, owner_user_id: int) -> list:
     """成员列表（父母成员带最新位置）；按加入顺序。"""
     rows = await db.all(
-        """SELECT u.id AS user_id, u.display_name, u.phone, m.role, m.joined_at,
+        """SELECT u.id AS user_id, u.display_name, u.phone, u.avatar_key, m.role, m.joined_at,
                   l.lat, l.lng, l.accuracy, l.ts AS loc_ts, l.inside_place_ids
            FROM members m
            JOIN users u ON u.id = m.user_id
@@ -73,6 +74,7 @@ async def list_members(db: Database, family_id: int, viewer_id: int, owner_user_
             latest = {"lat": r["lat"], "lng": r["lng"], "accuracy": r["accuracy"], "ts": r["loc_ts"],
                       "insidePlaceIds": json.loads(r["inside_place_ids"] or "[]")}
         out.append({"userId": r["user_id"], "displayName": r["display_name"], "phone": r["phone"],
+                    "avatarUrl": users.avatar_url(r),
                     "role": r["role"], "joinedAt": r["joined_at"],
                     "isOwner": r["user_id"] == owner_user_id, "isSelf": r["user_id"] == viewer_id,
                     "latest": latest})

@@ -175,8 +175,9 @@ public struct ParentHomeView: View {
                 .accessibilityIdentifier("parent.familyName")
             Spacer()
             Button(action: onOpenSettings) {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 19))
+                // 测试反馈（12.22 表 row=13）：设置图标不对——此前用 SF gearshape，与等待页 /
+                // 原型的线稿齿轮（IconGearOutline，.v4-top-gear 38pt 白底圆 + 描边）不一致，统一。
+                IconAsset("IconGearOutline", size: 20)
                     .foregroundColor(GuardianTheme.textPurple)
                     .frame(width: 38, height: 38)
                     .background(Circle().fill(GuardianTheme.card))
@@ -185,7 +186,9 @@ public struct ParentHomeView: View {
             .accessibilityIdentifier("parent.settingsButton")
             .accessibilityLabel("家庭设置")
             Button(action: onOpenProfile) {
-                MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: .parent, diameter: 34)
+                MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: .parent, diameter: 34,
+                             seed: snapshot?.me.id,
+                             avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""))
             }
             .accessibilityIdentifier("parent.profileButton")
             .accessibilityLabel("\(snapshot?.me.displayName ?? "家人")，进入我的")
@@ -202,7 +205,9 @@ public struct ParentHomeView: View {
                 } label: {
                     HStack(spacing: 6) {
                         MemberAvatar(name: member.displayName,
-                                     role: FamilyRole(rawValue: member.role) ?? .parent, diameter: 24)
+                                     role: FamilyRole(rawValue: member.role) ?? .parent, diameter: 24,
+                                     seed: member.userId,
+                                     avatarURL: familyService.avatarURL(member.avatarUrl))
                         Text(member.isSelf ? "\(member.displayName)（我）" : member.displayName)
                             .font(.system(size: 14, weight: selected?.userId == member.userId ? .medium : .regular))
                     }
@@ -247,7 +252,8 @@ public struct ParentHomeView: View {
                 // 头像角色按选中成员取（审查 M-10：联系卡可选中子女成员，不用写死父母色）
                 MemberAvatar(name: selected?.displayName ?? "家人",
                              role: FamilyRole(rawValue: selected?.role ?? "") ?? .parent,
-                             diameter: 64)
+                             diameter: 64, seed: selected?.userId,
+                             avatarURL: familyService.avatarURL(selected?.avatarUrl ?? ""))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(selected?.displayName ?? "家人")
                         .font(.system(size: 21, weight: .medium))
@@ -531,12 +537,38 @@ public struct ParentHomeView: View {
                     }
                 }
                 Spacer()
+                // 测试反馈 12.23 row=15：父母端收到问候/报平安等待回复时给显式「回复」按钮
+                //（此前整行不可点，老人找不到回复入口）
+                if let context = replyContext(for: item) {
+                    Button {
+                        router.present(sheet: .reply(context))
+                    } label: {
+                        Text("回复")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 34)
+                            .background(Capsule().fill(GuardianTheme.textPurple))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("parent.reply.\(item.refId)")
+                }
             }
             .padding(.vertical, 12)
             if item.id != feedModel.feed?.items.last?.id {
                 Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)   // 原型色，无对应令牌
             }
         }
+    }
+
+    /// 问候/报平安的回复上下文（查看者是收件人且未回复 → canReply；口径同
+    /// AppContainer.replyEligibility / MessageReplyRule）
+    private func replyContext(for item: FeedItem) -> ReplyContext? {
+        guard let messageId = item.messageId, item.canReply == true,
+              let kind = FeedItemKind(serverKind: item.kind), kind == .greet || kind == .peace
+        else { return nil }
+        return ReplyContext(messageId: messageId, kind: item.kind,
+                            senderName: item.whoName, body: item.body ?? "")
     }
 
     /// 一键拨号（DialCenter：无号码 → 无号码弹层；有号码 → 拨号确认弹层；R-rt-10 父母端样式）
