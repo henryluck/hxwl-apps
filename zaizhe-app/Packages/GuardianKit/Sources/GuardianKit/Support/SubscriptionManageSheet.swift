@@ -87,6 +87,8 @@ public struct SubscriptionManageSheet: View {
             }
         }
         .background(GuardianTheme.card)
+        // 高度贴合内容：标题 + 一行套餐 + 按钮只有 ~200pt，medium 半屏下上下各空 ~130pt
+        .sheetFitContentHeight(estimatedHeight: 210)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("manage.root")
         .onReceive(payWillChange) { _ in payChangeTick += 1 }

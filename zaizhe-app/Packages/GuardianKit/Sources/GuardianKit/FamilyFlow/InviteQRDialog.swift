@@ -75,7 +75,9 @@ public struct InviteQRDialog: View {
             .accessibilityIdentifier("invite.qrSave")
         }
         .padding(22)
-        .presentationDetents([.medium])
+        // 测试反馈（12.22 表 row=6-2）：弹窗上下空白太多——此前固定 .medium 半屏，
+        // 内容只占一小半。改 sheetFitContentHeight 贴合内容（与移出确认 / 版本信息同款）。
+        .sheetFitContentHeight(estimatedHeight: 430)
         .background(GuardianTheme.card)
         .sheetOpaquePanel()   // R-48-11：嵌套本地弹层不经 RootView 宿主，实底白面板各自调用
         // 本地弹层在屏登记（Task 41：警示层 binding 的延后依据；面板里呈现时路由级

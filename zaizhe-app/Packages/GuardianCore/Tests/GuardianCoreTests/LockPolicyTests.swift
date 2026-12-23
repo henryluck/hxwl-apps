@@ -70,18 +70,51 @@ final class LockPolicyTests: XCTestCase {
         XCTAssertEqual(LockPolicy.bottomButtonText(status: .unsubscribed), "立即解锁守护家人")
     }
 
-    // MARK: 过期：统一遮罩与续费按钮
+    // MARK: 过期：只锁互动环节，展示类放行（2026-12-23 口径：过期不清家庭数据）
 
-    func testExpiredUsesRenewCopy() {
+    /// 展示类区块：首页今日动态（两端）、近 7 天概况、全部历史动态。
+    private static let displayOnly: Set<LockBlock> = [.childFeed, .parentFeed, .activityWeek, .activityHistory]
+
+    func testDisplayOnlySetIsExactlyTheFourShowBlocks() {
         for block in LockBlock.allCases {
-            XCTAssertTrue(LockPolicy.isLocked(block, status: .expired))
+            XCTAssertEqual(block.isDisplayOnly, Self.displayOnly.contains(block), "\(block)")
+        }
+    }
+
+    func testExpiredUnlocksDisplayBlocks() {
+        for block in Self.displayOnly {
+            XCTAssertFalse(LockPolicy.isLocked(block, status: .expired), "\(block)")
+            XCTAssertEqual(LockPolicy.maskText(block, status: .expired, role: .child), "")
+            XCTAssertEqual(LockPolicy.maskText(block, status: .expired, role: .parent), "")
+        }
+    }
+
+    func testExpiredStillLocksInteractionBlocksWithRenewCopy() {
+        for block in LockBlock.allCases where !block.isDisplayOnly {
+            XCTAssertTrue(LockPolicy.isLocked(block, status: .expired), "\(block)")
             XCTAssertEqual(LockPolicy.maskText(block, status: .expired, role: .child),
                            "会员已过期 · 点击续费")
             XCTAssertEqual(LockPolicy.maskText(block, status: .expired, role: .parent),
                            "会员已过期 · 点击续费")
         }
+        // 位置/轨迹、快捷联系、邀请成员、SOS —— 用户点名的互动环节都必须仍在锁内
+        for block in [LockBlock.childLocation, .childContact, .settingsMembers, .parentSOS, .parentContact] {
+            XCTAssertTrue(LockPolicy.isLocked(block, status: .expired), "\(block)")
+        }
         XCTAssertEqual(LockPolicy.bottomButtonText(status: .expired), "立即续费守护家人")
         XCTAssertEqual(LockPolicy.siblingContactMaskText(status: .expired), "会员已过期 · 点击续费")
+    }
+
+    func testInteractionLockedIsFalseOnlyWhenSubscribed() {
+        XCTAssertFalse(LockPolicy.isInteractionLocked(status: .subscribed))
+        XCTAssertTrue(LockPolicy.isInteractionLocked(status: .unsubscribed))
+        XCTAssertTrue(LockPolicy.isInteractionLocked(status: .expired))
+    }
+
+    func testUnsubscribedStillLocksEverythingIncludingDisplayBlocks() {
+        for block in LockBlock.allCases {
+            XCTAssertTrue(LockPolicy.isLocked(block, status: .unsubscribed), "\(block)")
+        }
     }
 
     // MARK: 角色差异：settingsMembers 在父母端家庭设置的文案

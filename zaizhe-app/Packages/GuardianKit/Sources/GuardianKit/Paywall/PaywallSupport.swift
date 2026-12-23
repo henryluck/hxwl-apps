@@ -100,17 +100,17 @@ struct PaywallPlanCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
+                    // 测试反馈（12.22 表 row=5）：选中对勾样式不对——此前用 Rectangle().trim
+                    // 手绘对勾（细长、起止点不稳），改用 SF Symbol checkmark 与身份卡角标、
+                    // 会员状态胶囊同一套选中语言（紫圆白勾）。
                     Circle()
                         .strokeBorder(Color(hex: "C2B8D3"), lineWidth: 1)   // 原型色，无对应令牌
                         .background(Circle().fill(selected ? GuardianTheme.primary : GuardianTheme.card))
-                        .frame(width: 14, height: 14)
+                        .frame(width: 16, height: 16)
                         .overlay(
-                            Rectangle()
-                                .trim(from: 0, to: 0.5)
-                                .stroke(Color.white, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                                .frame(width: 7, height: 4)
-                                .rotationEffect(.degrees(-45))
-                                .offset(y: -1)
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.white)
                                 .opacity(selected ? 1 : 0)
                         )
                     Text(display.name)

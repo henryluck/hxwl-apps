@@ -36,9 +36,10 @@ public struct InactivityView: View {
 
     public var body: some View {
         ScrollView {
-            // 卡间距 10（原型 .fence-form-card 之间的 12px 在 9:16 比例下收紧——
-            // R-48-19：纵向单列化后整页超出 SE 一屏，纵向尺寸逐项对照原型 CSS 收紧）
-            VStack(alignment: .leading, spacing: 10) {
+            // 测试反馈（12.22 表 row=11）：页面内容太挤——此前为塞进 SE 一屏把卡间距 /
+            // 内边距 / 控件高度全面收紧，实际页面在 ScrollView 内不必强行一屏。卡间距
+            // 10→14、卡内边距 13→16、卡内纵向间距 10→12，层级恢复可读。
+            VStack(alignment: .leading, spacing: 14) {
                 basicCard
                 careCard
                 if isCreator {
@@ -71,7 +72,7 @@ public struct InactivityView: View {
 
     /// 卡一：开关 + 触发时长（文案逐字 child.html）
     private var basicCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
             toggleRow(title: "开启久未出门提醒",
                       subtitle: "父母超过设定时长未离开「家」时温和提醒",
                       // Minor-7（原型 child.html:1382–1383）：关总开关只「禁用」关怀消息开关、
@@ -79,20 +80,20 @@ public struct InactivityView: View {
                       isOn: Binding(get: { enabled },
                                     set: { enabled = $0 }),
                       disabled: !isCreator)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("提醒触发时长")
                     .font(.system(size: 13))
                     .foregroundColor(GuardianTheme.textSecondary)
-                HStack(spacing: 7) {
+                HStack(spacing: 8) {
                     ForEach(InactivityForm.allowedHours, id: \.self) { value in
                         Button {
                             hours = value
                         } label: {
                             Text("\(value) 小时")
-                                .font(.system(size: 12.5, weight: hours == value ? .medium : .regular))
+                                .font(.system(size: 13, weight: hours == value ? .medium : .regular))
                                 .foregroundColor(hours == value ? .white : GuardianTheme.textSecondary)
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 32)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 34)
                                 .background(
                                     Capsule().fill(hours == value ? GuardianTheme.primary : GuardianTheme.card)
                                         .overlay(Capsule().stroke(Color(hex: "E1D8F2"), lineWidth: 1))
@@ -105,7 +106,7 @@ public struct InactivityView: View {
                 }
             }
         }
-        .padding(13)   // 原型 .fence-form-card 16px 按 9:16 比例收紧（R-48-19）
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground)
         .accessibilityElement(children: .contain)
@@ -118,13 +119,13 @@ public struct InactivityView: View {
     /// 快捷语胶囊 32→28 / 间距 7→6（.quick-chip padding 5px 11px、.chip-grid gap 7px），
     /// 预览盒 13→10 / 气泡 11→9（.msg-preview-box 12px 14px、.msg-bubble 9px 12px）。
     private var careCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             toggleRow(title: "提醒同时发送关怀消息",
                       subtitle: "向父母发送自定义温暖问候，替代生硬的系统告警",
                       isOn: Binding(get: { sendMessage },
                                     set: { sendMessage = $0 }),
                       disabled: !isCreator || !enabled)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("自定义消息内容")
                     .font(.system(size: 13))
                     .foregroundColor(GuardianTheme.textSecondary)
@@ -135,31 +136,31 @@ public struct InactivityView: View {
                 .disabled(!isCreator || !enabled || !sendMessage)
                 .font(.system(size: 14.5))
                 .foregroundColor(GuardianTheme.textPrimary)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 62, alignment: .topLeading)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 68, alignment: .topLeading)
                 .background(fieldBackground)
                 .accessibilityIdentifier("inactivity.messageField")
                 if isCreator && enabled && sendMessage {
                     // 快捷话术纵向单列（原型 .chip-grid wrap 后一行一条，每条超出截断为…；
                     // 审核稿 25 B-1——改版前的单行三列折行排布已按裁定废弃）
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(InactivityForm.warmMessages.enumerated()), id: \.offset) { _, tpl in
                             Button {
                                 message = tpl
                             } label: {
                                 Text(InactivityForm.warmChipLabel(tpl))
-                                    .font(.system(size: 12))
+                                    .font(.system(size: 12.5))
                                     .foregroundColor(GuardianTheme.textPurple)
                                     .lineLimit(1)
-                                    .padding(.horizontal, 10)
-                                    .frame(minHeight: 28)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 30)
                                     .background(Capsule().fill(Color(hex: "F6F3FC")))
                             }
                             .accessibilityIdentifier("inactivity.warm")
                         }
                     }
                 }
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(InactivityForm.previewLead(enabled: enabled, sendMessage: sendMessage, hours: hours))
                         .font(.system(size: 11.5))
                         .foregroundColor(GuardianTheme.textPurple)
@@ -169,7 +170,8 @@ public struct InactivityView: View {
                          : message.trimmingCharacters(in: .whitespacesAndNewlines))
                         .font(.system(size: 13.5))
                         .foregroundColor(GuardianTheme.textPrimary)
-                        .padding(9)
+                        .lineSpacing(3)
+                        .padding(11)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -178,7 +180,7 @@ public struct InactivityView: View {
                                     .stroke(Color(hex: "E5DDF4"), lineWidth: 1))
                         )
                 }
-                .padding(10)
+                .padding(12)
                 .background(
                     RoundedRectangle(cornerRadius: 15, style: .continuous)
                         .fill(Color(hex: "F6F3FC"))
@@ -186,7 +188,7 @@ public struct InactivityView: View {
                 .accessibilityIdentifier("inactivity.preview")
             }
         }
-        .padding(13)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(cardBackground)
         .accessibilityElement(children: .contain)
@@ -197,13 +199,14 @@ public struct InactivityView: View {
     private func toggleRow(title: String, subtitle: String,
                            isOn: Binding<Bool>, disabled: Bool) -> some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 14.5, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Text(subtitle)
                     .font(.system(size: 12))
                     .foregroundColor(GuardianTheme.textSecondary)
+                    .lineSpacing(2)
             }
             Spacer()
             Capsule()

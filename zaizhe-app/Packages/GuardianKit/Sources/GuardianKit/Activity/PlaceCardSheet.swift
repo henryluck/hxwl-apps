@@ -38,6 +38,7 @@ public struct PlaceCardSheet: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .padding(20)
-        .presentationDetents([.medium])
+        // 高度贴合内容：标题行 + 220 地图只有 ~320pt，medium 半屏下上下各空 ~90pt
+        .sheetFitContentHeight(estimatedHeight: 330)
     }
 }

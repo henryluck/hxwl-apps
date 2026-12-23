@@ -10,10 +10,18 @@ public struct InviteCreatedView: View {
     @ObservedObject var router: AppRouter
 
     @State private var qrImage: UIImage?
-    @State private var showQRDialog = false
-    // 分享状态（R-fam-17 单呈现不变量：本页两个 `.sheet` 分别只由 showQRDialog / shareItems
+    /// 二维码弹层载荷（测试反馈 12.22 表 row=6-1：此前 `.sheet(isPresented:)` 首帧 @State
+    /// 未传播会闪现空白弹层；改 `.sheet(item:)` 由图片驱动，图在才弹、同帧到位）
+    @State private var qrDialog: QRDialogPayload?
+    // 分享状态（R-fam-17 单呈现不变量：本页两个 `.sheet` 分别只由 qrDialog / shareItems
     // 驱动，任何按钮动作只置其一；「分享二维码」不再同时开二维码弹层）
     @State private var shareItems: [Any]?
+
+    /// 二维码弹层载荷（Identifiable；图片随载荷携带，呈现时必有图）
+    private struct QRDialogPayload: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
 
     public init(model: UnjoinedFlowModel, router: AppRouter) {
         self.model = model
@@ -108,15 +116,11 @@ public struct InviteCreatedView: View {
             let content = display == .unlocked ? code : "zaizhe-masked-invite"
             qrImage = InviteQRCode.image(content: content)
         }
-        // 修复轮 C-3：弹层不弹空——showQRDialog 置 true 的前提是 qrImage 已生成
-        //（按钮动作里 guard）；拿不到图（理论上不可达）时立即回落不呈现空弹层。
-        .sheet(isPresented: $showQRDialog) {
-            if let qrImage {
-                InviteQRDialog(qrImage: qrImage, code: code, router: router,
-                               onClosed: { showQRDialog = false })   // 本地 sheet 关闭
-            } else {
-                Color.clear.onAppear { showQRDialog = false }
-            }
+        // 修复轮 C-3：弹层不弹空——`.sheet(item:)` 由图片驱动呈现，qrDialog 置非 nil 的前提
+        // 是 qrImage 已生成（按钮动作里 guard）；拿不到图（理论上不可达）时按钮无动作。
+        .sheet(item: $qrDialog) { payload in
+            InviteQRDialog(qrImage: payload.image, code: code, router: router,
+                           onClosed: { qrDialog = nil })   // 本地 sheet 关闭
         }
         .sheet(isPresented: Binding(get: { shareItems != nil },
                                     set: { if !$0 { shareItems = nil } })) {
@@ -131,8 +135,8 @@ public struct InviteCreatedView: View {
 
     @ViewBuilder private func unlockedBody(qrSide: CGFloat, qrPadding: CGFloat) -> some View {
         Button {
-            guard qrImage != nil else { return }   // C-2：拿不到图不弹空层
-            showQRDialog = true
+            guard let qrImage else { return }   // C-2：拿不到图不弹空层
+            qrDialog = QRDialogPayload(image: qrImage)
         } label: {
             qrTile(revealed: true, side: qrSide, padding: qrPadding)
         }

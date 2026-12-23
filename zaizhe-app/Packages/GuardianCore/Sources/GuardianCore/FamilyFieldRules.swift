@@ -7,8 +7,9 @@ import Foundation
 public enum FamilyFieldRules {
     /// 称呼上限（users.py：`1 <= len <= 10`）
     public static let displayNameMax = 10
-    /// 电话上限（users.py：`len <= 16`）
-    public static let phoneMax = 16
+    /// 电话位数（测试反馈 12.22 表 row=8：手机号应为 11 位；此前沿用服务端 ≤16 上限，
+    /// 输入框只截长不校验位数，错号/短号都能提交）。输入框截断与校验同用此值。
+    public static let phoneMax = 11
     /// 家庭名上限（families.py：`1 <= len <= 12`）
     public static let familyNameMax = 12
 
@@ -21,10 +22,14 @@ public enum FamilyFieldRules {
         return nil
     }
 
-    /// 电话：可空（清空 = 不展示），非空 ≤16 字（服务端文案「电话号码不能超过 16 位」）
+    /// 电话：可空（清空 = 不展示），非空必须为 11 位数字（测试反馈 12.22 表 row=8）。
+    /// 页面先行拦截；服务端 ≤16 的宽松校验兜底不变。
     public static func validatePhone(_ raw: String) -> String? {
         let phone = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard phone.count <= phoneMax else { return "电话号码不能超过 \(phoneMax) 位" }
+        guard !phone.isEmpty else { return nil }
+        guard phone.count == phoneMax, phone.allSatisfy(\.isNumber) else {
+            return "请输入 \(phoneMax) 位手机号"
+        }
         return nil
     }
 

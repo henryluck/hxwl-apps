@@ -1,6 +1,7 @@
 import Capabilities
 import CoreKit
 import GuardianCore
+import PhotosUI
 import SwiftUI
 
 /// `.sheet(item:)` 需要 Identifiable（Task 22 的 Member 只有 Decodable；retroactive 扩展放本文件。
@@ -31,9 +32,12 @@ public struct FamilySettingsView: View {
     // 注销账号入口只在「我的」页（ProfileView，与原型一致）——本页无注销 alert（M-1 清理）
 
     private enum EditSheet: Identifiable {
-        case displayName, phone, familyName
+        case displayName, phone, familyName, avatar
         var id: Self { self }
     }
+    /// PhotosPicker 选中的图（PhotosUI）
+    @State private var pickedAvatarItem: PhotosPickerItem?
+    @State private var avatarUploading = false
 
     public init(session: SessionStore, familyService: FamilyService,
                 entitlement: any EntitlementReading, router: AppRouter,
@@ -56,7 +60,8 @@ public struct FamilySettingsView: View {
     private var myRole: FamilyRole {
         snapshot.flatMap { SnapshotQueries.myRole(in: $0) } ?? .child
     }
-    private var members: [Member] { snapshot?.members ?? [] }
+    /// 家庭成员列表只看家人（不含我；测试反馈 12.23 row=20——个人信息区已有自己）
+    private var members: [Member] { snapshot?.members.filter { !$0.isSelf } ?? [] }
     private var myPhone: String { snapshot?.me.phone ?? "" }
 
     public var body: some View {
@@ -92,6 +97,28 @@ public struct FamilySettingsView: View {
                 .sheetFitContentHeight(estimatedHeight: 230)
                 .trackedLocalSheet(router)
         }
+        .onChange(of: pickedAvatarItem) { item in
+            guard let item else { return }
+            pickedAvatarItem = nil
+            Task { await uploadPickedAvatar(item) }
+        }
+    }
+
+    /// PhotosPicker 选中 → 读图 → 压 512×512 JPEG → 上传；成功关弹层并 toast
+    private func uploadPickedAvatar(_ item: PhotosPickerItem) async {
+        avatarUploading = true
+        defer { avatarUploading = false }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = UIImage(data: data) else {
+            router.showToast("图片读取失败，请换一张试试")   // 自拟
+            return
+        }
+        if let error = await model.saveAvatar(image) {
+            router.showToast(error)
+        } else {
+            editSheet = nil
+            router.showToast("已更新头像")   // 自拟（原型无此入口）
+        }
     }
 
     // MARK: 第一段 · 个人信息（置顶，不锁）
@@ -105,7 +132,29 @@ public struct FamilySettingsView: View {
                 .padding(.bottom, 8)
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
-                    MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: myRole, diameter: 46)
+                    // bug#8：头像可维护——点头像弹「从相册选 / 恢复默认」
+                    Button {
+                        editSheet = .avatar
+                    } label: {
+                        ZStack(alignment: .bottomTrailing) {
+                            MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: myRole,
+                                         diameter: 46, seed: snapshot?.me.id,
+                                         avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""))
+                                .overlay {
+                                    if avatarUploading { ProgressView().scaleEffect(0.8) }
+                                }
+                            Image(systemName: "camera.fill")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundColor(GuardianTheme.textPurple)
+                                .frame(width: 18, height: 18)
+                                .background(Circle().fill(.white))
+                                .overlay(Circle().stroke(GuardianTheme.lightPurple, lineWidth: 1))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(avatarUploading || model.busy)
+                    .accessibilityIdentifier("settings.editAvatar")
+                    .accessibilityLabel("更换头像")
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(snapshot?.me.displayName ?? "家人")
@@ -204,7 +253,9 @@ public struct FamilySettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 11) {
                 MemberAvatar(name: member.displayName,
-                             role: FamilyRole(rawValue: member.role) ?? .child, diameter: 38)
+                             role: FamilyRole(rawValue: member.role) ?? .child, diameter: 38,
+                             seed: member.userId,
+                             avatarURL: familyService.avatarURL(member.avatarUrl))
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(member.isSelf ? "\(member.displayName)（我）" : member.displayName)
@@ -360,30 +411,106 @@ public struct FamilySettingsView: View {
     // （Task 35 时纯函数未落地而内联复刻，Task 36 换回，输出口径一致）。
 
     @ViewBuilder private func editSheetView(_ sheet: EditSheet) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            switch sheet {
-            case .displayName:
-                Text("如何显示我")
-                    .font(.system(size: 20, weight: .medium))
+        if sheet == .avatar {
+            avatarSheet
+        } else {
+            textEditSheet(sheet)
+        }
+    }
+
+    /// bug#8 头像维护弹层：从相册选（PhotosPicker）/ 恢复默认（仅已有自定义头像时显示）
+    private var avatarSheet: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Text("更换头像")
+                    .font(.system(size: 19, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
-                Text("修改后将在家人的首页与动态中同步展示。")   // 自拟（原型只有输入标签，无说明行）
-                    .font(.system(size: 14))
-                    .foregroundColor(GuardianTheme.textSecondary)
-            case .phone:
-                Text("我的电话")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(GuardianTheme.textPrimary)
-                Text("填写后，家人可在家庭成员列表中一键拨打。")   // 自拟（原型只有输入标签，无说明行）
-                    .font(.system(size: 14))
-                    .foregroundColor(GuardianTheme.textSecondary)
-            case .familyName:
-                Text("修改家庭名称")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(GuardianTheme.textPrimary)
-                Text("修改后全家成员顶栏将同步更新。")   // 自拟（原型只有输入标签，无说明行）
-                    .font(.system(size: 14))
-                    .foregroundColor(GuardianTheme.textSecondary)
+                HStack {
+                    Spacer()
+                    Button {
+                        editSheet = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16))
+                            .foregroundColor(GuardianTheme.sheetCloseRing)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(GuardianTheme.background))
+                            .overlay(Circle().stroke(GuardianTheme.sheetCloseRing, lineWidth: 1.5))
+                    }
+                    .accessibilityIdentifier("settings.editClose")
+                }
             }
+            MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: myRole,
+                         diameter: 72, seed: snapshot?.me.id,
+                         avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""))
+                .padding(.vertical, 4)
+            Text("更换后将在家人的首页与动态中同步展示。")   // 自拟
+                .font(.system(size: 14))
+                .foregroundColor(GuardianTheme.textSecondary)
+            PhotosPicker(selection: $pickedAvatarItem, matching: .images) {
+                HStack(spacing: 6) {
+                    Image(systemName: "photo.on.rectangle")
+                    Text("从相册选择")
+                }
+                .font(.system(size: 16, weight: .medium))
+                .foregroundColor(.white)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 46)
+                .background(Capsule().fill(GuardianTheme.textPurple))
+            }
+            .accessibilityIdentifier("settings.pickAvatar")
+            if !(snapshot?.me.avatarUrl.isEmpty ?? true) {
+                Button {
+                    editSheet = nil
+                    Task {
+                        if let error = await model.resetAvatar() {
+                            router.showToast(error)
+                        } else {
+                            router.showToast("已恢复默认头像")   // 自拟
+                        }
+                    }
+                } label: {
+                    Text("恢复默认头像")
+                        .font(.system(size: 15))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 40)
+                }
+                .disabled(model.busy)
+                .accessibilityIdentifier("settings.resetAvatar")
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+        .padding(.bottom, 24)
+        .sheetFitContentHeight(estimatedHeight: 300)
+        .background(GuardianTheme.card)
+    }
+
+    private func textEditSheet(_ sheet: EditSheet) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack {
+                Text(sheetTitle(sheet))
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                HStack {
+                    Spacer()
+                    Button {
+                        editSheet = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16))
+                            .foregroundColor(GuardianTheme.sheetCloseRing)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(GuardianTheme.background))
+                            .overlay(Circle().stroke(GuardianTheme.sheetCloseRing, lineWidth: 1.5))
+                    }
+                    .accessibilityIdentifier("settings.editClose")
+                }
+            }
+            Text(sheetSubtitle(sheet))
+                .font(.system(size: 14))
+                .foregroundColor(GuardianTheme.textSecondary)
             editField(sheet)
             if let editingError {
                 Text(editingError)
@@ -401,10 +528,28 @@ public struct FamilySettingsView: View {
             .accessibilityIdentifier("settings.saveEdit")
         }
         .padding(.horizontal, 20)
-        .padding(.top, 24)
+        .padding(.top, 20)
         .padding(.bottom, 24)
-        .presentationDetents([.medium])
+        .sheetFitContentHeight(estimatedHeight: 260)
         .background(GuardianTheme.card)
+    }
+
+    private func sheetTitle(_ sheet: EditSheet) -> String {
+        switch sheet {
+        case .displayName: return "如何显示我"
+        case .phone: return "我的电话"
+        case .familyName: return "修改家庭名称"
+        case .avatar: return "更换头像"
+        }
+    }
+
+    private func sheetSubtitle(_ sheet: EditSheet) -> String {
+        switch sheet {
+        case .displayName: return "修改后将在家人的首页与动态中同步展示。"   // 自拟
+        case .phone: return "填写后，家人可在家庭成员列表中一键拨打。"   // 自拟
+        case .familyName: return "修改后全家成员顶栏将同步更新。"   // 自拟
+        case .avatar: return ""
+        }
     }
 
     /// 保存按钮禁用条件（I-1）：电话弹层只在请求在途时禁用——空串 = 清空电话，是合法提交
@@ -447,6 +592,8 @@ public struct FamilySettingsView: View {
             error = await model.savePhone(editingName)
         case .familyName:
             error = await model.saveFamilyName(editingName)
+        case .avatar:
+            error = nil   // 头像不走文本保存（PhotosPicker 回调直传）
         }
         if let error {
             editingError = error
@@ -462,6 +609,8 @@ public struct FamilySettingsView: View {
                                  ? "已清空电话" : "已更新我的电话")
             case .familyName:
                 router.showToast("已更新家庭名称")
+            case .avatar:
+                break
             }
         }
     }
@@ -470,9 +619,25 @@ public struct FamilySettingsView: View {
 
     private func removeConfirm(_ member: Member) -> some View {
         VStack(spacing: 14) {
-            Text("移出家庭成员")
-                .font(.system(size: 20, weight: .medium))
-                .foregroundColor(GuardianTheme.textPrimary)
+            ZStack {
+                Text("移出家庭成员")
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                HStack {
+                    Spacer()
+                    Button {
+                        removing = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16))
+                            .foregroundColor(GuardianTheme.sheetCloseRing)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(GuardianTheme.background))
+                            .overlay(Circle().stroke(GuardianTheme.sheetCloseRing, lineWidth: 1.5))
+                    }
+                    .accessibilityIdentifier("settings.removeClose")
+                }
+            }
             Text("确定将「\(member.displayName)」移出「\(snapshot?.family.name ?? "家庭")」吗？"
                  + "移出后可随时通过邀请码重新加入。")
                 .font(.system(size: 14))

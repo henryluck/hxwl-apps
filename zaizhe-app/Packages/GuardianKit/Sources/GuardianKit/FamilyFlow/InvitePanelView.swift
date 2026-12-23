@@ -11,11 +11,21 @@ public struct InvitePanelView: View {
     let onClosed: () -> Void
 
     @State private var qrImage: UIImage?
-    @State private var showQRDialog = false
-    // R-fam-17 单呈现不变量：本面板两个 `.sheet` 分别只由 showQRDialog / shareItems 驱动。
+    /// 二维码弹层载荷（测试反馈 12.22 表 row=6-1：此前 `.sheet(isPresented:)` + 按钮里
+    /// 先置 qrImage 再置 bool，sheet 内容闭包首帧求值时 @State 尚未传播 → 第一次点击
+    /// 渲染 nil 分支的空白弹层并立即自关（「闪现白色无内容弹框」），第二次才正常。
+    /// 改 `.sheet(item:)`：呈现直接由图片驱动，图在才弹、图片与内容同帧到位。
+    @State private var qrDialog: QRDialogPayload?
+    // R-fam-17 单呈现不变量：本面板两个 `.sheet` 分别只由 qrDialog / shareItems 驱动。
     // 弹层内的「分享二维码」由 InviteQRDialog 自持分享状态（嵌套呈现），不经本面板转发——
     // 原「弹层内分享 → 面板内容上的分享 sheet」竞争路径不存在。
     @State private var shareItems: [Any]?
+
+    /// 二维码弹层载荷（Identifiable；图片随载荷携带，呈现时必有图）
+    private struct QRDialogPayload: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
 
     public init(familyName: String, code: String, memberCount: Int,
                 router: AppRouter, onClosed: @escaping () -> Void) {
@@ -59,8 +69,7 @@ public struct InvitePanelView: View {
                 .accessibilityIdentifier("invite.panelShareCode")
                 Button {
                     guard let image = InviteQRCode.image(content: code) else { return }   // 拿不到图不弹空层
-                    qrImage = image
-                    showQRDialog = true
+                    qrDialog = QRDialogPayload(image: image)
                 } label: {
                     Label(InviteCopy.panelGenerateQRButton, systemImage: "qrcode")
                 }
@@ -73,13 +82,9 @@ public struct InvitePanelView: View {
         .padding(.bottom, 24)
         .presentationDetents([.medium])
         .background(GuardianTheme.card)
-        .sheet(isPresented: $showQRDialog) {
-            if let qrImage {
-                InviteQRDialog(qrImage: qrImage, code: code, router: router,
-                               onClosed: { showQRDialog = false })
-            } else {
-                Color.clear.onAppear { showQRDialog = false }   // 拿不到图不弹空层（防御）
-            }
+        .sheet(item: $qrDialog) { payload in
+            InviteQRDialog(qrImage: payload.image, code: code, router: router,
+                           onClosed: { qrDialog = nil })
         }
         .sheet(isPresented: Binding(get: { shareItems != nil },
                                     set: { if !$0 { shareItems = nil } })) {

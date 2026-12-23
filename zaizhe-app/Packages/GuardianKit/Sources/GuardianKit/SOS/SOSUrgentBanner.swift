@@ -202,6 +202,8 @@ public struct SOSPickSheet: View {
             .accessibilityIdentifier("sos.pickClose")
         }
         .padding(20)
+        // 高度贴合内容：标题 + 行列表（每行 50）+ 返回只有 150~300pt，medium 半屏下上下大片空白
+        .sheetFitContentHeight(estimatedHeight: 260)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sos.pickSheet")
     }

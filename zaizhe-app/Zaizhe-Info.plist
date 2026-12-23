@@ -42,6 +42,9 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>weixin</string>
+		<string>weixinULAPI</string>
+		<string>weixinURLParamsAPI</string>
+		<string>wechat</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

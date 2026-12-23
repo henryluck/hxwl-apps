@@ -93,6 +93,21 @@ public struct ParentFeedView: View {
                                         }
                                     }
                                     Spacer()
+                                    // 测试反馈 12.23 row=15：等待回复的问候/报平安给显式「回复」按钮
+                                    if let context = replyEligibility(item) {
+                                        Button {
+                                            router.present(sheet: .reply(context))
+                                        } label: {
+                                            Text("回复")
+                                                .font(.system(size: 14, weight: .medium))
+                                                .foregroundColor(.white)
+                                                .padding(.horizontal, 16)
+                                                .frame(minHeight: 34)
+                                                .background(Capsule().fill(GuardianTheme.textPurple))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("parentfeed.reply.\(item.refId)")
+                                    }
                                 }
                                 .padding(.vertical, 12)   // 行动距（修复轮 I-3：包 Button 时原 padding 被落下，内容贴分隔线）
                             }

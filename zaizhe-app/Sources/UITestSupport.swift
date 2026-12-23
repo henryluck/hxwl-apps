@@ -41,6 +41,59 @@ enum UITestSupport {
         UserDefaults.standard.removeObject(forKey: LocationPermissionCoordinator.defaultsKey)
         KeychainStore.remove(SessionStore.tokenKey)
     }
+
+    // MARK: - 弹层样式走查捷径（12.23）：`--ui-test-open-sheet <name>` 进入主流程后自动弹指定路由级弹层
+
+    /// 启动参数 `--ui-test-open-sheet` 的值（紧随其后的一个参数）；无则 nil。
+    /// 只在 --ui-test 下生效，且只认固定几种路由级弹层——用于不走 XCUITest 直接
+    /// `simctl launch … && simctl io screenshot` 走查弹层高度/留白（xcodebuild 的
+    /// test plan 在本机 Xcode 26.1 下读不到，UI 测试跑不起来时的替代路径）。
+    static var openSheetName: String? {
+        guard isActive else { return nil }
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "--ui-test-open-sheet"), i + 1 < args.count else { return nil }
+        return args[i + 1]
+    }
+
+    /// 走查捷径要直达主流程：把引导完成态置 true（boot 的 restoredBootState 在
+    /// resetStateIfNeeded 之后读它，所以这里在 boot 开头一并写），并把桩后端预置成
+    /// 「已加入夹具家庭（妈妈 + 我，子女身份）」——弹层走查要在已入家庭的首页上看。
+    /// 仅 --ui-test-open-sheet 存在时。
+    @MainActor
+    static func prepareOpenShortcutIfNeeded() {
+        guard openSheetName != nil else { return }
+        UserDefaults.standard.set(true, forKey: "finishedOnboarding")
+        // installIfNeeded 已经 reset() 过；这里直接写状态，bootstrap/session 桩会照此应答
+        let state = StubURLProtocol.State.shared
+        state.familyName = "幸福一家"
+        state.familyCode = "123456"
+        state.ownerRole = "parent"
+        state.members = [StubURLProtocol.StubMember(id: 1, role: "parent", name: "妈妈"),
+                         StubURLProtocol.StubMember(id: 2, role: "child", name: "测试我")]
+        state.deviceMemberId = 2
+        state.deviceInFamily = true
+        state.payState = "subscribed"
+    }
+
+    /// 把名字映射成路由级弹层（RootView 在 bootState 进入 .main 时调用一次）
+    @MainActor
+    static func debugSheet(named name: String) -> AppSheet? {
+        switch name {
+        case "sosDetail": return .sosDetail(sosId: 5, incoming: false)
+        case "sosPick": return .sosPick([SOSPickRow(sosId: 5, title: "妈妈的 SOS 求助"),
+                                         SOSPickRow(sosId: 6, title: "爸爸的 SOS 求助")])
+        case "placeCard": return .placeCard(PlaceCardContext(name: "昆仑御一期", latitude: nil,
+                                                             longitude: nil, radiusMeters: nil))
+        case "locationExplain": return .locationExplain(.whenInUse)
+        case "dial": return .dial(DialContext(name: "妈妈", phone: "13800000000", style: .child))
+        case "noPhone": return .noPhone(NoPhoneContext(name: "妈妈", style: .child))
+        case "subscriptionManage": return .subscriptionManage
+        case "memberBenefits": return .memberBenefits
+        case "statsInfo": return .statsInfo
+        case "versionInfo": return .versionInfo
+        default: return nil
+        }
+    }
 }
 
 /// 脚本化后端：按路径注册 handler；请求体用 TianxAES 解密、响应用同一 AES 加密成 {"enc":…} 包络。

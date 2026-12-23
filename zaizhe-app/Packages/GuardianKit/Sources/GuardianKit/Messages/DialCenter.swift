@@ -30,9 +30,10 @@ public struct NoPhoneContext {
 }
 
 /// 拨号入口（Task 40）：首页卡片/联系卡/SOS 详情/警示层/家庭设置共用（唯一实现，收敛 Task 35 私有弹层）。
-/// 无号码 → 无号码提示弹层、有号码 → 拨号确认弹层，标题与无号码文案由 `style` 决定（DialCopy）；
-/// 确认后 tel: 拨号，`open` 完成回调判失败给 toast（R-rt-17：canOpenURL 受白名单约束已弃用，
-/// 与 placeCall 注释一致；闭合 Task 35 修复轮 M-9：`tel:` 打开失败无反馈）。
+/// 无号码 → 无号码提示弹层（标题与文案由 `style` 决定，DialCopy）；有号码 → **直接 tel: 拨号**，
+/// 由系统弹自己的拨号确认（测试反馈 12.23 row=18：不再叠一层 App 内确认弹窗）。
+/// `open` 完成回调判失败给 toast（R-rt-17：canOpenURL 受白名单约束已弃用；
+/// 闭合 Task 35 修复轮 M-9：`tel:` 打开失败无反馈）。
 @MainActor
 public enum DialCenter {
 
@@ -44,7 +45,7 @@ public enum DialCenter {
             router.present(sheet: .noPhone(NoPhoneContext(name: memberName, style: style)))
             return
         }
-        router.present(sheet: .dial(DialContext(name: memberName, phone: trimmed, style: style)))
+        placeCall(phone: trimmed, router: router)
     }
 
     /// 拨号弹层「拨打」回调：取纯数字拨 tel:；打不开 → toast（自拟，列入自拟清单）。
@@ -115,7 +116,8 @@ public struct DialSheet: View {
             }
         }
         .padding(20)
-        .presentationDetents([.medium])
+        // 高度贴合内容：只有 ~200pt，medium 半屏下上下各空 ~130pt（与 NoPhoneSheet 同口径）
+        .sheetFitContentHeight(estimatedHeight: 210)
     }
 }
 

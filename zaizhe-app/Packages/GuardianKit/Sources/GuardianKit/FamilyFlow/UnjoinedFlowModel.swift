@@ -118,7 +118,10 @@ public final class UnjoinedFlowModel: ObservableObject {
     }
 
     /// 建家（/family/create；home 传 nil =「家」待设置，Task 36 的围栏编辑页补选点——本阶段无定位服务）。
-    /// 成功后进建家成功与邀请页（`FamilyFlowStage.createdInvite`）。
+    /// 成功后进建家成功与邀请页（`FamilyFlowStage.createdInvite`），并**直接拉起订阅页**——
+    /// 测试反馈（定位 App 12.22 表 row=4）：选择身份创建家庭后应直接拉起订阅，关闭订阅
+    /// 停留在家庭创建成功的二维码页面。订阅页来源 `.inviteFamily(.createdPage)` 的关闭
+    /// 续接就是留在建家成功页（AppRouter.perform 的 .invite(.unlockCreatedPage) 分支）。
     public func createFamily(role: FamilyRole) {
         guard !inFlight else { return }
         inFlight = true
@@ -128,6 +131,9 @@ public final class UnjoinedFlowModel: ObservableObject {
                 _ = try await familyService.createFamily(role: role, home: nil)
                 router.dismissSheet()   // 若从登录弹层续接
                 router.familyFlow = .createdInvite   // 建家成功与邀请页
+                // 直接拉起订阅页：presentPaywall 会先把在屏 sheet 置 nil，订阅页 binding
+                // 经时序门在 sheet 关闭后放行，无需额外延迟。
+                router.presentPaywall(source: .inviteFamily(entry: .createdPage))
             } catch let error as APIError {
                 router.dismissSheet()
                 router.showToast(error.message)   // 9024「你已在家庭中」等，服务端文案（契约 §5）

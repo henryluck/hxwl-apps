@@ -25,6 +25,16 @@ public enum LockBlock: String, CaseIterable {
     case parentSOS = "parent_sos"
     /// 父母端 · 今日动态
     case parentFeed = "parent_feed"
+
+    /// 展示类区块（只看不改）：首页今日动态、近 7 天概况、全部历史动态。
+    /// 权益过期时这些区块**不上锁**——家庭成员与动态照常可见，过期只在互动环节拉订阅
+    ///（2026-12-23 产品口径：过期不清家庭数据）。
+    public var isDisplayOnly: Bool {
+        switch self {
+        case .childFeed, .parentFeed, .activityWeek, .activityHistory: return true
+        default: return false
+        }
+    }
 }
 
 // MARK: - 单区块锁态
@@ -62,15 +72,27 @@ public enum LockPolicy {
         }
     }
 
-    /// 是否上锁：已订阅全部解锁；未订阅/过期上锁（spec §5.4）。
+    /// 是否上锁：已订阅全部解锁；未订阅全部上锁（spec §5.4）；
+    /// **过期只锁互动环节**——展示类区块（`isDisplayOnly`）放行，数据照常拉取与呈现；
+    /// 问候/关心/SOS/邀请成员/查看轨迹等互动区块仍上锁，点击拉订阅页续费。
     /// 待响应 SOS 的入口与求助位置永不上锁——页面上这两处不经过本方法。
     public static func isLocked(_ block: LockBlock, status: SubscriptionStatus) -> Bool {
+        switch status {
+        case .subscribed: return false
+        case .unsubscribed: return true
+        case .expired: return !block.isDisplayOnly
+        }
+    }
+
+    /// 互动环节是否需要订阅（问候 / 关心回复 / SOS 发起与响应 / 邀请成员 / 查看轨迹 / 底部续费入口）：
+    /// 已订阅放行，未订阅与过期都拦——过期不清家庭数据，只在互动处拉订阅。
+    public static func isInteractionLocked(status: SubscriptionStatus) -> Bool {
         status != .subscribed
     }
 
-    /// 区块遮罩提示；已订阅为空串。过期态统一「会员已过期 · 点击续费」。
+    /// 区块遮罩提示；已订阅 / 过期放行的展示类区块为空串。过期态上锁区块统一「会员已过期 · 点击续费」。
     public static func maskText(_ block: LockBlock, status: SubscriptionStatus, role: FamilyRole) -> String {
-        guard status != .subscribed else { return "" }
+        guard isLocked(block, status: status) else { return "" }
         if status == .expired { return expiredMaskText }
         switch block {
         case .childLocation: return "实时位置与轨迹 · 点击解锁"

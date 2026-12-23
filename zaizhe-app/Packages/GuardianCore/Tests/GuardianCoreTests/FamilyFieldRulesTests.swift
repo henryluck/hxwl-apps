@@ -21,7 +21,7 @@ final class FamilyFieldRulesTests: XCTestCase {
                        "称呼需为 1–10 个字")
     }
 
-    // MARK: 电话（可空，非空 ≤16）
+    // MARK: 电话（可空，非空恰 11 位数字；测试反馈 12.22 row=8）
 
     func testPhoneAllowsEmpty() {
         XCTAssertNil(FamilyFieldRules.validatePhone(""))
@@ -29,10 +29,15 @@ final class FamilyFieldRulesTests: XCTestCase {
     }
 
     func testPhoneBoundaries() {
-        XCTAssertNil(FamilyFieldRules.validatePhone(String(repeating: "1", count: 16)))
-        XCTAssertEqual(FamilyFieldRules.validatePhone(String(repeating: "1", count: 17)),
-                       "电话号码不能超过 16 位")
-        XCTAssertNil(FamilyFieldRules.validatePhone("138 2019 6201"))
+        XCTAssertNil(FamilyFieldRules.validatePhone("13820196201"), "标准 11 位手机号")
+        XCTAssertEqual(FamilyFieldRules.validatePhone("1382019620"),
+                       "请输入 11 位手机号", "10 位 = 不足")
+        XCTAssertEqual(FamilyFieldRules.validatePhone("138201962011"),
+                       "请输入 11 位手机号", "12 位 = 超出")
+        XCTAssertEqual(FamilyFieldRules.validatePhone("138 2019 6201"),
+                       "请输入 11 位手机号", "带空格不是纯数字（输入框 numberPad 不会产生，trim 后仍带内空格则拒绝）")
+        XCTAssertEqual(FamilyFieldRules.validatePhone("abcdefghijk"),
+                       "请输入 11 位手机号", "11 位非数字")
     }
 
     // MARK: 家庭名（1–12 字）

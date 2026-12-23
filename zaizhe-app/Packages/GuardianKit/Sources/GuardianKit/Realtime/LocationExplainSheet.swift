@@ -64,6 +64,7 @@ public struct LocationExplainSheet: View {
         }
         .padding(20)
         .background(GuardianTheme.card)
-        .presentationDetents([.medium])
+        // 高度贴合内容：标题 + 两行说明 + 两个按钮只有 ~250pt，medium 半屏下上下各空 ~120pt
+        .sheetFitContentHeight(estimatedHeight: 260)
     }
 }

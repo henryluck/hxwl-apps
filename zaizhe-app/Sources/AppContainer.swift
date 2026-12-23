@@ -422,6 +422,8 @@ final class AppContainer: ObservableObject {
         UITestSupport.resetStateIfNeeded()
         if UITestSupport.isActive {
             UITestSupport.installIfNeeded(spec: spec)
+            // 走查捷径要在桩后端 reset 之后预置「已入家庭」状态
+            UITestSupport.prepareOpenShortcutIfNeeded()
             // Task 25 装配提醒②：--ui-test 下批量队列发送通道换成不发网络的闭包
             //（ZhongtaiClient.init 会在 init 后经 Task 把 sender 换成真实通道——
             // boot 晚于该 Task 执行，此处赋值最终生效；否则 sender 每 15 秒空转并把事件退回队列）

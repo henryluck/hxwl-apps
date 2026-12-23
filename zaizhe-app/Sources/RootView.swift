@@ -24,6 +24,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Task 42：家人加入差分的基线（上次快照的成员 id 集合；onChange 每次回调后更新）
     @State private var previousMemberIds: [Int] = []
+    /// 弹层走查捷径只消费一次（--ui-test-open-sheet；见 onChange(of: bootState.stage)）
+    @State private var openShortcutConsumed = false
 
     init(container: AppContainer) {
         self.container = container
@@ -82,6 +84,11 @@ struct RootView: View {
                 // 时门控视图停在「地图服务未就绪」占位（R-iOS-42）。
                 AMapViews.releaseForFirstLaunchQueue()
             }
+            // 弹层样式走查捷径（仅 DEBUG + --ui-test）：`--ui-test-open-sheet <name>`
+            // 主流程就绪后自动弹指定路由级弹层，配合 simctl screenshot 走查高度/留白。
+            #if DEBUG
+            presentOpenShortcutSheetIfReady()
+            #endif
         }
         .onChange(of: container.bootState.permissionSequenceRequested) { requested in
             if requested {
@@ -109,6 +116,9 @@ struct RootView: View {
             // Task 37：会话状态变化 → 位置服务启停 + 两步授权推进（父母进入家庭成功触发
             // 第一步预说明）。同一视图链上多个 onChange(of: session.state) 合法且都会触发。
             container.locationCoordinator.onSessionChanged()
+            #if DEBUG
+            presentOpenShortcutSheetIfReady()   // 弹层走查捷径：会话就绪后再弹（见方法注释）
+            #endif
         }
         .onChange(of: session.state) { _ in
             // Task 42（R-rt-8）：会话状态变化（含变为已登录/已入家庭）→ 补报未上报的推送
@@ -137,7 +147,8 @@ struct RootView: View {
                         router.showSOSAlert(sosId: sosId, senderName: "家人")
                         Task { @MainActor in
                             if let item = try? await container.familyService.getSOS(sosId: sosId) {
-                                router.showSOSAlert(sosId: sosId, senderName: item.userName)
+                                router.showSOSAlert(sosId: sosId, senderName: item.userName,
+                                                    senderAvatarURL: container.familyService.avatarURL(item.userAvatarUrl))
                             }
                         }
                     case .banner:
@@ -236,9 +247,11 @@ struct RootView: View {
                     SOSDetailView(familyService: container.familyService,
                                   entitlement: container.entitlement,
                                   mapViews: container.mapViews,
+                                  mapService: container.mapService,
                                   router: router,
                                   sosId: sosId, incoming: incoming)
-                    .presentationDetents([.large])
+                    // 高度贴合内容：detent 由 SOSDetailView 内的 sheetFitContentHeight 声明；
+                    // 宿主级 detent 会覆盖内容内 detent（实测），故此处不再给
                 } else if case .sosPick(let rows) = router.presentedSheet {
                     // 「待响应求助」选择器（Task 41；多条待响应经 AppRouter 呈现，R-fam-17）。
                     // 选中一条 → 登记关闭后动作再关——详情弹窗由 onDismiss 消费后呈现，
@@ -249,7 +262,7 @@ struct RootView: View {
                                      router.performAfterDismiss(.sosDetail(sosId: sosId))
                                      router.dismissSheet()
                                  })
-                    .presentationDetents([.medium])
+                    // 高度贴合内容：detent 由 SOSPickSheet 内的 sheetFitContentHeight 声明
                 } else if case .statsInfo = router.presentedSheet {
                     StatsInfoSheet(onClose: { router.dismissSheet() })
                 } else if case .placeCard(let context) = router.presentedSheet {
@@ -291,7 +304,7 @@ struct RootView: View {
                         lifetimeProductID: container.spec.monetization?.lifetime_product_id ?? "",
                         onClose: { router.dismissSheet() },
                         onOpenFailed: { router.showToast("未能打开订阅管理，请稍后重试") })
-                        .presentationDetents([.medium])
+                        // 高度贴合内容：detent 由 SubscriptionManageSheet 内的 sheetFitContentHeight 声明
                 } else if case .feedback = router.presentedSheet {
                     FeedbackSheet(
                         model: FeedbackModel(
@@ -375,6 +388,7 @@ struct RootView: View {
             if let alert = router.sosAlert {
                 SOSAlertView(senderName: alert.senderName,
                              senderRole: nil,   // 推送不带角色；显示名足够（原型 sos-person 行的 role 为示例数据）
+                             senderAvatarURL: alert.senderAvatarURL,
                              onProcess: {
                                  router.dismissSOSAlert(reason: .handle)
                                  router.presentSOS(sosId: alert.sosId, incoming: true)
@@ -478,6 +492,7 @@ struct RootView: View {
                                          onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                                          onAddMemberTap: { flow.inviteTapped(origin: .homeButton) },
                                          memberName: session.snapshot?.me.displayName ?? "家人",
+                                         memberAvatarURL: container.familyService.avatarURL(session.snapshot?.me.avatarUrl ?? ""),
                                          onOpenSettings: { router.homePath.append(HomeRoute.familySettings) },
                                          onOpenProfile: { router.homePath.append(HomeRoute.profile) })
                         } else {
@@ -538,6 +553,7 @@ struct RootView: View {
                              onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                              onAddMemberTap: { flow.inviteTapped(origin: .homeButton) },
                              memberName: session.snapshot?.me.displayName ?? "家人",
+                             memberAvatarURL: container.familyService.avatarURL(session.snapshot?.me.avatarUrl ?? ""),
                              onOpenSettings: { router.homePath.append(HomeRoute.familySettings) })
                 // R-fam-23：底栏已改占位布局，76pt 避让补丁删除（R-fam-20 曾加）。
             } else {
@@ -609,12 +625,7 @@ struct RootView: View {
             ProfileView(session: container.session,
                         familyService: container.familyService,
                         entitlement: container.entitlement,
-                        account: container.accountService,
                         router: router,
-                        privacyURL: URL(string: container.spec.compliance?.privacy_url ?? "")
-                            ?? URL(fileURLWithPath: "/"),
-                        termsURL: URL(string: container.spec.compliance?.terms_url ?? "")
-                            ?? URL(fileURLWithPath: "/"),
                         onPaywall: { router.presentPaywall(source: .profileVip) },
                         onOpenLegal: { router.present(sheet: .legal($0)) })
         }
@@ -642,12 +653,7 @@ struct RootView: View {
             ProfileView(session: container.session,
                         familyService: container.familyService,
                         entitlement: container.entitlement,
-                        account: container.accountService,
                         router: router,
-                        privacyURL: URL(string: container.spec.compliance?.privacy_url ?? "")
-                            ?? URL(fileURLWithPath: "/"),
-                        termsURL: URL(string: container.spec.compliance?.terms_url ?? "")
-                            ?? URL(fileURLWithPath: "/"),
                         onPaywall: { router.presentPaywall(source: .profileVip) },
                         onOpenLegal: { router.present(sheet: .legal($0)) },
                         onOpenSettings: { router.homePath.append(HomeRoute.familySettings) })
@@ -704,6 +710,23 @@ struct RootView: View {
 
     /// App工厂 §8：不要用 @State 代替 @AppStorage（否则每次冷启都走引导）。
     @AppStorage("finishedOnboarding") private var finishedOnboarding = false
+
+    #if DEBUG
+    /// 弹层样式走查捷径（仅 DEBUG + --ui-test）：`--ui-test-open-sheet <name>` 在主流程
+    /// 且会话已入家庭（首页已切到已加入态）后自动弹指定路由级弹层，只弹一次。
+    /// 由 onChange(of: bootState.stage) 与 onChange(of: session.state) 两处调用——
+    /// stage 到 .main 时 dev-login 往往还没完成（session 还是 .unknown，弹层拉数据会失败），
+    /// 要等会话态落 .inFamily 再弹。配合 `simctl launch … && simctl io screenshot`
+    /// 走查弹层高度/留白（xcodebuild 的 test plan 在本机 Xcode 26.1 下读不到，
+    /// UI 测试跑不起来时的替代路径）。
+    private func presentOpenShortcutSheetIfReady() {
+        guard !openShortcutConsumed, let name = UITestSupport.openSheetName,
+              case .inFamily = session.state,
+              let sheet = UITestSupport.debugSheet(named: name) else { return }
+        openShortcutConsumed = true
+        router.present(sheet: sheet)
+    }
+    #endif
 }
 
 /// 轻提示条（纯白圆角；4 秒自动消失由 RootView 的 task 控制）。

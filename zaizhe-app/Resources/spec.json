@@ -19,7 +19,7 @@
   "integrations": {
     "zhongtai": {
       "prdId": "4115211",
-      "baseURL": "http://127.0.0.1:8000",
+      "baseURL": "https://znwxdh.gzhuanxiwl.com",
       "baseURLProd": "https://znwxdh.gzhuanxiwl.com",
       "aesKey": "BHEBEQd6Qz96aroF",
       "aesIv": "B3FaqODiH2GLRNhP",
