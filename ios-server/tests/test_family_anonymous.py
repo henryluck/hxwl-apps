@@ -40,7 +40,7 @@ def test_anonymous_session_creates_user_without_apple(family_app):
     row = _user_row(app, uid)
     assert row["apple_sub"] is None
     assert row["device_user_id"] == "dev-1"
-    assert row["display_name"] == "家人"
+    assert row["display_name"] == f"家人{uid}"   # 匿名建号默认「家人{id}」（12.23 row=10）
     r = call(client, "/api/v1/family/bootstrap", token=token)
     assert r.json()["ok"] is True
     assert r.json()["result"]["user"]["id"] == uid

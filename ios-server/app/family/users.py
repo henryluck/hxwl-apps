@@ -125,6 +125,10 @@ async def upsert_anonymous(db: Database, device_user_id: str, now: int) -> tuple
         if user is None:
             raise
         return user, False
+    # 测试反馈 12.23 row=10：匿名进来所有人称呼都是「家人」分不清——建号后按 id 回填
+    # 「家人{id}」（用户在设置里可随时改）。
+    name = f"{DEFAULT_DISPLAY_NAME}{user_id}"
+    await db.execute("UPDATE users SET display_name = ? WHERE id = ?", (name, user_id))
     return await get_user(db, user_id), True
 
 
