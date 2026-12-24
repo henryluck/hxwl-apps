@@ -53,10 +53,10 @@ public struct JoinedView: View {
 
                 HStack(spacing: -10) {
                     ForEach(snapshot?.members ?? [], id: \.userId) { member in
-                        MemberAvatar(name: member.displayName,
+                        MemberAvatar(name: member.displayTitle,
                                      role: FamilyRole(rawValue: member.role) ?? .child,
                                      diameter: 40, seed: member.userId,
-                                     avatarURL: model.familyService.avatarURL(member.avatarUrl))
+                                     avatarURL: model.familyService.avatarURL(member.avatarUrl), avatarId: member.avatarId, placeholderSlot: member.placeholderSlot ?? 0)
                     }
                 }
                 Text(JoinedCopy.memberCountNote(snapshot?.family.memberCount ?? 1))

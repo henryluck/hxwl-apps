@@ -49,8 +49,8 @@ public enum AppSheet {
     case subscriptionManage
     /// 客服反馈（表单提交 /api/v1/support/feedback）
     case feedback
-    /// 版本信息（版本号 / build / 协议入口）
-    case versionInfo
+    /// 关于在这儿吗（图标 / 应用名 / 安装版本 / 产品介绍；V4.12.2）
+    case about
 }
 
 /// 家庭流程页（未加入家庭阶段的主内容；Task 33 增 `joined`）。
@@ -100,6 +100,9 @@ public final class AppRouter: ObservableObject {
     @Published public var pendingJoinFamilyName: String?
     /// 订阅续接 finishJoin(role:code:) 的落地角色（加入版式页观察到非 nil 即自动续接加入）
     @Published public var pendingAutoJoinRole: FamilyRole?
+    /// 订阅门续接时暂存的头像分类（V4.12.2）：加入版式选卡后订阅门打开前保存，
+    /// 续接 join 时取出；流程退出时清空。
+    @Published public var pendingAutoJoinGroup: RolePickerCopy.AvatarGroup?
     /// join 结果提示的暂存（Task 33 修复轮 M-4）：`perform` 的 `.finishJoin` 分支不再立即
     /// 弹「订阅成功，已加入家庭」——购买成功 ≠ 加入成功，join 失败（9026 等）时先弹成功
     /// 文案再弹错误 toast 是矛盾的。文案仍由 `PaywallContinuation` 给出（R-iOS-24：路由是
@@ -193,6 +196,27 @@ public final class AppRouter: ObservableObject {
         notice = NoticeContext(title: title, message: message, seq: noticeSeq)
     }
 
+    /// V4.12.2 通知分级：普通互动的**底栏**轻提示（P2：问候 / 报平安 / 回复 / 到离家 /
+    /// 新成员）。与顶部横幅 `notice`（P1 重要事件）区分；4 秒自动消失（RootView 渲染）。
+    @Published public var interactionToast: NoticeContext?
+
+    /// 底栏轻提示入口（V4.12.2 通知矩阵 P2 级；推送前台呈现）
+    public func showInteractionToast(title: String, message: String) {
+        noticeSeq += 1
+        interactionToast = NoticeContext(title: title, message: message, seq: noticeSeq)
+    }
+
+    /// 点通知直达原事件的待打开消息 ID（V4.12.2：M01–M06 点开原问候 → 回复弹层）。
+    /// 首页/动态页观察到非 nil 即拉取该消息并打开回复弹层，随后清空。
+    @Published public var pendingOpenMessageId: Int?
+
+    /// SOS 状态变更信号（测试反馈 12.22 表 row=24）：响应 / 解决后递增，首页与动态页
+    /// 观察到变化立即刷新 feed（待响应横幅与卡片状态即时翻转，不等 15 秒轮询）。
+    @Published public private(set) var sosStateVersion: Int = 0
+
+    /// 通知首页 / 动态页：SOS 状态已变更，请立即刷新
+    public func notifySOSStateChanged() { sosStateVersion += 1 }
+
     // MARK: - SOS 全屏警示层与续接（Task 41；R-rt-7 / R-rt-11）
 
     /// 前台 SOS 全屏警示层上下文（sosId + 推送 alert 里的发起人名；Task 42 的前台呈现填充）
@@ -204,10 +228,16 @@ public final class AppRouter: ObservableObject {
         public let senderName: String
         /// 发起人头像绝对 URL（sos/get 查到后覆盖；推送阶段为 nil 用默认插画）
         public let senderAvatarURL: URL?
-        public init(sosId: Int, senderName: String, senderAvatarURL: URL? = nil) {
+        /// 发起人系统头像（V4.12.2）：avatarId / 文字占位序号（sos/get 查到后覆盖）
+        public let senderAvatarId: String?
+        public let senderPlaceholderSlot: Int
+        public init(sosId: Int, senderName: String, senderAvatarURL: URL? = nil,
+                    senderAvatarId: String? = nil, senderPlaceholderSlot: Int = 0) {
             self.sosId = sosId
             self.senderName = senderName
             self.senderAvatarURL = senderAvatarURL
+            self.senderAvatarId = senderAvatarId
+            self.senderPlaceholderSlot = senderPlaceholderSlot
         }
     }
 
@@ -232,10 +262,12 @@ public final class AppRouter: ObservableObject {
 
     /// 前台 SOS 推送呈现（Task 42）/警示层重开入口：紧急层优先，先清在屏 sheet
     ///（与 presentPaywall 同款——sheet 的关闭动画期间本层 binding 不放行，无并发呈现）
-    public func showSOSAlert(sosId: Int, senderName: String, senderAvatarURL: URL? = nil) {
+    public func showSOSAlert(sosId: Int, senderName: String, senderAvatarURL: URL? = nil,
+                             senderAvatarId: String? = nil, senderPlaceholderSlot: Int = 0) {
         if presentedSheet != nil { presentedSheet = nil }
         sosAlert = SOSAlertContext(sosId: sosId, senderName: senderName,
-                                   senderAvatarURL: senderAvatarURL)
+                                   senderAvatarURL: senderAvatarURL, senderAvatarId: senderAvatarId,
+                                   senderPlaceholderSlot: senderPlaceholderSlot)
     }
 
     /// 关闭警示层。reason == .call 时把当前上下文暂存为「拨号后回警示层」的待登记；
@@ -266,7 +298,7 @@ public final class AppRouter: ObservableObject {
         case dial(memberName: String, phone: String, style: DialCopyStyle)
         /// 「待响应求助」选择器选中一条 → SOS 详情弹窗
         case sosDetail(sosId: Int)
-        /// 版本信息弹层协议行 → App 内协议页（收尾 Task 43 R-wrap-10，VersionInfoSheet 登记）
+        /// 协议页呈现延后登记（历史来源：收尾 Task 43 R-wrap-10；V4.12.2 起关于页不再放协议入口）
         case legal(LegalKind)
     }
 

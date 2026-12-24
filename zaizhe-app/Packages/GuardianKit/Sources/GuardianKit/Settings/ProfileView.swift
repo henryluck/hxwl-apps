@@ -66,11 +66,10 @@ public struct ProfileView: View {
                     ServiceRow(symbol: "ellipsis.bubble", title: "客服反馈", detail: nil) {
                         router.present(sheet: .feedback)
                     },
-                    ServiceRow(symbol: "info.circle", title: "版本信息",
-                               // 版本展示带 v 前缀（原型 v4-ver-tag「v1.0.0」）
-                               detail: "v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString")
-                                   as? String ?? "1.0.0")) {
-                        router.present(sheet: .versionInfo)
+                    // V4.12.2 03：入口改名「关于在这儿吗」，版本行「版本 x.y.z」（异常显示「版本暂不可用」）
+                    ServiceRow(symbol: "info.circle", title: "关于在这儿吗",
+                               detail: AboutSheet.versionLine) {
+                        router.present(sheet: .about)
                     },
                 ])
                 deleteEntry
@@ -107,12 +106,13 @@ public struct ProfileView: View {
     /// 个人名片（原型 v4-prof-hero：头像 + 称呼 + 角色徽 + 电话 + 家庭徽）
     private var heroCard: some View {
         HStack(spacing: 14) {
-            MemberAvatar(name: familyService.snapshot?.me.displayName ?? "家人", role: myRole,
+            MemberAvatar(name: familyService.snapshot?.me.displayTitle ?? "家人", role: myRole,
                          diameter: 54, seed: familyService.snapshot?.me.id,
-                         avatarURL: familyService.avatarURL(familyService.snapshot?.me.avatarUrl ?? ""))
+                         avatarURL: familyService.avatarURL(familyService.snapshot?.me.avatarUrl ?? ""),
+                         avatarId: familyService.snapshot?.me.avatarId, placeholderSlot: familyService.snapshot?.me.placeholderSlot ?? 0)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
-                    Text(familyService.snapshot?.me.displayName ?? "家人")
+                    Text(familyService.snapshot?.me.displayTitle ?? "家人")
                         .font(.system(size: 18, weight: .medium))
                         .foregroundColor(GuardianTheme.textPrimary)
                         .accessibilityIdentifier("profile.name")

@@ -35,9 +35,10 @@ async def test_triggers_once_per_home_stay_and_sends_care(db):
     assert await inactivity.check_family(db, fid, now, notify) == [parent]
     first, second = calls[0][1], calls[1][1]
     assert (first["roles"], first["exclude"], first["title"], first["body"]) == (
-        ("child",), (parent,), "久未出门提醒", "妈妈近 8 小时未记录到外出")
+        ("child",), (parent,), "久未出门提醒", "家人较长时间未记录到外出，建议联系了解近况。")
     assert (second["only"], second["title"], second["body"]) == (
-        (parent,), "收到家人问候", "小明：下楼散散步吧")
+        (parent,), "收到一份关心", "家人想了解你的近况，方便时回复一下吧。")
+    assert (first["data"]["code"], second["data"]["code"]) == ("L05", "M05")
     events = await db.all("SELECT * FROM events WHERE type = 'inactivity'")
     payload = json.loads(events[0]["payload"])
     assert (events[0]["actor_id"], events[0]["subject_id"], payload["hours"]) == (0, parent, 8)

@@ -2,22 +2,22 @@ import Foundation
 
 // MARK: - 问候 / 报平安快捷语与回复资格（Task 40）
 
-/// 快捷语。问候按 spec §4.4 = child.html 首页清单；报平安的目标映射按原型 `family.html`
-/// 的 `quick()` 逐字（R-rt-3：spec §4.4 把两组尾句的目标写反了，以原型为准——
-/// 目标为父母以「记得吃药」收尾、目标为子女以「早点休息」收尾）。
+/// 快捷语（V4.12.2 起与交互字典对齐：每条快捷语都能在服务端 reply_templates 里找到
+/// 同方向模板，这样收件人回复时拿到的是贴合原意的 3 条候选，而不是 U01 兜底）。
+///
+/// 问候按 spec §4.4 = child.html 首页清单；报平安的目标映射按原型 `family.html`
+/// 的 `quick()` 逐字（R-rt-3：spec §4.4 把两组尾句的目标写反了，以原型为准）。
+/// 报平安尾句原为「天凉注意添衣 / 早点休息 / 记得吃药」——这些在字典里是父母→父母的
+/// **问候**（K 系列），不是报平安；V4.12.2 改为 P 系列模板句，保证回复候选贴合原意。
 public enum MessageQuickWords {
-    /// 子女 → 父母（问候；原型 child.html parent-suggestions）
+    /// 子女 → 父母（问候；G10 吃过啦 / G02 注意保暖 / G03 记得吃药）
     public static let greetToParent = ["吃过啦", "注意保暖", "记得吃药"]
-    /// 子女 → 其他子女（问候；原型 child.html sibling-suggestions）
+    /// 子女 → 其他子女（问候；B01/B02/B03）
     public static let greetToChild = ["在忙吗", "爸妈今天挺好", "晚上通电话"]
-    /// 父母 → 子女（报平安；原型 quick() 目标为子女的六个词）
-    public static let peaceToChild = ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "天凉注意添衣", "早点休息"]
-    /// 父母 → 另一位父母（报平安；原型 quick() 目标为父母的六个词）
-    public static let peaceToParent = ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "记得吃药", "天凉注意添衣"]
-    /// 回复报平安（spec §4.4）
-    public static let replyPeace = ["收到啦", "那就好", "晚上通电话"]
-    /// 回复问候（spec §4.4）
-    public static let replyGreet = ["现在方便", "晚点联系", "晚上通电话"]
+    /// 父母 → 子女（报平安；P01–P04 本次覆盖 + P05/P06 按需扩展）
+    public static let peaceToChild = ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "在家休息呢", "准备睡觉了"]
+    /// 父母 → 另一位父母（报平安；同上——字典里报平安不区分目标角色）
+    public static let peaceToParent = ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "在家休息呢", "准备睡觉了"]
 
     /// 按目标角色取问候快捷语
     public static func greetWords(targetRole: FamilyRole) -> [String] {

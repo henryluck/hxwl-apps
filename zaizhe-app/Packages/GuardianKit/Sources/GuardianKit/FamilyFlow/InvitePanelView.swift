@@ -61,7 +61,7 @@ public struct InvitePanelView: View {
             } else {
                 codeCard
                 Button {
-                    shareItems = [InviteCopy.shareMessage(code)]
+                    shareItems = InviteCopy.shareItems(code: code)
                 } label: {
                     Text(InviteCopy.panelShareCodeButton)
                 }
@@ -80,7 +80,9 @@ public struct InvitePanelView: View {
         .padding(.horizontal, 22)
         .padding(.top, 20)
         .padding(.bottom, 24)
-        .presentationDetents([.medium])
+        // 测试反馈（12.22 表 row=6-2）：此前 `.medium` 固定半屏，内容只占上半 → 上下大片空白。
+        // 改贴合内容高度（sheetFitContentHeight 量内容高定 detent）。
+        .sheetFitContentHeight(estimatedHeight: 320)
         .background(GuardianTheme.card)
         .sheet(item: $qrDialog) { payload in
             InviteQRDialog(qrImage: payload.image, code: code, router: router,

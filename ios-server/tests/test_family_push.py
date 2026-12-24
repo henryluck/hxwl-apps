@@ -35,7 +35,10 @@ def _setup(client, app):
     for sub, name, role in (("mom", "妈妈", "parent"), ("rain", "小雨", "child")):
         token, uid = sign_in(client, app, sub=sub, name={"givenName": name})
         grant(client, token)
-        call(client, "/api/v1/family/join", {"code": code, "role": role}, token=token)
+        r = call(client, "/api/v1/family/join", {"code": code, "role": role}, token=token).json()["result"]
+        call(client, "/api/v1/family/members/me/nickname", {"nickname": name,
+                                                            "expectedRevision": r["me"]["nicknameRevision"]},
+             token=token)  # V4.12.2：入家时系统分配昵称，这里改回固定名便于断言
         call(client, "/api/v1/device/register", {"pushToken": f"tok-{sub}", "pushEnv": "sandbox"},
              token=token, adhead={**ADHEAD, "deviceId": f"dev-{sub}"})
         others[sub] = (token, uid)
@@ -46,28 +49,34 @@ def test_push_on_join_messages_and_sos(family_app):
     client, app = family_app
     fake, (owner_token, owner_id), others = _setup(client, app)
     mom_token, mom_id = others["mom"]
-    joins = [s for s in fake.sent if s[1] == "家庭成员加入"]
+    joins = [s for s in fake.sent if s[1] == "新家人加入"]
     assert [(s[0], s[2], s[3]) for s in joins] == [
-        ("tok-owner", "妈妈加入了你创建的家庭", {"type": "family"}),
-        ("tok-owner", "小雨加入了你创建的家庭", {"type": "family"})]
+        ("tok-owner", "有新成员加入了你创建的家庭。", {"type": "family", "code": "F02"})] * 2
     fake.sent.clear()
-    # 问候 → 收件人；回复 → 发送人；报平安 → 收件人
+    # 问候 → 收件人；回复 → 发送人；报平安 → 收件人（系统通知只用通用文案：不带昵称与原文）
     r = call(client, "/api/v1/message/send", {"toUserId": mom_id, "text": "记得吃药"},
              token=owner_token).json()["result"]
-    assert fake.sent == [("tok-mom", "收到家人问候", "小明：记得吃药",
-                          {"type": "message", "messageId": r["id"]}, "active")]
+    assert fake.sent == [("tok-mom", "收到家人的问候", "家人给你发来了一条问候，点此查看并回复。",
+                          {"type": "message", "messageId": r["id"], "code": "M01"}, "active")]
     call(client, "/api/v1/message/reply", {"messageId": r["id"], "text": "吃过啦"}, token=mom_token)
-    assert fake.sent[-1][:3] == ("tok-owner", "家人回复了你", "妈妈：吃过啦")
+    assert fake.sent[-1][:3] == ("tok-owner", "家人回复了你", "你发送的问候收到了回复。")
+    assert fake.sent[-1][3]["code"] == "M02"
     call(client, "/api/v1/message/send", {"toUserId": owner_id, "text": "今天挺好的"}, token=mom_token)
-    assert fake.sent[-1][:3] == ("tok-owner", "收到报平安", "妈妈：今天挺好的")
+    assert fake.sent[-1][:3] == ("tok-owner", "家人报平安啦", "收到家人的一条报平安消息。")
+    assert fake.sent[-1][3]["code"] == "M03"
     # SOS：其他成员都收到（time-sensitive）；响应后发起人收到
     sos_id = call(client, "/api/v1/sos/send", {}, token=mom_token).json()["result"]["id"]
-    sos_pushes = [x for x in fake.sent if x[1] == "收到 SOS 求助"]
+    sos_pushes = [x for x in fake.sent if x[1] == "SOS 紧急求助"]
     assert sorted(x[0] for x in sos_pushes) == ["tok-owner", "tok-rain"]
-    assert sos_pushes[0][2:] == ("妈妈发起了紧急求助，请及时联系", {"type": "sos", "sosId": sos_id},
-                                 "time-sensitive")
+    assert sos_pushes[0][2:] == ("家人发起了紧急求助，请立即查看并联系。",
+                                 {"type": "sos", "sosId": sos_id, "code": "S05"}, "time-sensitive")
     call(client, "/api/v1/sos/respond", {"sosId": sos_id}, token=owner_token)
-    assert fake.sent[-1][:3] == ("tok-mom", "家人已响应你的求助", "小明已响应你的 SOS 求助")
+    respond_pushes = {x[0]: x for x in fake.sent if x[3].get("sosId") == sos_id and x[1] != "SOS 紧急求助"}
+    assert (respond_pushes["tok-mom"][1], respond_pushes["tok-mom"][2], respond_pushes["tok-mom"][3]["code"]) == (
+        "求助已有人响应", "家人已响应你的求助。", "S08")
+    # 其余子女（小雨）收到 S09
+    assert (respond_pushes["tok-rain"][1], respond_pushes["tok-rain"][2], respond_pushes["tok-rain"][3]["code"]) == (
+        "SOS 求助状态更新", "已有其他家人响应此次求助。", "S09")
 
 
 def test_push_on_place_changes(family_app):
@@ -82,13 +91,15 @@ def test_push_on_place_changes(family_app):
     call(client, "/api/v1/location/report", {"points": [{**inside, "ts": now + 20_000},
                                                         {**inside, "lat": 31.2330, "ts": now + 30_000}]},
          token=mom_token)
-    assert sorted((x[0], x[2]) for x in fake.sent) == [("tok-owner", "妈妈已离开 家"),
-                                                       ("tok-rain", "妈妈已离开 家")]
+    assert sorted((x[0], x[1], x[2]) for x in fake.sent) == [
+        ("tok-owner", "家人已离家", "收到新的离家提醒。"), ("tok-rain", "家人已离家", "收到新的离家提醒。")]
+    assert {x[3]["code"] for x in fake.sent} == {"L02"}
     back = {"lat": 31.2301, "lng": 121.47, "acc": 5, "ts": now + 40_000}
     call(client, "/api/v1/location/report", {"points": [back, {**back, "ts": now + 50_000}]},
          token=mom_token)
-    assert sorted((x[0], x[2]) for x in fake.sent[2:]) == [("tok-owner", "妈妈已回到 家"),
-                                                           ("tok-rain", "妈妈已回到 家")]
+    assert sorted((x[0], x[1], x[2]) for x in fake.sent[2:]) == [
+        ("tok-owner", "家人已到家", "收到新的到家提醒。"), ("tok-rain", "家人已到家", "收到新的到家提醒。")]
+    assert {x[3]["code"] for x in fake.sent[2:]} == {"L01"}
 
 
 async def test_push_on_inactivity(db):
@@ -104,8 +115,10 @@ async def test_push_on_inactivity(db):
         {"lat": 31.2301, "lng": 121.47, "acc": 5, "ts": t0 + 40 * 60_000 + i * h} for i in range(9)]}, now)
     fake = FakeAPNs()
     await inactivity.check_family(db, fid, now, notify.dispatcher(SimpleNamespace(family_db=db, apns=fake)))
-    assert [s[:3] for s in fake.sent] == [("tok-d-owner", "久未出门提醒", "妈妈近 8 小时未记录到外出"),
-                                          ("tok-d-parent", "收到家人问候", "小明：下楼散散步吧")]
+    assert [s[:3] for s in fake.sent] == [
+        ("tok-d-owner", "久未出门提醒", "家人较长时间未记录到外出，建议联系了解近况。"),
+        ("tok-d-parent", "收到一份关心", "家人想了解你的近况，方便时回复一下吧。")]
+    assert [s[3]["code"] for s in fake.sent] == ["L05", "M05"]
 
 
 async def test_push_never_raises(db):

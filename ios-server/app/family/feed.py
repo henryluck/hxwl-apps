@@ -28,14 +28,19 @@ def _in(values: list, params: list) -> str:
 
 async def _rows(db: Database, family_id: int, since: int, kinds: Optional[list],
                 subject_id: Optional[int]) -> list:
-    """三类来源合成统一的条目行。kinds / subject_id 为空表示不过滤。"""
+    """三类来源合成统一的条目行。kinds / subject_id 为空表示不过滤。
+
+    显示名统一取家庭昵称 members.nickname（V4.12.2；老数据回落 users.display_name）。
+    """
     kinds = [k for k in (kinds or KINDS) if k in KINDS]
     rows = []
     if "place" in kinds or "inactivity" in kinds:
         params = [family_id, since]
         sql = ("SELECT 'evt' AS src, e.id, e.type AS kind, e.subject_id AS who_id, "
-               "u.display_name AS who_name, u.avatar_key AS who_avatar_key, e.payload, e.created_at AS at, e.created_at AS updated "
+               "COALESCE(NULLIF(sm.nickname, ''), u.display_name) AS who_name, u.avatar_key AS who_avatar_key, sm.avatar_id AS who_avatar_id, sm.placeholder_slot AS who_slot, "
+               "e.payload, e.created_at AS at, e.created_at AS updated "
                "FROM events e JOIN users u ON u.id = e.subject_id "
+               "LEFT JOIN members sm ON sm.user_id = e.subject_id AND sm.family_id = e.family_id "
                "WHERE e.family_id = ? AND e.created_at >= ? AND e.type IN "
                + _in([k for k in kinds if k in ("place", "inactivity")], params))
         if subject_id is not None:
@@ -44,12 +49,16 @@ async def _rows(db: Database, family_id: int, since: int, kinds: Optional[list],
         rows += await db.all(sql, params)
     if "greet" in kinds or "peace" in kinds:
         params = [family_id, since]
-        sql = ("SELECT 'msg' AS src, m.id, m.kind, m.sender_id AS who_id, su.display_name AS who_name, su.avatar_key AS who_avatar_key, "
-               "m.recipient_id AS to_id, ru.display_name AS to_name, m.body, m.reply_body, m.replied_at, "
+        sql = ("SELECT 'msg' AS src, m.id, m.kind, m.sender_id AS who_id, "
+               "COALESCE(NULLIF(ss.nickname, ''), su.display_name) AS who_name, su.avatar_key AS who_avatar_key, ss.avatar_id AS who_avatar_id, ss.placeholder_slot AS who_slot, "
+               "m.recipient_id AS to_id, COALESCE(NULLIF(rs.nickname, ''), ru.display_name) AS to_name, "
+               "m.body, m.reply_body, m.replied_at, m.template_id, m.reply_option_id, "
                "m.created_at AS at, CASE WHEN m.replied_at > m.created_at THEN m.replied_at "
                "ELSE m.created_at END AS updated "
                "FROM messages m JOIN users su ON su.id = m.sender_id "
+               "LEFT JOIN members ss ON ss.user_id = m.sender_id AND ss.family_id = m.family_id "
                "LEFT JOIN users ru ON ru.id = m.recipient_id "
+               "LEFT JOIN members rs ON rs.user_id = m.recipient_id AND rs.family_id = m.family_id "
                "WHERE m.family_id = ? AND m.created_at >= ? AND m.origin = 'manual' AND m.kind IN "
                + _in([k for k in kinds if k in ("greet", "peace")], params))
         if subject_id is not None:
@@ -59,11 +68,14 @@ async def _rows(db: Database, family_id: int, since: int, kinds: Optional[list],
     if "sos" in kinds:
         params = [family_id, since]
         sql = ("SELECT 'sos' AS src, s.id, 'sos' AS kind, s.user_id AS who_id, "
-               "su.display_name AS who_name, su.avatar_key AS who_avatar_key, s.lat, s.state, s.responder_id, "
-               "ru.display_name AS responder_name, s.created_at AS at, "
+               "COALESCE(NULLIF(ss.nickname, ''), su.display_name) AS who_name, su.avatar_key AS who_avatar_key, ss.avatar_id AS who_avatar_id, ss.placeholder_slot AS who_slot, "
+               "s.lat, s.state, s.responder_id, "
+               "COALESCE(NULLIF(rr.nickname, ''), ru.display_name) AS responder_name, s.created_at AS at, "
                "CASE WHEN s.responded_at > 0 THEN s.responded_at ELSE s.created_at END AS updated "
                "FROM sos s JOIN users su ON su.id = s.user_id "
+               "LEFT JOIN members ss ON ss.user_id = s.user_id AND ss.family_id = s.family_id "
                "LEFT JOIN users ru ON ru.id = s.responder_id "
+               "LEFT JOIN members rr ON rr.user_id = s.responder_id AND rr.family_id = s.family_id "
                "WHERE s.family_id = ? AND s.created_at >= ?")
         if subject_id is not None:
             sql += " AND s.user_id = ?"
@@ -104,7 +116,9 @@ def compose(row: dict, viewer_id: int, care: Optional[dict] = None) -> dict:
     item = {"id": f"{row['src']}-{row['id']}", "refId": row["id"], "kind": kind, "at": row["at"],
             "updatedAt": row["updated"], "whoId": row["who_id"], "whoName": row["who_name"],
             "isSelf": row["who_id"] == viewer_id, "text": "", "state": "",
-            "whoAvatarUrl": users.avatar_url({"avatar_key": row.get("who_avatar_key")})}
+            "whoAvatarUrl": users.avatar_url({"avatar_key": row.get("who_avatar_key")}),
+            "whoAvatarId": row.get("who_avatar_id") or None,
+            "whoPlaceholderSlot": row.get("who_slot") or 0}
     if kind == "place":
         p = json.loads(row["payload"])
         item.update(text=who + place_verb(p["action"], p["isHome"]) + (p["placeName"] or "常用地点"),
@@ -113,21 +127,23 @@ def compose(row: dict, viewer_id: int, care: Optional[dict] = None) -> dict:
     elif kind == "peace":
         to = row["to_name"] or "家人"
         item.update(messageId=row["id"], body=row["body"], replied=bool(row["reply_body"]),
+                    templateId=row.get("template_id") or "",
                     canReply=row["to_id"] == viewer_id and not row["reply_body"])
         item["text"] = (f"向{to}报平安：{row['body']}" if row["who_id"] == viewer_id
                         else f"{who}发来报平安：{row['body']}")
         if row["reply_body"]:
             if row["to_id"] == viewer_id:
-                item["state"] = "已回复：" + row["reply_body"]
+                item["state"] = "你回复：" + row["reply_body"]
             elif row["who_id"] == viewer_id:
                 item["state"] = f"{to}回复：" + row["reply_body"]
             else:
                 item["state"] = f"{to}回复了{who}：" + row["reply_body"]
         else:
-            item["state"] = "等待回复" if row["to_id"] == viewer_id else ""
+            item["state"] = "待你回复" if row["to_id"] == viewer_id else "等待回复"
     elif kind == "greet":
         to = row["to_name"] or "家人"
         item.update(messageId=row["id"], body=row["body"], replied=bool(row["reply_body"]),
+                    templateId=row.get("template_id") or "",
                     canReply=row["to_id"] == viewer_id and not row["reply_body"])
         if row["who_id"] == viewer_id:
             item["text"] = f"向{to}发了问候：{row['body']}"
@@ -136,26 +152,29 @@ def compose(row: dict, viewer_id: int, care: Optional[dict] = None) -> dict:
         else:
             item["text"] = f"{who}向{to}发了问候：{row['body']}"
         if row["reply_body"]:
-            # 回复人永远是收件人（/message/reply 仅收件人可回）：查看者是收件人 →「已回复：」；
-            # 查看者是发件人 →「{收件人}回复：」；第三方 →「{收件人}回复了{发件人}」（测试反馈 12.23 row=19）
+            # 回复人永远是收件人（/message/reply 仅收件人可回）：查看者是收件人 →「你回复：」；
+            # 查看者是发件人 →「{收件人}回复：」；第三方 →「{收件人}回复了{发件人}」
             if row["to_id"] == viewer_id:
-                item["state"] = "已回复：" + row["reply_body"]
+                item["state"] = "你回复：" + row["reply_body"]
             elif row["who_id"] == viewer_id:
                 item["state"] = f"{to}回复：" + row["reply_body"]
             else:
                 item["state"] = f"{to}回复了{who}：" + row["reply_body"]
         else:
-            item["state"] = "等待回复"
+            item["state"] = "待你回复" if row["to_id"] == viewer_id else "等待回复"
     elif kind == "inactivity":
         p = json.loads(row["payload"])
         item.update(text=f"{who}近 {p['hours']} 小时未记录到外出", hours=p["hours"],
                     state="久未出门提醒")
         if care:
             item["careMessageId"], item["careBody"] = care["id"], care["body"]
+            item["careReplied"] = bool(care["reply_body"])
+            item["canReplyCare"] = not care["reply_body"] and care["recipient_id"] == viewer_id
             if care["reply_body"]:
-                item["state"] = who + f"回复了「{care['reply_body']}」"
+                item["state"] = "你回复了「" + care["reply_body"] + "」" if care["recipient_id"] == viewer_id \
+                    else who + f"回复了「{care['reply_body']}」"
             else:
-                item["state"] = "已自动发送关怀消息 · 等待回复"
+                item["state"] = "家庭关怀已自动发送 · 等待回复"
     else:  # sos
         item.update(sosId=row["id"], sosState=row["state"], hasLocation=row["lat"] is not None,
                     text=f"{who}发起了 SOS 求助",
@@ -194,11 +213,14 @@ async def _pending_sos_items(db: Database, user_id: int, m: dict) -> list:
     """待响应的 SOS（任意日期），时间倒序：单独查询，首页不必回看 90 天。"""
     rows = await db.all(
         "SELECT 'sos' AS src, s.id, 'sos' AS kind, s.user_id AS who_id, "
-        "su.display_name AS who_name, su.avatar_key AS who_avatar_key, s.lat, s.state, s.responder_id, "
-        "ru.display_name AS responder_name, s.created_at AS at, "
+        "COALESCE(NULLIF(ss.nickname, ''), su.display_name) AS who_name, su.avatar_key AS who_avatar_key, "
+        "s.lat, s.state, s.responder_id, "
+        "COALESCE(NULLIF(rr.nickname, ''), ru.display_name) AS responder_name, s.created_at AS at, "
         "CASE WHEN s.responded_at > 0 THEN s.responded_at ELSE s.created_at END AS updated "
         "FROM sos s JOIN users su ON su.id = s.user_id "
+        "LEFT JOIN members ss ON ss.user_id = s.user_id AND ss.family_id = s.family_id "
         "LEFT JOIN users ru ON ru.id = s.responder_id "
+        "LEFT JOIN members rr ON rr.user_id = s.responder_id AND rr.family_id = s.family_id "
         "WHERE s.family_id = ? AND s.state = 'pending'", (m["family_id"],))
     return [compose(r, user_id) for r in _sorted(rows)]
 

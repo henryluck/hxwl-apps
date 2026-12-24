@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 from app.errors import (CODE_ALREADY_IN_FAMILY, CODE_BUSINESS_INVALID, CODE_FAMILY_FULL,
                         CODE_FORBIDDEN, CODE_INVITE_CODE_INVALID, FamilyError)
-from app.family import entitlement
+from app.family import entitlement, profile_rules
 from app.family.db import Database
 from app.family.invite import CODE_RE, generate_invite_code
 from app.family.users import get_user, public as public_user
@@ -16,6 +16,7 @@ ALLOWED_RADII = (100, 200, 300, 500)
 ALLOWED_INACTIVITY_HOURS = (8, 12, 24, 36)
 DEFAULT_FAMILY_NAME = "我的家庭"
 DEFAULT_HOME_RADIUS_M = 200
+LEGACY_NAME = "家人"  # 匿名建号时的账号占位称呼（不是家庭昵称）
 
 
 async def get_family(db: Database, family_id: int) -> Optional[dict]:
@@ -33,6 +34,38 @@ async def get_membership(db: Database, user_id: int) -> Optional[dict]:
         """SELECT m.user_id, m.family_id, m.role, m.joined_at, f.owner_user_id
            FROM members m JOIN families f ON f.id = m.family_id
            WHERE m.user_id = ?""", (user_id,))
+
+
+async def _active_members(db: Database, family_id: int) -> list:
+    """当前家庭有效成员的资料行（昵称/头像占用判定用）。"""
+    return await db.all(
+        "SELECT user_id, role, nickname, nickname_key, avatar_id, placeholder_slot FROM members "
+        "WHERE family_id = ?", (family_id,))
+
+
+async def assign_profile(db: Database, family_id: int, user_id: int, role: str, group: Any,
+                         now: int, rng=None) -> dict:
+    """为新成员分配家庭昵称与系统头像（建家/入家事务内调用）。
+
+    昵称按 user-code-v1 生成、家庭内去重；头像按可信 group 在同类池随机、家庭内避重；
+    分类缺失或同类耗尽走文字占位（不阻塞入家）。两者相互独立。
+    """
+    active = await _active_members(db, family_id)
+    taken_names = {m["nickname_key"] for m in active if m["nickname_key"]}
+    name = profile_rules.next_name(taken_names, rng)
+    taken_avatars = {m["avatar_id"] for m in active if m["avatar_id"]}
+    avatar = profile_rules.pick_avatar_with_fallback(
+        profile_rules.map_group(role, group if isinstance(group, str) else None),
+        taken_avatars, active, rng)
+    await db.execute(
+        """INSERT INTO members (family_id, user_id, role, joined_at, nickname, nickname_key,
+                                 nickname_source, nickname_rule_version, nickname_revision,
+                                 avatar_group, avatar_id, avatar_source, placeholder_slot)
+           VALUES (?, ?, ?, ?, ?, ?, 'generated', ?, 1, ?, ?, ?, ?)""",
+        (family_id, user_id, role, now, name["nickname"], name["nicknameKey"],
+         profile_rules.NICKNAME_RULE_VERSION, avatar["avatarGroup"] or "", avatar["avatarId"] or "",
+         avatar["avatarSource"], avatar.get("placeholderSlot") or 0))
+    return {"nickname": name["nickname"], **avatar}
 
 
 async def add_log(db: Database, family_id: int, title: str, detail: str, now: int) -> None:
@@ -58,9 +91,16 @@ async def list_log(db: Database, family_id: int, before: int = 0, limit: int = 5
 
 
 async def list_members(db: Database, family_id: int, viewer_id: int, owner_user_id: int) -> list:
-    """成员列表（父母成员带最新位置）；按加入顺序。"""
+    """成员列表（父母成员带最新位置）；按加入顺序。
+
+    每个成员带：家庭昵称 nickname（V4.12.2：系统生成或本人手改，家庭内唯一；老数据迁移前
+    回落 displayName）、系统头像 avatarId（素材池 ID，客户端按 imageset 名加载；自选照片
+    仍走 avatarUrl）、avatarSource（catalog/placeholder）与 placeholderSlot。
+    """
     rows = await db.all(
         """SELECT u.id AS user_id, u.display_name, u.phone, u.avatar_key, m.role, m.joined_at,
+                  m.nickname, m.nickname_source, m.nickname_revision,
+                  m.avatar_group, m.avatar_id, m.avatar_source, m.placeholder_slot,
                   l.lat, l.lng, l.accuracy, l.ts AS loc_ts, l.inside_place_ids
            FROM members m
            JOIN users u ON u.id = m.user_id
@@ -75,6 +115,11 @@ async def list_members(db: Database, family_id: int, viewer_id: int, owner_user_
                       "insidePlaceIds": json.loads(r["inside_place_ids"] or "[]")}
         out.append({"userId": r["user_id"], "displayName": r["display_name"], "phone": r["phone"],
                     "avatarUrl": users.avatar_url(r),
+                    "nickname": r["nickname"] or r["display_name"],
+                    "nicknameRevision": r["nickname_revision"],
+                    "avatarId": r["avatar_id"] or None, "avatarGroup": r["avatar_group"] or "",
+                    "avatarSource": r["avatar_source"] or "",
+                    "placeholderSlot": r["placeholder_slot"] or 0,
                     "role": r["role"], "joinedAt": r["joined_at"],
                     "isOwner": r["user_id"] == owner_user_id, "isSelf": r["user_id"] == viewer_id,
                     "latest": latest})
@@ -90,16 +135,26 @@ async def list_places(db: Database, family_id: int) -> list:
 
 
 async def snapshot(db: Database, user_id: int, now: int) -> Optional[dict]:
-    """当前用户视角的家庭快照；未加入家庭返回 None。邀请码只对创建者下发。"""
+    """当前用户视角的家庭快照；未加入家庭返回 None。邀请码只对创建者下发。
+
+    me 在 users.public 基础上补家庭内资料：nickname（家庭昵称）、nicknameRevision、
+    avatarId / avatarSource / placeholderSlot（系统头像分配结果）。
+    """
     m = await get_membership(db, user_id)
     if m is None:
         return None
     fam = await get_family(db, m["family_id"])
     members = await list_members(db, fam["id"], user_id, fam["owner_user_id"])
     is_owner = fam["owner_user_id"] == user_id
+    me = public_user(await get_user(db, user_id))
+    mine = next((x for x in members if x["userId"] == user_id), None)
+    if mine is not None:
+        me.update(nickname=mine["nickname"], nicknameRevision=mine["nicknameRevision"],
+                  avatarId=mine["avatarId"], avatarGroup=mine["avatarGroup"],
+                  avatarSource=mine["avatarSource"], placeholderSlot=mine["placeholderSlot"])
     return {
         "serverTime": now,
-        "me": public_user(await get_user(db, user_id)),
+        "me": me,
         "family": {
             "id": fam["id"], "name": fam["name"],
             "inviteCode": fam["invite_code"] if is_owner else "",
@@ -178,8 +233,18 @@ async def lookup(db: Database, code: Any) -> dict:
     return {"familyName": fam["name"], "memberCount": await member_count(db, fam["id"])}
 
 
-async def create_family(db: Database, user_id: int, role: Any, name: Any, home: Any, now: int) -> dict:
-    """建家：创建者成为成员；默认「家」地点取入参坐标（没有则待设置）。不要求订阅。"""
+def _group(value: Any) -> Optional[str]:
+    """头像四类：mother / father / son / daughter；缺失或非法按 None（走文字占位）。"""
+    return value if isinstance(value, str) and value in profile_rules.AVATAR_GROUPS else None
+
+
+async def create_family(db: Database, user_id: int, role: Any, name: Any, home: Any, now: int,
+                        group: Any = None, rng=None) -> dict:
+    """建家：创建者成为成员；默认「家」地点取入参坐标（没有则待设置）。不要求订阅。
+
+    建家成功即在同一事务内分配家庭昵称与系统头像（V4.12.2）。group 为四类头像分类
+    （mother/father/son/daughter），与 role 不匹配时按缺失走文字占位。rng 仅供测试注入。
+    """
     role = _role(role)
     name = _family_name(name or DEFAULT_FAMILY_NAME)
     home = home if isinstance(home, dict) else {}
@@ -187,6 +252,7 @@ async def create_family(db: Database, user_id: int, role: Any, name: Any, home: 
     lng = coordinate(home.get("lng"), -180, 180)
     if (lat is None) != (lng is None):
         raise FamilyError(CODE_BUSINESS_INVALID, "「家」的坐标不完整")
+    group = _group(group)
     async with db.transaction():
         # 「已在家庭中」的判断放在事务里，和写入原子化：并发建家时后来者拿 9024，而不是撞唯一约束变 9000
         if await get_membership(db, user_id) is not None:
@@ -195,9 +261,7 @@ async def create_family(db: Database, user_id: int, role: Any, name: Any, home: 
         family_id = await db.execute(
             "INSERT INTO families (name, invite_code, owner_user_id, created_at) VALUES (?, ?, ?, ?)",
             (name, code, user_id, now))
-        await db.execute(
-            "INSERT INTO members (family_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
-            (family_id, user_id, role, now))
+        await assign_profile(db, family_id, user_id, role, group, now, rng)
         await db.execute(
             "INSERT INTO places (family_id, name, address, lat, lng, radius_m, is_home, created_at) "
             "VALUES (?, '家', '', ?, ?, ?, 1, ?)",
@@ -206,9 +270,14 @@ async def create_family(db: Database, user_id: int, role: Any, name: Any, home: 
     return await snapshot(db, user_id, now)
 
 
-async def join_family(db: Database, user_id: int, code: Any, role: Any, now: int) -> dict:
-    """凭邀请码加入：码有效 → 未加入其他家庭 → 未满员。订阅门控在路由层。"""
+async def join_family(db: Database, user_id: int, code: Any, role: Any, now: int,
+                      group: Any = None, rng=None) -> dict:
+    """凭邀请码加入：码有效 → 未加入其他家庭 → 未满员。订阅门控在路由层。
+
+    加入成功即在同一事务内分配家庭昵称与系统头像（V4.12.2）。rng 仅供测试注入。
+    """
     role = _role(role)
+    group = _group(group)
     user = await get_user(db, user_id)
     async with db.transaction():
         # 邀请码查询放进事务：家庭在查码后、写入前被并发解散时，这里按当前数据回答 9023，
@@ -223,10 +292,8 @@ async def join_family(db: Database, user_id: int, code: Any, role: Any, now: int
             raise FamilyError(CODE_ALREADY_IN_FAMILY, "你已加入其他家庭，请先退出当前家庭")
         if await member_count(db, fam["id"]) >= MAX_MEMBERS:
             raise FamilyError(CODE_FAMILY_FULL, "家庭成员已满（最多 6 人）")
-        await db.execute(
-            "INSERT INTO members (family_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
-            (fam["id"], user_id, role, now))
-        await add_log(db, fam["id"], f"{user['display_name']}加入了家庭", fam["name"], now)
+        profile = await assign_profile(db, fam["id"], user_id, role, group, now, rng)
+        await add_log(db, fam["id"], f"{profile['nickname']}加入了家庭", fam["name"], now)
     return await snapshot(db, user_id, now)
 
 
@@ -255,6 +322,51 @@ async def update_name(db: Database, user_id: int, name: Any, now: int) -> dict:
     new_name = _family_name(name)
     await db.execute("UPDATE families SET name = ? WHERE id = ?", (new_name, m["family_id"]))
     await add_log(db, m["family_id"], "家庭名称已修改", new_name, now)
+    return await snapshot(db, user_id, now)
+
+
+_NAME_ERRORS = {
+    profile_rules.RuleError.INVALID_NAME: "请输入有效昵称",
+    profile_rules.RuleError.TOO_LONG: "昵称最多 10 个字",
+    profile_rules.RuleError.NAME_TAKEN: "家庭中已有这个昵称，请换一个",
+}
+
+
+async def rename_nickname(db: Database, user_id: int, payload: Any, now: int) -> dict:
+    """本人改家庭昵称（V4.12.2）：免费、仅本人、家庭内不重名、同值无事件。
+
+    请求 {nickname, expectedRevision}。expectedRevision 与当前不一致 → 9028 提示刷新
+    （客户端先读最新再由本人决定是否重试）。成功 source=manual、revision+1，写 F09 家庭消息
+    （首次系统分配不写）。历史消息正文与事件快照保持原值。
+    """
+    m = await require_membership(db, user_id)
+    p = payload if isinstance(payload, dict) else {}
+    row = await db.one("SELECT nickname, nickname_key, nickname_revision FROM members "
+                       "WHERE family_id = ? AND user_id = ?", (m["family_id"], user_id))
+    expected = p.get("expectedRevision")
+    if expected is not None and str(expected) != str(row["nickname_revision"]):
+        raise FamilyError(CODE_BUSINESS_INVALID, "昵称已在其他设备修改，请刷新后重试")
+    raw = p.get("nickname")
+    current_key = row["nickname_key"] or profile_rules.name_key(row["nickname"])
+    if isinstance(raw, str) and profile_rules.name_key(raw) == current_key:
+        return await snapshot(db, user_id, now)  # 同值直接成功，不改版本、不记消息
+    others = await _active_members(db, m["family_id"])
+    taken = {x["nickname_key"] or profile_rules.name_key(x["nickname"]) for x in others
+             if x["user_id"] != user_id}
+    try:
+        data = profile_rules.validate_name(raw, taken, reject_duplicate=True)
+    except profile_rules.RuleError as e:
+        raise FamilyError(CODE_BUSINESS_INVALID, _NAME_ERRORS.get(e.code, "请输入有效昵称")) from None
+    async with db.transaction():
+        changed = await db.execute_rowcount(
+            "UPDATE members SET nickname = ?, nickname_key = ?, nickname_source = 'manual', "
+            "nickname_revision = nickname_revision + 1 "
+            "WHERE family_id = ? AND user_id = ? AND nickname_revision = ?",
+            (data["nickname"], data["nicknameKey"], m["family_id"], user_id, row["nickname_revision"]))
+        if not changed:
+            raise FamilyError(CODE_BUSINESS_INVALID, "昵称已在其他设备修改，请刷新后重试")
+        await add_log(db, m["family_id"], f"{row['nickname']}将家庭昵称修改为「{data['nickname']}」",
+                      "成员改名", now)
     return await snapshot(db, user_id, now)
 
 
@@ -329,7 +441,7 @@ async def remove_member(db: Database, owner_id: int, target_id: Any, now: int) -
     if target is None:
         raise FamilyError(CODE_BUSINESS_INVALID, "该成员不在家庭中")
     fam = await get_family(db, m["family_id"])
-    name = (await get_user(db, target_id))["display_name"]
+    name = target["nickname"] or (await get_user(db, target_id))["display_name"]
     async with db.transaction():
         await _remove_membership(db, m["family_id"], target_id)
         await add_log(db, m["family_id"], f"{name}已移出家庭", fam["name"], now)

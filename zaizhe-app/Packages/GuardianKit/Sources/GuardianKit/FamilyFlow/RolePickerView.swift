@@ -13,17 +13,19 @@ public struct RolePickerView: View {
     let familyName: String
     let isSignedIn: Bool
     let onBack: () -> Void
-    /// 创建版式「下一步」；加入版式选卡即调
-    let onSelect: (FamilyRole) -> Void
+    /// 创建版式「下一步」；加入版式选卡即调（group = 所选头像分类，V4.12.2）
+    let onSelect: (FamilyRole, RolePickerCopy.AvatarGroup) -> Void
     /// 仅创建版式的「下一步」；加入版式传 nil（不渲染按钮）
-    let onNext: ((FamilyRole) -> Void)?
+    let onNext: ((FamilyRole, RolePickerCopy.AvatarGroup) -> Void)?
 
     @State private var selected: FamilyRole?
+    /// 头像分类（随身份切换；默认取该身份的第一个分类）
+    @State private var group: RolePickerCopy.AvatarGroup = .son
 
     public init(kind: FamilyFlowKind, familyName: String, isSignedIn: Bool,
                 onBack: @escaping () -> Void,
-                onSelect: @escaping (FamilyRole) -> Void,
-                onNext: ((FamilyRole) -> Void)? = nil) {
+                onSelect: @escaping (FamilyRole, RolePickerCopy.AvatarGroup) -> Void,
+                onNext: ((FamilyRole, RolePickerCopy.AvatarGroup) -> Void)? = nil) {
         self.kind = kind
         self.familyName = familyName
         self.isSignedIn = isSignedIn
@@ -31,7 +33,15 @@ public struct RolePickerView: View {
         self.onSelect = onSelect
         self.onNext = onNext
         // R-48-4：创建版式默认选中「我是子女」、加入版式默认不选中（纯逻辑 RolePickerLogic）
-        _selected = State(initialValue: RolePickerLogic.defaultSelection(flow: kind))
+        let initial = RolePickerLogic.defaultSelection(flow: kind)
+        _selected = State(initialValue: initial)
+        _group = State(initialValue: RolePickerCopy.AvatarGroup.groups(for: initial ?? .child)[0])
+    }
+
+    /// 身份切换时同步头像分类到该身份的第一个
+    private func select(_ role: FamilyRole) {
+        selected = role
+        group = RolePickerCopy.AvatarGroup.groups(for: role)[0]
     }
 
     public var body: some View {
@@ -46,25 +56,26 @@ public struct RolePickerView: View {
             let checkSize: CGFloat = 18
             VStack(spacing: 0) {
                 topBar
-                if kind == .create {
-                    heading
-                    Spacer(minLength: 12)
-                        .frame(maxHeight: 40)   // 审核 19fr 标题带：卡片紧跟标题
-                    cards(checkSize: checkSize)
-                    Spacer(minLength: 12)   // 27.2fr 完成带：剩余空间留在卡片与按钮之间
-                    finish
-                } else {
-                    // 审核 .role-stage：grid .7fr/auto/1.3fr + padding 5dvh——标题区下留白、
-                    // 卡居中偏上、底部留白更大（本版式无底部按钮）
-                    heading
-                        .padding(.top, compactScreen ? 33 : 46)
-                    Spacer(minLength: 20)
-                    cards(checkSize: checkSize)
-                    Spacer(minLength: 20)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        heading
+                            .padding(.top, kind == .create ? 0 : (compactScreen ? 33 : 46))
+                        if kind == .create {
+                            Spacer(minLength: 12)
+                                .frame(maxHeight: 40)   // 审核 19fr 标题带：卡片紧跟标题
+                        } else {
+                            Spacer(minLength: 20)
+                        }
+                        cards(checkSize: checkSize)
+                        avatarPicker
+                            .padding(.top, 18)
+                        Spacer(minLength: kind == .create ? 12 : 20)
+                    }
                 }
+                finish   // 两版式都有：创建「下一步」/ 加入「继续」（选身份 + 选头像后触发）
             }
             .padding(.horizontal, kind == .create ? 24 : 18)   // create 6.4%≈24 / role-page 18
-            .padding(.bottom, kind == .create ? 24 : 60)
+            .padding(.bottom, kind == .create ? 24 : 40)
             .background(GuardianTheme.background.ignoresSafeArea())
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("role.root")
@@ -126,6 +137,57 @@ public struct RolePickerView: View {
         }
     }
 
+    // MARK: - 头像二选一（V4.12.2：选身份后选「妈妈/爸爸」或「儿子/女儿」，不猜性别）
+
+    private var avatarPicker: some View {
+        let role = selected ?? (kind == .create ? .child : .parent)
+        let groups = RolePickerCopy.AvatarGroup.groups(for: role)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(RolePickerCopy.avatarHeading)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundColor(GuardianTheme.textPrimary)
+            HStack(spacing: 12) {
+                ForEach(groups, id: \.self) { g in
+                    let isSelected = selected != nil && group == g
+                    Button {
+                        guard selected != nil else { return }
+                        group = g
+                    } label: {
+                        VStack(spacing: 8) {
+                            // 预览图：该类第一张素材
+                            Image(uiImage: UIImage(named: "family_\(g.rawValue)_01") ?? UIImage())
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 56, height: 56)
+                                .clipShape(Circle())
+                                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                                .opacity(selected == nil ? 0.5 : 1)
+                            Text(g.title)
+                                .font(.system(size: 15, weight: isSelected ? .medium : .regular))
+                                .foregroundColor(isSelected ? GuardianTheme.primary : GuardianTheme.textPrimary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(isSelected ? GuardianTheme.lightPurple : Color(hex: "F6F3FC"))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(isSelected ? GuardianTheme.primary : Color.clear, lineWidth: 1.5)
+                        )
+                    }
+                    .disabled(selected == nil)
+                    .accessibilityIdentifier("role.avatar.\(g.rawValue)")
+                }
+            }
+            Text(RolePickerCopy.avatarHint)
+                .font(.system(size: 12.5))
+                .foregroundColor(GuardianTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     // MARK: - 身份卡（插画双人组 + 选中态）
 
     private func cards(checkSize: CGFloat) -> some View {
@@ -141,10 +203,8 @@ public struct RolePickerView: View {
     private func card(_ role: FamilyRole, checkSize: CGFloat) -> some View {
         let isSelected = selected == role
         return Button {
-            selected = role
-            if kind == .join {
-                onSelect(role)   // 加入版式选卡即继续（原型 data-chosen 后立即走登录/订阅门）
-            }
+            select(role)
+            // 加入版式：选卡后先选头像再继续（V4.12.2 二选一；头像区就绪后由「继续」触发）
         } label: {
             VStack(spacing: 0) {
                 RolePairArt(role: role)
@@ -217,9 +277,13 @@ public struct RolePickerView: View {
         VStack(spacing: 12) {
             Button {
                 guard let selected else { return }
-                onNext?(selected)
+                if kind == .create {
+                    onNext?(selected, group)
+                } else {
+                    onSelect(selected, group)   // 加入版式：选身份 + 选头像后点「继续」
+                }
             } label: {
-                Text(RolePickerCopy.nextButton)
+                Text(kind == .create ? RolePickerCopy.nextButton : RolePickerCopy.continueButton)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
@@ -233,6 +297,7 @@ public struct RolePickerView: View {
                 .font(.system(size: 15))
                 .foregroundColor(GuardianTheme.textSecondary)
         }
+        .padding(.top, 12)
     }
 }
 

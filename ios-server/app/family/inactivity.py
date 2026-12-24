@@ -26,7 +26,6 @@ async def check_family(db: Database, family_id: int, now: int,
         "FROM members m JOIN member_location l ON l.user_id = m.user_id "
         "WHERE m.family_id = ? AND m.role = 'parent'", (family_id,))
     hours = fam["inactivity_hours"]
-    owner = await db.one("SELECT display_name FROM users WHERE id = ?", (fam["owner_user_id"],))
     triggered = []
     for r in rows:
         if now - r["ts"] > FRESH_MS or not r["home_since_at"]:
@@ -52,14 +51,15 @@ async def check_family(db: Database, family_id: int, now: int,
             await db.execute("UPDATE member_location SET inactivity_triggered_at = ? WHERE user_id = ?",
                              (now, r["user_id"]))
         triggered.append(r["user_id"])
-        name = await db.one("SELECT display_name FROM users WHERE id = ?", (r["user_id"],))
         if notify is not None:  # 推送在事务提交之后（回调里可能发 APNs 请求，不能持有事务锁）
-            await notify(family_id, exclude=(r["user_id"],), roles=("child",), title="久未出门提醒",
-                         body=f"{name['display_name']}近 {hours} 小时未记录到外出", data={"type": "feed"})
+            from app.family import reply_templates
+            title, body = reply_templates.notice("L05")
+            await notify(family_id, exclude=(r["user_id"],), roles=("child",), title=title, body=body,
+                         data={"type": "feed", "code": "L05"})
             if care_id is not None:
-                await notify(family_id, only=(r["user_id"],), title="收到家人问候",
-                             body=f"{owner['display_name']}：{fam['inactivity_message']}",
-                             data={"type": "message", "messageId": care_id})
+                title, body = reply_templates.notice("M05")
+                await notify(family_id, only=(r["user_id"],), title=title, body=body,
+                             data={"type": "message", "code": "M05", "messageId": care_id})
     return triggered
 
 

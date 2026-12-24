@@ -268,4 +268,58 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(try decode(CreateOrderResult.self, #"{"orderId":"ord-1"}"#).orderId, "ord-1")
         XCTAssertEqual(try decode(FeedbackResult.self, #"{"id":42}"#).id, 42)
     }
+
+    // MARK: - V4.12.2 成员资料字段（昵称 / 系统头像 / 回复模板）
+
+    func testMemberDecodesNicknameAndSystemAvatar() throws {
+        let m = try decode(Member.self, #"{"userId":1,"displayName":"小明","phone":"","avatarUrl":"","role":"child","joinedAt":1,"isOwner":true,"isSelf":true,"latest":null,"nickname":"用户A2D34","nicknameRevision":1,"avatarId":"family_son_02","avatarGroup":"son","avatarSource":"catalog","placeholderSlot":0}"#)
+        XCTAssertEqual(m.displayTitle, "用户A2D34")  // 家庭昵称优先
+        XCTAssertEqual(m.nicknameRevision, 1)
+        XCTAssertEqual(m.avatarId, "family_son_02")
+        XCTAssertEqual(m.avatarSource, "catalog")
+    }
+
+    func testMemberToleratesMissingNicknameAndAvatar() throws {
+        // 旧服务端：没有昵称 / 系统头像字段 → displayTitle 回落 displayName，头像走旧插画
+        let m = try decode(Member.self, #"{"userId":1,"displayName":"小明","phone":"","avatarUrl":"","role":"child","joinedAt":1,"isOwner":true,"isSelf":true,"latest":null}"#)
+        XCTAssertEqual(m.displayTitle, "小明")
+        XCTAssertNil(m.nickname)
+        XCTAssertNil(m.avatarId)
+        XCTAssertEqual(m.placeholderSlot, nil)
+    }
+
+    func testMemberPlaceholderSlotDecodes() throws {
+        let m = try decode(Member.self, #"{"userId":1,"displayName":"妈妈","phone":"","avatarUrl":"","role":"parent","joinedAt":1,"isOwner":false,"isSelf":false,"latest":null,"nickname":"妈妈","nicknameRevision":2,"avatarId":null,"avatarGroup":null,"avatarSource":"placeholder","placeholderSlot":3}"#)
+        XCTAssertEqual(m.avatarSource, "placeholder")
+        XCTAssertEqual(m.placeholderSlot, 3)
+        XCTAssertNil(m.avatarId)
+    }
+
+    func testUserMeCarriesNicknameAndAvatar() throws {
+        let u = try decode(User.self, #"{"id":7,"displayName":"小明","phone":"","avatarUrl":"","createdAt":1,"nickname":"大宝","nicknameRevision":2,"avatarId":"family_son_01","avatarGroup":"son","avatarSource":"catalog","placeholderSlot":0}"#)
+        XCTAssertEqual(u.displayTitle, "大宝")
+        XCTAssertEqual(u.avatarId, "family_son_01")
+        XCTAssertEqual(u.nicknameRevision, 2)
+    }
+
+    func testSOSItemDecodesSystemAvatar() throws {
+        let s = try decode(SOSItem.self, #"{"id":1,"userId":2,"userName":"妈妈","lat":null,"lng":null,"acc":null,"locationAt":0,"hasLocation":false,"state":"pending","createdAt":1,"responderId":null,"responderName":null,"respondedAt":0,"isSelf":false,"canRespond":true,"userAvatarUrl":"","userAvatarId":"family_mother_03","userPlaceholderSlot":0}"#)
+        XCTAssertEqual(s.userAvatarId, "family_mother_03")
+    }
+
+    func testFeedItemDecodesAvatarIdTemplateAndCareFlags() throws {
+        let f = try decode(FeedItem.self, #"{"id":"msg-1","refId":1,"kind":"greet","at":1,"updatedAt":2,"whoId":2,"whoName":"妈妈","isSelf":false,"text":"收到妈妈的问候：记得吃药","state":"待你回复","messageId":1,"body":"记得吃药","replied":false,"templateId":"G03","canReply":true,"whoAvatarId":"family_mother_01","whoPlaceholderSlot":0}"#)
+        XCTAssertEqual(f.templateId, "G03")
+        XCTAssertEqual(f.whoAvatarId, "family_mother_01")
+        XCTAssertEqual(f.canReply, true)
+        let care = try decode(FeedItem.self, #"{"id":"evt-9","refId":9,"kind":"inactivity","at":1,"updatedAt":2,"whoId":2,"whoName":"妈妈","isSelf":false,"text":"妈妈近 12 小时未记录到外出","state":"家庭关怀已自动发送 · 等待回复","hours":12,"careMessageId":5,"careBody":"下楼散散步吧","careReplied":false,"canReplyCare":true}"#)
+        XCTAssertEqual(care.careReplied, false)
+        XCTAssertEqual(care.canReplyCare, true)
+    }
+
+    func testMessageDecodesTemplateSnapshot() throws {
+        let m = try decode(Message.self, #"{"id":1,"kind":"greet","senderId":1,"recipientId":2,"body":"记得吃药","origin":"manual","templateId":"G03","templateVersion":1,"reply":"","replyOptionId":"","repliedAt":0,"createdAt":1,"canReply":false}"#)
+        XCTAssertEqual(m.templateId, "G03")
+        XCTAssertEqual(m.templateVersion, 1)
+    }
 }

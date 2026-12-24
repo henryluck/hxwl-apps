@@ -1,4 +1,6 @@
 """家庭核心：建家、查邀请码、加入、邀请码、快照。"""
+import re
+
 import pytest
 
 from app.errors import (CODE_ALREADY_IN_FAMILY, CODE_BUSINESS_INVALID, CODE_FAMILY_FULL,
@@ -63,7 +65,9 @@ async def test_join_family_rules(db):
         await families.invite_info(db, owner)
     assert ei.value.code == CODE_FAMILY_FULL
     titles = [x["title"] for x in await families.list_log(db, fid)]
-    assert titles[0] == "家人4加入了家庭" and titles[-1] == "创建了「幸福一家」"
+    # V4.12.2：入家即分配系统昵称（用户 + 5 位大写字母/数字，至少 1 字母 1 数字）
+    assert re.fullmatch(r"用户[A-Z0-9]{5}加入了家庭", titles[0]) and titles[-1] == "创建了「幸福一家」"
+    assert len({m["nickname"] for m in await families.list_members(db, fid, owner, owner)}) == 6  # 家庭内不重名
 
 
 async def test_snapshot_hides_invite_code_and_gates_invite(db):
@@ -98,7 +102,10 @@ def test_create_and_join_over_http(family_app):
     r = call(client, "/api/v1/family/join", join, token=member_token)
     assert r.json()["ok"] is True
     members = r.json()["result"]["members"]
-    assert [m["displayName"] for m in members] == ["小明", "妈妈"]
+    # V4.12.2：成员列表带系统分配的家庭昵称（不是 Apple 登录名）
+    assert [m["nickname"] for m in members] == ["用户A2D34", "用户B5E6F"] or all(
+        re.fullmatch(r"用户[A-Z0-9]{5}", m["nickname"]) for m in members)
+    assert [m["displayName"] for m in members] == ["小明", "妈妈"]  # 账号称呼保留
     assert members[1]["role"] == "parent"
     boot = call(client, "/api/v1/family/bootstrap", token=owner_token).json()["result"]
     # bootstrap.snapshot 是家庭快照，人数在快照的 family 子对象里

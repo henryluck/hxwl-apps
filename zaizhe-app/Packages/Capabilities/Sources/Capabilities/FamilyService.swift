@@ -146,9 +146,10 @@ public final class FamilyService: ObservableObject {
 
     /// /family/create（会话，未加入家庭；home 为 nil = 「家」待设置）
     @discardableResult
-    public func createFamily(role: FamilyRole, home: HomeCoordinate?) async throws -> FamilySnapshot {
+    public func createFamily(role: FamilyRole, home: HomeCoordinate?,
+                            group: String? = nil) async throws -> FamilySnapshot {
         let snap = try await send(APIEndpoint.familyCreate,
-                                  body: CreateFamilyRequest(role: role.rawValue, home: home),
+                                  body: CreateFamilyRequest(role: role.rawValue, home: home, group: group),
                                   as: FamilySnapshot.self)
         session.apply(snapshot: snap)
         return snap
@@ -162,9 +163,9 @@ public final class FamilyService: ObservableObject {
 
     /// /family/join（订阅；9020 由 send 统一处理）
     @discardableResult
-    public func joinFamily(code: String, role: FamilyRole) async throws -> FamilySnapshot {
+    public func joinFamily(code: String, role: FamilyRole, group: String? = nil) async throws -> FamilySnapshot {
         let snap = try await send(APIEndpoint.familyJoin,
-                                  body: JoinFamilyRequest(code: code, role: role.rawValue),
+                                  body: JoinFamilyRequest(code: code, role: role.rawValue, group: group),
                                   as: FamilySnapshot.self)
         session.apply(snapshot: snap)
         return snap
@@ -302,9 +303,14 @@ public final class FamilyService: ObservableObject {
     }
 
     /// /sos/respond（订阅，非发起人；9027 = 已不是待响应状态）
+    /// 测试反馈（12.22 表 row=24）：响应成功后立即把该条从 `pendingSos` 移除——首页 /
+    /// 动态页的待响应横幅、SOS 卡片状态即时翻转，不等 15 秒轮询。
     @discardableResult
     public func respondSOS(sosId: Int) async throws -> SOSItem {
-        try await send(APIEndpoint.sosRespond, body: SOSIdRequest(sosId: sosId), as: SOSItem.self)
+        let item = try await send(APIEndpoint.sosRespond, body: SOSIdRequest(sosId: sosId),
+                                  as: SOSItem.self)
+        pendingSos.removeAll { $0.id == sosId }
+        return item
     }
 
     /// /sos/get（会话；不要求订阅——待响应入口与求助位置始终可看）
@@ -350,17 +356,24 @@ public final class FamilyService: ObservableObject {
 
     /// /message/send（父母 → 报平安、子女 → 问候由服务端按发送者身份决定）
     @discardableResult
-    public func sendMessage(toUserId: Int, text: String) async throws -> Message {
+    public func sendMessage(toUserId: Int, text: String, templateId: String? = nil) async throws -> Message {
         try await send(APIEndpoint.messageSend,
-                       body: MessageSendRequest(toUserId: toUserId, text: text),
+                       body: MessageSendRequest(toUserId: toUserId, text: text, templateId: templateId),
                        as: Message.self)
     }
 
-    /// /message/reply（订阅，仅收件人；一条消息只保留最近一次回复）
+    /// /message/reply（订阅，仅收件人；首回唯一，第二次提交回读现状不覆盖）
     @discardableResult
-    public func replyMessage(messageId: Int, text: String) async throws -> Message {
+    public func replyMessage(messageId: Int, optionId: String? = nil, text: String? = nil) async throws -> Message {
         try await send(APIEndpoint.messageReply,
-                       body: MessageReplyRequest(messageId: messageId, text: text),
+                       body: MessageReplyRequest(messageId: messageId, optionId: optionId, text: text),
                        as: Message.self)
+    }
+
+    /// /message/options（V4.12.2：打开回复弹层时拉 3 条候选；已回复返回空候选并带回读）
+    public func messageOptions(messageId: Int) async throws -> MessageOptionsResult {
+        try await send(APIEndpoint.messageOptions,
+                       body: MessageOptionsRequest(messageId: messageId),
+                       as: MessageOptionsResult.self)
     }
 }

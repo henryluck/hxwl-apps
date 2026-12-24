@@ -53,7 +53,7 @@ public struct InviteQRDialog: View {
                     .stroke(Color(hex: "E1D8F2"), lineWidth: 1))
                 .accessibilityLabel("家庭邀请二维码，邀请码 \(code)")
             Button {
-                shareItems = [InviteCopy.shareTitle, qrImage, InviteCopy.shareMessage(code)]
+                shareItems = InviteCopy.shareItems(code: code, qrImage: qrImage)
             } label: {
                 Text(InviteCopy.qrSheetShareButton)
             }

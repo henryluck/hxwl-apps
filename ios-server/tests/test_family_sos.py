@@ -47,7 +47,9 @@ def test_sos_over_http(family_app):
                 token=owner_token).json()["result"]["family"]["inviteCode"]
     parent_token, _ = sign_in(client, app, sub="parent", name={"givenName": "妈妈"})
     grant(client, parent_token)
-    call(client, "/api/v1/family/join", {"code": code, "role": "parent"}, token=parent_token)
+    r = call(client, "/api/v1/family/join", {"code": code, "role": "parent"}, token=parent_token).json()["result"]
+    parent_name = r["me"]["nickname"]  # V4.12.2：系统分配的家庭昵称（用户X1Y2Z 格式）
+    assert parent_name.startswith("用户")
     # 发起需要订阅：创建者未订阅时是 9020，订阅后子女身份是 9028
     assert call(client, "/api/v1/sos/send", {}, token=owner_token).json()["code"] == 9020
     grant(client, owner_token)
@@ -56,17 +58,17 @@ def test_sos_over_http(family_app):
     sos_id = r["id"]
     pending = call(client, "/api/v1/family/bootstrap", token=owner_token).json()["result"]["pendingSos"]
     assert [(p["id"], p["userName"], p["state"], p["canRespond"]) for p in pending] == [
-        (sos_id, "妈妈", "pending", True)]
+        (sos_id, parent_name, "pending", True)]
     # 让创建者的权益过期（验单写入一个过去的到期时间）
     call(client, "/api/v1/store/verify", {"transactionId": "t-exp", "simulatesAskToBuyInSandbox": True,
                                           "productId": "guard.week", "expiresAtMs": 1000}, token=owner_token)
     # 查看求助位置不需要订阅；响应需要订阅
     g = call(client, "/api/v1/sos/get", {"sosId": sos_id}, token=owner_token).json()["result"]
-    assert (g["hasLocation"], g["canRespond"], g["userName"]) == (False, True, "妈妈")
+    assert (g["hasLocation"], g["canRespond"], g["userName"]) == (False, True, parent_name)
     assert call(client, "/api/v1/sos/respond", {"sosId": sos_id}, token=owner_token).json()["code"] == 9020
     grant(client, owner_token)
     r = call(client, "/api/v1/sos/respond", {"sosId": sos_id}, token=owner_token).json()["result"]
-    assert (r["state"], r["responderName"]) == ("responded", "小明")
+    assert r["state"] == "responded" and r["responderName"].startswith("用户")
     assert call(client, "/api/v1/family/bootstrap", token=owner_token).json()["result"]["pendingSos"] == []
     assert call(client, "/api/v1/sos/respond", {"sosId": sos_id}, token=owner_token).json()["code"] == 9027
 

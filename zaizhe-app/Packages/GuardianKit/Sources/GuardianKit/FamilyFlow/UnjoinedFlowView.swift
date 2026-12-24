@@ -34,12 +34,14 @@ public struct UnjoinedFlowView: View {
                                : (model.familyService.snapshot?.family.name ?? "家庭"),
                            isSignedIn: model.session.hasToken,
                            onBack: { router.exitFamilyFlow() },
-                           onSelect: { role in
+                           onSelect: { role, group in
                                if kind == .join {
-                                   model.joinRoleSelected(role)
+                                   model.joinRoleSelected(role, group: group)
                                }
                            },
-                           onNext: kind == .create ? { model.roleNext($0) } : nil)
+                           onNext: kind == .create ? { role, group in
+                               model.roleNext(role, group: group)
+                           } : nil)
         case .joinCode:
             JoinCodeView(model: model, router: router)   // Task 33：替换 Task 31 的 JoinCodePlaceholder
         case .joined:

@@ -153,14 +153,14 @@ public struct InviteCreatedView: View {
             // 分享二维码：只起系统分享（图片 + 标题 + 文案，原型 shareQrImage 分享图片文件）；
             // 二维码弹层的进路只有点二维码面（修复轮 C-3：不再同时置 showQRDialog）
             guard let qrImage else { return }
-            shareItems = [InviteCopy.shareTitle, qrImage, InviteCopy.shareMessage(code)]
+            shareItems = InviteCopy.shareItems(code: code, qrImage: qrImage)
         } label: {
             Text(InviteCopy.shareQRButton)
         }
         .buttonStyle(InvitePrimaryStyle())
         .accessibilityIdentifier("invite.shareQR")
         Button {
-            shareItems = [InviteCopy.shareMessage(code)]
+            shareItems = InviteCopy.shareItems(code: code)
         } label: {
             Text(InviteCopy.shareCodeButton)
         }

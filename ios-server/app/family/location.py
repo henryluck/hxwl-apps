@@ -132,6 +132,45 @@ def split_segments(points: list) -> list:
     return segments
 
 
+# 停留判定（测试反馈 12.22 表 row=25）：出围栏后连续 ≥10 分钟、点间漂移 ≤ STOP_DRIFT_M 的点
+# 合并为一个「停留记录」（带到达/离开时间与中心点）；围栏内的点归入到达/离开事件，不单独算停留。
+STOP_MIN_MS = 10 * 60_000
+STOP_DRIFT_M = 80
+
+
+def detect_stops(points: list, inside_flags: list | None = None) -> list:
+    """从当天点序列里提取停留记录。返回 [{lat, lng, arriveAt, leaveAt, pointCount}]。
+
+    inside_flags: 与 points 等长的布尔列表，True 表示该点在任一围栏内（围栏内不算停留）；
+    省略时全部按围栏外处理。
+    """
+    stops, start, center_lat, center_lng = [], None, 0.0, 0.0
+    n = len(points)
+
+    def close(i: int):
+        nonlocal start
+        if start is not None and points[i - 1]["ts"] - points[start]["ts"] >= STOP_MIN_MS:
+            stops.append({"lat": center_lat, "lng": center_lng,
+                          "arriveAt": points[start]["ts"], "leaveAt": points[i - 1]["ts"],
+                          "pointCount": i - start})
+        start = None
+
+    for i, pt in enumerate(points):
+        if inside_flags and inside_flags[i]:
+            close(i)
+            continue
+        if start is None:
+            start, center_lat, center_lng = i, pt["lat"], pt["lng"]
+            continue
+        if geofence.distance_m(pt["lat"], pt["lng"], center_lat, center_lng) > STOP_DRIFT_M \
+                or pt["ts"] - points[i - 1]["ts"] > SEGMENT_GAP_MS:
+            close(i)
+            start, center_lat, center_lng = i, pt["lat"], pt["lng"]
+    if start is not None:
+        close(n)
+    return stops
+
+
 async def _place_name(db: Database, family_id: int, place_ids: list) -> str:
     """最新位置所在的地点名（在外或尚未判定时为空串）。"""
     names = []
@@ -162,9 +201,17 @@ async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
     points = [{"ts": r["ts"], "lat": r["lat"], "lng": r["lng"], "acc": r["accuracy"]} for r in rows]
     loc = await db.one("SELECT lat, lng, accuracy, ts, inside_place_ids FROM member_location "
                        "WHERE user_id = ?", (target_id,))
+    # 停留记录（row=25）：按有坐标的地点判定每个点是否在围栏内，围栏外连续 ≥10 分钟合并
+    places = await _places_with_coords(db, m["family_id"])
+    inside_flags = [
+        any(geofence.distance_m(pt["lat"], pt["lng"], pl["lat"], pl["lng"]) <= pl["radius"] for pl in places)
+        for pt in points
+    ] if places else None
+    stops = detect_stops(points, inside_flags)
     latest = None
     if loc is not None:
         latest = {"lat": loc["lat"], "lng": loc["lng"], "acc": loc["accuracy"], "ts": loc["ts"],
                   "placeName": await _place_name(db, m["family_id"],
                                                  json.loads(loc["inside_place_ids"]))}
-    return {"latest": latest, "points": points, "segments": split_segments(points), "serverTime": now}
+    return {"latest": latest, "points": points, "segments": split_segments(points),
+            "stops": stops, "serverTime": now}

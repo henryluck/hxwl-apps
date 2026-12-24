@@ -91,6 +91,10 @@ public struct ActivityView: View {
             // 首页有 15 秒轮询能自愈，本页没有，必须显式回填。
             Task { await model.refresh() }
         }
+        // 测试反馈（12.22 表 row=24）：SOS 响应 / 解决后立即刷新（不等轮询）
+        .onChange(of: router.sosStateVersion) { _ in
+            Task { await model.refresh() }
+        }
         .sheet(isPresented: $showFilter) {
             filterSheet
                 .sheetOpaquePanel()   // 本地弹层不经 RootView 宿主，实底白面板各自调用（R-48-11 口径统一）
@@ -156,10 +160,10 @@ public struct ActivityView: View {
                     model.selectParent(member.userId)
                 } label: {
                     HStack(spacing: 6) {
-                        MemberAvatar(name: member.displayName, role: .parent, diameter: 24,
+                        MemberAvatar(name: member.displayTitle, role: .parent, diameter: 24,
                                      seed: member.userId,
-                                     avatarURL: model.familyService.avatarURL(member.avatarUrl))
-                        Text(member.displayName)
+                                     avatarURL: model.familyService.avatarURL(member.avatarUrl), avatarId: member.avatarId, placeholderSlot: member.placeholderSlot ?? 0)
+                        Text(member.displayTitle)
                             .font(.system(size: 14, weight: isSelected ? .medium : .regular))
                     }
                     .padding(.leading, 4)
@@ -426,15 +430,20 @@ public struct ActivityView: View {
             let context = placeContext(for: item)
             router.present(sheet: .placeCard(context))
         case .inactivity:
-            // 发问候（附录 A）：久未出门条目的「发问候」直达问候弹层（目标父母：
+            // V4.12.2：父母端收到的自动关怀（careMessageId + canReplyCare）点开走关怀回复弹层
+            //（候选按关怀消息的模板 C01 下发）；子女端点久未出门条目仍直达发问候（目标父母：
             // 事件归属人优先，兜底第一位父母成员）
-            if let parent = model.parentChoices.first(where: { $0.userId == item.whoId }) {
+            if item.canReplyCare == true, let careId = item.careMessageId {
+                router.present(sheet: .reply(ReplyContext(messageId: careId, kind: "greet",
+                                                          senderName: "家庭", body: item.careBody ?? "",
+                                                          templateId: nil)))
+            } else if let parent = model.parentChoices.first(where: { $0.userId == item.whoId }) {
                 router.present(sheet: .greet(GreetContext(userId: parent.userId,
-                                                          name: parent.displayName,
+                                                          name: parent.displayTitle,
                                                           role: .parent)))
             } else if let parent = model.parentChoices.first {
                 router.present(sheet: .greet(GreetContext(userId: parent.userId,
-                                                          name: parent.displayName,
+                                                          name: parent.displayTitle,
                                                           role: .parent)))
             }
         case .sos:

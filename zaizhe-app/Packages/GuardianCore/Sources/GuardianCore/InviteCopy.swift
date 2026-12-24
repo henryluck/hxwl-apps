@@ -39,6 +39,19 @@ public enum InviteCopy {
     public static func shareMessage(_ code: String) -> String {
         "家庭邀请码：\(code)。打开「在这儿吗」，选择「输入邀请码加入家庭」。"
     }
+    /// 邀请深链（scheme 见 project.yml CFBundleURLSchemes；与 JoinFlow 的 onOpenURL 解析同口径）
+    public static func shareURL(_ code: String) -> URL? {
+        URL(string: "zaizhema://invite?code=\(code)")
+    }
+    /// 系统分享项（测试反馈 12.22 表 row=7：纯文本在微信侧不被接收——「功能无法使用」；
+    /// 补一条带邀请深链的 URL，微信按链接处理）。`image` 传二维码图时一并带上。
+    public static func shareItems(code: String, qrImage: Any? = nil) -> [Any] {
+        var items: [Any] = [shareTitle]
+        if let qrImage { items.append(qrImage) }
+        items.append(shareMessage(code))
+        if let url = shareURL(code) { items.append(url) }
+        return items
+    }
     /// 分享不可用/取消后的兜底弹层文案（原型 `shareFallback`）。
     /// 预留：原型 share 失败兜底；iOS 系统分享恒可用，当前无消费方。
     public static func fallbackMessage(_ code: String) -> String {

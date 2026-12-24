@@ -70,6 +70,7 @@ public final class SOSDetailModel: ObservableObject {
             let updated = try await familyService.respondSOS(sosId: sosId)
             self.item = updated
             errorText = ""
+            router.notifySOSStateChanged()   // row=24：首页/动态页立即刷新待响应状态
             router.showToast("已响应\(updated.userName)的求助")   // 自拟（原型「已模拟响应…」为审核文案）
         } catch let error as APIError where error.isSubscriptionRequired {
             // 设备无有效权益 → 拉订阅页（契约 §5；服务端 message 兜底展示）
@@ -91,7 +92,7 @@ public final class SOSDetailModel: ObservableObject {
     /// R-rt-10：SOS 详情是 child 上下文（child.html:1917），样式传 .child。
     public func callSender() {
         let member = senderMember
-        router.performAfterDismiss(.dial(memberName: member?.displayName ?? item?.userName ?? "家人",
+        router.performAfterDismiss(.dial(memberName: member?.displayTitle ?? item?.userName ?? "家人",
                                          phone: member?.phone ?? "",
                                          style: .child))
         router.dismissSheet()

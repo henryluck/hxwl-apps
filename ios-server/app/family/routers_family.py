@@ -16,10 +16,14 @@ router = APIRouter()
 async def create_family(req: ParsedRequest = Depends(parse_request),
                         user: dict = Depends(current_user),
                         db: Database = Depends(get_db)):
-    """创建家庭。不要求订阅；邀请能力由邀请接口单独门控。"""
+    """创建家庭。不要求订阅；邀请能力由邀请接口单独门控。
+
+    data.group：头像四类（mother/father/son/daughter），建家成功时在同一事务内分配昵称与头像。
+    """
     data = request_data(req)
     return success_response(await families.create_family(
-        db, user["id"], data.get("role"), data.get("name"), data.get("home"), now_ms()))
+        db, user["id"], data.get("role"), data.get("name"), data.get("home"), now_ms(),
+        group=data.get("group")))
 
 
 @router.post("/api/v1/family/lookup")
@@ -33,14 +37,15 @@ async def lookup(request: Request, req: ParsedRequest = Depends(parse_request)):
 async def join_family(request: Request, req: ParsedRequest = Depends(parse_request),
                       user: dict = Depends(subscribed_user),
                       db: Database = Depends(get_db)):
-    """凭邀请码加入家庭。要求有效订阅（9020）。加入后通知创建者。"""
+    """凭邀请码加入家庭。要求有效订阅（9020）。加入后通知创建者。data.group 同 create。"""
     check_rate(request.app.state, "join", req)
     data = request_data(req)
-    snap = await families.join_family(db, user["id"], data.get("code"), data.get("role"), now_ms())
+    snap = await families.join_family(db, user["id"], data.get("code"), data.get("role"), now_ms(),
+                                      group=data.get("group"))
     fam = snap["family"]
     owner_id = (await families.get_family(db, fam["id"]))["owner_user_id"]
-    await notify.push(request.app.state, fam["id"], only=(owner_id,), title="家庭成员加入",
-                      body=f"{user['display_name']}加入了你创建的家庭", data={"type": "family"})
+    await notify.push(request.app.state, fam["id"], only=(owner_id,), title="新家人加入",
+                      body="有新成员加入了你创建的家庭。", data={"type": "family", "code": "F02"})
     return success_response(snap)
 
 
@@ -60,6 +65,14 @@ async def update_family(req: ParsedRequest = Depends(parse_request),
     return success_response(await families.update_name(db, user["id"], request_data(req).get("name"), now_ms()))
 
 
+@router.post("/api/v1/family/members/me/nickname")
+async def rename_nickname(req: ParsedRequest = Depends(parse_request),
+                          user: dict = Depends(current_user),
+                          db: Database = Depends(get_db)):
+    """本人改家庭昵称（V4.12.2）：免费、不要求订阅；家庭内不重名。data {nickname, expectedRevision}。"""
+    return success_response(await families.rename_nickname(db, user["id"], req.data, now_ms()))
+
+
 @router.post("/api/v1/family/inactivity")
 async def set_inactivity(req: ParsedRequest = Depends(parse_request),
                          user: dict = Depends(subscribed_user),
@@ -69,12 +82,21 @@ async def set_inactivity(req: ParsedRequest = Depends(parse_request),
 
 
 @router.post("/api/v1/family/members/remove")
-async def remove_member(req: ParsedRequest = Depends(parse_request),
+async def remove_member(request: Request, req: ParsedRequest = Depends(parse_request),
                         user: dict = Depends(subscribed_user),
                         db: Database = Depends(get_db)):
-    """移出家庭成员：仅创建者，要求有效订阅。"""
-    return success_response(await families.remove_member(
-        db, user["id"], request_data(req).get("userId"), now_ms()))
+    """移出家庭成员：仅创建者，要求有效订阅。被移出人收到 F07 通用失权通知（不含家庭详情）。"""
+    from app.family import reply_templates
+    target_id = request_data(req).get("userId")
+    target_row = await db.one(
+        "SELECT m.user_id FROM members m JOIN families f ON f.owner_user_id = ? "
+        "WHERE f.id = m.family_id AND m.user_id = ?", (user["id"], target_id))
+    snap = await families.remove_member(db, user["id"], target_id, now_ms())
+    if target_row is not None:
+        title, body = reply_templates.notice("F07")
+        await notify.push_users(request.app.state, (target_row["user_id"],), title=title, body=body,
+                                data={"type": "family", "code": "F07"})
+    return success_response(snap)
 
 
 @router.post("/api/v1/family/leave")

@@ -5,16 +5,21 @@ from app.errors import CODE_BUSINESS_INVALID, CODE_SOS_NOT_PENDING, FamilyError
 from app.family import families, users
 from app.family.db import Database
 
-_SELECT = ("SELECT s.*, su.display_name AS user_name, su.avatar_key AS user_avatar_key, "
-           "ru.display_name AS responder_name "
+_SELECT = ("SELECT s.*, COALESCE(NULLIF(ss.nickname, ''), su.display_name) AS user_name, "
+           "su.avatar_key AS user_avatar_key, ss.avatar_id AS user_avatar_id, ss.placeholder_slot AS user_slot, "
+           "COALESCE(NULLIF(rr.nickname, ''), ru.display_name) AS responder_name "
            "FROM sos s JOIN users su ON su.id = s.user_id "
-           "LEFT JOIN users ru ON ru.id = s.responder_id ")
+           "LEFT JOIN users ru ON ru.id = s.responder_id "
+           "LEFT JOIN members ss ON ss.user_id = s.user_id AND ss.family_id = s.family_id "
+           "LEFT JOIN members rr ON rr.user_id = s.responder_id AND rr.family_id = s.family_id ")
 
 
 def to_public(row: dict, viewer_id: int) -> dict:
     """求助的对外形态。"""
     return {"id": row["id"], "userId": row["user_id"], "userName": row["user_name"],
             "userAvatarUrl": users.avatar_url({"avatar_key": row.get("user_avatar_key")}),
+            "userAvatarId": row.get("user_avatar_id") or None,
+            "userPlaceholderSlot": row.get("user_slot") or 0,
             "lat": row["lat"], "lng": row["lng"], "acc": row["accuracy"],
             "locationAt": row["location_at"], "hasLocation": row["lat"] is not None,
             "state": row["state"], "createdAt": row["created_at"],

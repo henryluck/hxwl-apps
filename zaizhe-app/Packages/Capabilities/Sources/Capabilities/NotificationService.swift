@@ -112,15 +112,19 @@ public final class NotificationService: NSObject, ObservableObject {
     private func dispatch(userInfo: [AnyHashable: Any], timeSensitive: Bool,
                           openedByTap: Bool, title: String, body: String) {
         let dataType = userInfo["type"] as? String
+        // V4.12.2 通知矩阵：按 data.code 分级 / 路由；旧载荷无 code 时按 type 兼容
+        let code = userInfo["code"] as? String
         let sosId = (userInfo["sosId"] as? NSNumber)?.intValue
+        let messageId = (userInfo["messageId"] as? NSNumber)?.intValue
         handlers.onRefresh()   // 推送到达即刷新（spec §5.7；R-rt-2：不再写消息收件记录）
         if openedByTap {
-            if let route = PushTapRoute.resolve(dataType: dataType, sosId: sosId) {
+            if let route = PushTapRoute.resolve(dataType: dataType, code: code, sosId: sosId,
+                                                messageId: messageId) {
                 handlers.onOpenRoute(route)
             }
             return
         }
-        let plan = ForegroundNoticePlan.resolve(dataType: dataType, sosId: sosId,
+        let plan = ForegroundNoticePlan.resolve(dataType: dataType, code: code, sosId: sosId,
                                                 timeSensitive: timeSensitive)
         handlers.onNoticePlan(plan, title, body)
     }

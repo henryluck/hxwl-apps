@@ -35,6 +35,9 @@ targets:
       - path: Resources/spec.local.json
         optional: true
       - path: Resources/Assets.xcassets
+      # 家庭系统头像（V4.12.2）：四类 × 3 张，imageset 名 = 服务端 avatarId（family_mother_01 等），
+      # FamilyAvatarCatalog.image(for:) 按 avatarId 加载；素材源自增量包 02-头像，原图不入包
+      - path: Resources/FamilyAvatars.xcassets
       - path: Resources/PrivacyInfo.xcprivacy
       # App 内协议页正文（folder reference：整目录原样拷进主包 Legal/ 子目录，
       # LegalPageSheet 用 Bundle.main.url(forResource:withExtension:subdirectory:"Legal") 读；

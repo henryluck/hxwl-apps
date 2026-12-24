@@ -30,14 +30,20 @@ public struct HomeCoordinate: Encodable, Equatable {
 public struct CreateFamilyRequest: Encodable, Equatable {
     public var role: String          // "parent" | "child"
     public var home: HomeCoordinate?
-    public init(role: String, home: HomeCoordinate?) { self.role = role; self.home = home }
+    public var group: String?     // 头像分类 mother/father/son/daughter（V4.12.2，可选）
+    public init(role: String, home: HomeCoordinate?, group: String? = nil) {
+        self.role = role; self.home = home; self.group = group
+    }
 }
 
 /// 加入家庭（/family/join）
 public struct JoinFamilyRequest: Encodable, Equatable {
     public var code: String
     public var role: String          // "parent" | "child"
-    public init(code: String, role: String) { self.code = code; self.role = role }
+    public var group: String?        // 头像分类（V4.12.2，可选）
+    public init(code: String, role: String, group: String? = nil) {
+        self.code = code; self.role = role; self.group = group
+    }
 }
 
 /// 改家庭名（/family/update）
@@ -159,14 +165,78 @@ public struct HistoryRequest: Encodable, Equatable {
 public struct MessageSendRequest: Encodable, Equatable {
     public var toUserId: Int
     public var text: String
-    public init(toUserId: Int, text: String) { self.toUserId = toUserId; self.text = text }
+    /// 客户端判定的模板 id（可选；与服务端判定不一致时 9028「消息已更新，请重新选择」）
+    public var templateId: String?
+    public init(toUserId: Int, text: String, templateId: String? = nil) {
+        self.toUserId = toUserId; self.text = text; self.templateId = templateId
+    }
 }
 
-/// 回复（/message/reply；仅收件人）
+/// 回复候选（/message/options；仅收件人，打开回复弹层时调用）
+public struct MessageOptionsRequest: Encodable, Equatable {
+    public var messageId: Int
+    public init(messageId: Int) { self.messageId = messageId }
+}
+
+/// 候选项（服务端按发送时冻结的 templateId 下发）
+public struct ReplyOption: Decodable, Equatable, Identifiable {
+    /// 形如 "G03.2"（模板编号.序号）
+    public let optionId: String
+    public let text: String
+    public var id: String { optionId }
+}
+
+/// 候选响应（/message/options）
+public struct MessageOptionsResult: Decodable, Equatable {
+    public let messageId: Int
+    public let templateId: String
+    public let templateVersion: Int
+    /// 已回复时为空数组
+    public let options: [ReplyOption]
+    public let replied: Bool
+    public let reply: String
+    public let replyOptionId: String
+    public let repliedAt: Millis
+    /// 原消息快照（V4.12.2 点通知直达回复弹层用；旧服务端不带）
+    public let kind: String?
+    public let senderId: Int?
+    public let senderName: String?
+    public let body: String?
+    public let createdAt: Millis?
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        messageId = try c.decode(Int.self, forKey: .messageId)
+        templateId = try c.decode(String.self, forKey: .templateId)
+        templateVersion = try c.decode(Int.self, forKey: .templateVersion)
+        options = try c.decodeIfPresent([ReplyOption].self, forKey: .options) ?? []
+        replied = try c.decodeIfPresent(Bool.self, forKey: .replied) ?? false
+        reply = try c.decodeIfPresent(String.self, forKey: .reply) ?? ""
+        replyOptionId = try c.decodeIfPresent(String.self, forKey: .replyOptionId) ?? ""
+        repliedAt = try c.decodeIfPresent(Millis.self, forKey: .repliedAt) ?? 0
+        kind = try c.decodeIfPresent(String.self, forKey: .kind)
+        senderId = try c.decodeIfPresent(Int.self, forKey: .senderId)
+        senderName = try c.decodeIfPresent(String.self, forKey: .senderName)
+        body = try c.decodeIfPresent(String.self, forKey: .body)
+        createdAt = try c.decodeIfPresent(Millis.self, forKey: .createdAt)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case messageId, templateId, templateVersion, options, replied, reply, replyOptionId, repliedAt
+        case kind, senderId, senderName, body, createdAt
+    }
+}
+
+/// 回复（/message/reply；仅收件人；首回唯一）
 public struct MessageReplyRequest: Encodable, Equatable {
     public var messageId: Int
-    public var text: String
-    public init(messageId: Int, text: String) { self.messageId = messageId; self.text = text }
+    /// 所选候选 id（如 "G03.1"）；服务端按发送时快照取文案
+    public var optionId: String?
+    /// 兼容旧路径的自由文本（候选不可用时兜底）
+    public var text: String?
+    public init(messageId: Int, optionId: String? = nil, text: String? = nil) {
+        self.messageId = messageId; self.optionId = optionId; self.text = text
+    }
 }
 
 /// 发起 SOS（/sos/send；拿不到定位则 lat/lng/acc 全部 nil）

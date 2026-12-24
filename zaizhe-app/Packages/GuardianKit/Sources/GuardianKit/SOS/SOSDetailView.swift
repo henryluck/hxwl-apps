@@ -76,7 +76,8 @@ public struct SOSDetailView: View {
     private func headerRow(_ item: SOSItem) -> some View {
         HStack(spacing: 10) {
             MemberAvatar(name: item.userName, role: .parent, diameter: 44,
-                         avatarURL: model.familyService.avatarURL(item.userAvatarUrl))
+                         avatarURL: model.familyService.avatarURL(item.userAvatarUrl),
+                         avatarId: item.userAvatarId, placeholderSlot: item.userPlaceholderSlot ?? 0)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.userName)
                     .font(.system(size: 17, weight: .medium))

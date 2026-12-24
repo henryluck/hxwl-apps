@@ -15,18 +15,15 @@ final class MessageWordsTests: XCTestCase {
     }
 
     func testPeaceWordsByTargetRole() {
-        // 原型 quick()：目标为父母 → 尾句〔记得吃药、天凉注意添衣〕；目标为子女 → 尾句〔天凉注意添衣、早点休息〕
-        // （spec §4.4 把两组尾句的目标写反了，R-rt-3 以原型为准）
+        // V4.12.2：报平安快捷语与服务端 P 系列模板对齐（候选随原消息、按模板编号快照），
+        // 不再按目标角色区分尾句。
         XCTAssertEqual(MessageQuickWords.peaceWords(targetRole: .parent),
-                       ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "记得吃药", "天凉注意添衣"])
+                       ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "在家休息呢", "准备睡觉了"])
         XCTAssertEqual(MessageQuickWords.peaceWords(targetRole: .child),
-                       ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "天凉注意添衣", "早点休息"])
+                       ["今天挺好的", "我已到家", "刚吃过饭啦", "出门散散步", "在家休息呢", "准备睡觉了"])
     }
 
-    func testReplyWords() {
-        XCTAssertEqual(MessageQuickWords.replyPeace, ["收到啦", "那就好", "晚上通电话"])
-        XCTAssertEqual(MessageQuickWords.replyGreet, ["现在方便", "晚点联系", "晚上通电话"])
-    }
+    // V4.12.2：回复候选改由服务端按原消息下发（/message/options），本地不再维护回复快捷语。
 
     // MARK: 文本校验（服务端 messages.py MAX_TEXT_LEN = 50）
 

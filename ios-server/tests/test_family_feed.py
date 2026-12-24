@@ -6,7 +6,7 @@ import pytest
 from app.errors import CODE_BUSINESS_INVALID, FamilyError
 from app.family import families, feed, inactivity, location, messages, sos
 from app.family.timeutil import bjt_day_key, bjt_day_start_ms, now_ms
-from tests.family_helpers import HOME, call, family_with_parent, grant, make_user, sign_in
+from tests.family_helpers import HOME, call, family_with_parent, grant, make_user, set_nickname, sign_in
 
 DAY_START = bjt_day_start_ms(1_764_300_000_000)
 NOW = DAY_START + 12 * 3_600_000
@@ -44,7 +44,7 @@ async def test_compose_uses_first_person_and_recipient_wording(db):
     items = {i["id"]: i for i in (await feed.home(db, parent, NOW, 50))["items"]}
     assert items[f"sos-{sid}"]["text"] == "发起了 SOS 求助"
     greet = next(i for i in items.values() if i["kind"] == "greet")
-    assert (greet["text"], greet["state"], greet["canReply"]) == ("收到小明的问候：记得吃药", "已回复：吃过啦", False)
+    assert (greet["text"], greet["state"], greet["canReply"]) == ("收到小明的问候：记得吃药", "你回复：吃过啦", False)
     place = next(i for i in items.values() if i["kind"] == "place")
     assert (place["text"], place["place"]) == ("已离开 家", {"placeId": 1, "placeName": "家", "action": "out", "isHome": True})
     assert next(i for i in items.values() if i["kind"] == "inactivity")["text"] == "近 12 小时未记录到外出"
@@ -81,6 +81,7 @@ async def test_compose_covers_every_viewer_and_state_branch(db):
     code = (await db.one("SELECT invite_code FROM families WHERE id = ?", (fid,)))["invite_code"]
     rain = await make_user(db, name="小雨", now=1_000_002)
     await families.join_family(db, rain, code, "child", 1_000_003)
+    await set_nickname(db, fid, rain, "小雨")
     g3 = await messages.send(db, owner, {"toUserId": rain, "text": "记得吃药"}, T0 + 10_000)
     g1 = await messages.send(db, owner, {"toUserId": parent, "text": "多喝水"}, T0 + 20_000)
     p1 = await messages.send(db, parent, {"toUserId": owner, "text": "今天挺好的"}, T0 + 30_000)
@@ -93,7 +94,7 @@ async def test_compose_covers_every_viewer_and_state_branch(db):
         "收到小明的问候：多喝水", True)  # 收件人还没回复：可以回复
     rain_items = {i["id"]: i for i in (await feed.home(db, rain, NOW, 50))["items"]}
     assert (rain_items[f"msg-{p1['id']}"]["text"], rain_items[f"msg-{p1['id']}"]["state"]) == (
-        "妈妈发来报平安：今天挺好的", "")
+        "妈妈发来报平安：今天挺好的", "等待回复")  # V4.12.2：收件人「待你回复」/ 其余人「等待回复」
     assert (rain_items[f"sos-{sid}"]["state"], rain_items[f"sos-{sid}"]["canRespond"]) == ("小明已响应", False)
     own_items = {i["id"]: i for i in (await feed.home(db, owner, NOW, 50))["items"]}
     assert own_items[f"sos-{sid}"]["state"] == "已响应"  # 响应人是查看者本人：省略称呼
@@ -112,7 +113,7 @@ async def test_compose_covers_every_viewer_and_state_branch(db):
                      if i["kind"] == "inactivity" and i["updatedAt"] == late)
     care = await db.one("SELECT id FROM messages WHERE origin = 'auto_care'")
     assert (with_care["careMessageId"], with_care["careBody"], with_care["state"]) == (
-        care["id"], "下楼散散步吧", "已自动发送关怀消息 · 等待回复")
+        care["id"], "下楼散散步吧", "家庭关怀已自动发送 · 等待回复")
     without = next(i for i in late_items.values()
                    if i["kind"] == "inactivity" and i["updatedAt"] == T0 + 60_000)
     assert (without["text"], without["state"]) == ("妈妈近 12 小时未记录到外出", "久未出门提醒")
@@ -125,6 +126,7 @@ async def test_peace_item_can_reply_recipient_only(db):
     code = (await db.one("SELECT invite_code FROM families WHERE id = ?", (fid,)))["invite_code"]
     third = await make_user(db, name="小雨", now=1_000_002)
     await families.join_family(db, third, code, "child", 1_000_003)
+    await set_nickname(db, fid, third, "小雨")
     p = await messages.send(db, parent, {"toUserId": owner, "text": "今天挺好的"}, T0 + 10_000)
 
     async def peace_item(viewer):
@@ -135,9 +137,9 @@ async def test_peace_item_can_reply_recipient_only(db):
     assert (await peace_item(parent))["canReply"] is False
     assert (await peace_item(third))["canReply"] is False
     await messages.reply(db, owner, {"messageId": p["id"], "text": "收到啦"}, T0 + 60_000)
-    # 回复文案按查看者视角（测试反馈 12.23 row=19）：收件人「已回复：」/ 发件人「{收件人}回复：」
+    # 回复文案按查看者视角（V4.12.2）：收件人「你回复：」/ 发件人「{收件人}回复：」
     # / 第三方「{收件人}回复了{发件人}：」——回复人是收件人，不再错写成发件人回复
-    expected = {owner: "已回复：收到啦", parent: "小明回复：收到啦", third: "小明回复了妈妈：收到啦"}
+    expected = {owner: "你回复：收到啦", parent: "小明回复：收到啦", third: "小明回复了妈妈：收到啦"}
     for viewer in (owner, parent, third):
         item = await peace_item(viewer)
         assert (item["canReply"], item["replied"], item["state"]) == (False, True, expected[viewer])

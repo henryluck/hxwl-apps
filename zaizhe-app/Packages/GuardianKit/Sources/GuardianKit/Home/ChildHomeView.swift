@@ -144,6 +144,27 @@ public struct ChildHomeView: View {
                 }
             }
         }
+        // V4.12.2：点通知直达原消息（M01–M06）→ 按 messageId 拉候选与原消息快照并打开回复弹层
+        // 测试反馈（12.22 表 row=24）：SOS 响应 / 解决后立即刷新（不等 15 秒轮询）
+        .onChange(of: router.sosStateVersion) { _ in
+            Task { await feedModel.refresh(); await onPollSnapshot() }
+        }
+        .onChange(of: router.pendingOpenMessageId) { messageId in
+            guard let messageId else { return }
+            router.pendingOpenMessageId = nil
+            Task { @MainActor in
+                guard let opts = try? await familyService.messageOptions(messageId: messageId) else {
+                    router.showToast("网络不给力，请稍后重试")
+                    return
+                }
+                let sender = opts.senderName.flatMap { $0.isEmpty ? nil : $0 }
+                    ?? snapshot?.members.first(where: { $0.userId == opts.senderId })?.displayTitle
+                    ?? "家人"
+                router.present(sheet: .reply(ReplyContext(
+                    messageId: messageId, kind: opts.kind ?? "greet", senderName: sender,
+                    body: opts.body ?? "", templateId: opts.templateId)))
+            }
+        }
     }
 
     /// 一次轮询节拍：feed 刷新 + 成员最新位置（成员位置在快照里；经 SessionStore.bootstrap 拉取）
@@ -161,21 +182,8 @@ public struct ChildHomeView: View {
     }
 
     /// 前台轮询兜底（测试反馈 12.23 row=16：父母端发 SOS，子女端在 App 内要弹框）。
-    /// 推送 `.sosAlert` 是主路径；推送延迟 / 未注册时靠 15 秒轮询的 bootstrap.pendingSos：
-    /// 首次只记基线不弹；之后**新出现、非本人发起、创建 ≤ 2 分钟**的待响应 SOS → 全屏警示层。
-    /// 用户正在用弹层 / 订阅页 / 已有警示层时不打断（与推送路径的 sosAlert 门控同口径）。
-    private func presentNewPendingSosIfAny() {
-        let pending = familyService.pendingSos
-        let ids = Set(pending.map(\.id))
-        defer { seenPendingSosIds = ids }
-        guard let seen = seenPendingSosIds else { return }   // 首帧只记基线
-        guard router.presentedSheet == nil, router.presentedPaywall == nil, router.sosAlert == nil else { return }
-        let fresh = Int64(Date().timeIntervalSince1970 * 1000) - 2 * 60 * 1000
-        guard let item = pending.first(where: { !seen.contains($0.id) && !$0.isSelf && $0.createdAt >= fresh })
-        else { return }
-        router.showSOSAlert(sosId: item.id, senderName: item.userName,
-                            senderAvatarURL: familyService.avatarURL(item.userAvatarUrl))
-    }
+    /// 已上提到 RootView（全局三 Tab 生效），此处保留空实现占位。
+    private func presentNewPendingSosIfAny() {}
 
     // MARK: 两行顶栏（原型 ce-family-header）
 
@@ -218,11 +226,11 @@ public struct ChildHomeView: View {
             selectedUserId = member.userId
         } label: {
             HStack(spacing: 6) {
-                MemberAvatar(name: member.displayName,
+                MemberAvatar(name: member.displayTitle,
                              role: FamilyRole(rawValue: member.role) ?? .child, diameter: 24,
                              seed: member.userId,
-                             avatarURL: familyService.avatarURL(member.avatarUrl))
-                Text(member.displayName)
+                             avatarURL: familyService.avatarURL(member.avatarUrl), avatarId: member.avatarId, placeholderSlot: member.placeholderSlot ?? 0)
+                Text(member.displayTitle)
                     .font(.system(size: 14, weight: isSelected ? .medium : .regular))
             }
             .padding(.leading, 4)
@@ -263,7 +271,7 @@ public struct ChildHomeView: View {
             ZStack(alignment: .topLeading) {
                 mapViews.homeMiniMap(
                     members: member.latest.map { latest in
-                        [MapMemberMarker(userId: member.userId, name: member.displayName,
+                        [MapMemberMarker(userId: member.userId, name: member.displayTitle,
                                          latitude: latest.lat, longitude: latest.lng)]
                     } ?? [],
                     onTapMember: { userId in selectedUserId = userId }
@@ -288,7 +296,7 @@ public struct ChildHomeView: View {
                 Spacer()
                 Button {
                     router.homePath.append(HomeRoute.track(userId: member.userId,
-                                                           memberName: member.displayName))
+                                                           memberName: member.displayTitle))
                 } label: {
                     Text("查看轨迹")
                         .font(.system(size: 13, weight: .medium))
@@ -338,10 +346,10 @@ public struct ChildHomeView: View {
     private func siblingCard(_ member: Member) -> some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                MemberAvatar(name: member.displayName, role: .child, diameter: 44, seed: member.userId,
-                             avatarURL: familyService.avatarURL(member.avatarUrl))
+                MemberAvatar(name: member.displayTitle, role: .child, diameter: 44, seed: member.userId,
+                             avatarURL: familyService.avatarURL(member.avatarUrl), avatarId: member.avatarId, placeholderSlot: member.placeholderSlot ?? 0)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(member.displayName)
+                    Text(member.displayTitle)
                         .font(.system(size: 18, weight: .medium))
                         .foregroundColor(GuardianTheme.textPrimary)
                         .accessibilityIdentifier("child.siblingName")
@@ -355,7 +363,7 @@ public struct ChildHomeView: View {
                 Button {
                     if let selected {
                         router.present(sheet: .greet(GreetContext(userId: selected.userId,
-                                                                  name: selected.displayName,
+                                                                  name: selected.displayTitle,
                                                                   role: .child)))
                     }
                 } label: {
@@ -386,7 +394,7 @@ public struct ChildHomeView: View {
                     Button {
                         if let selected {
                             router.present(sheet: .greet(GreetContext(userId: selected.userId,
-                                                                      name: selected.displayName,
+                                                                      name: selected.displayTitle,
                                                                       role: .child,
                                                                       preselected: text)))
                         }
@@ -414,7 +422,7 @@ public struct ChildHomeView: View {
     private var quickCard: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("快速联系\(selected?.displayName ?? "家人")")
+                Text("快速联系\(selected?.displayTitle ?? "家人")")
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                     .accessibilityIdentifier("child.quickTitle")
@@ -422,7 +430,7 @@ public struct ChildHomeView: View {
                 Button {
                     if let selected {
                         router.present(sheet: .greet(GreetContext(userId: selected.userId,
-                                                                  name: selected.displayName,
+                                                                  name: selected.displayTitle,
                                                                   role: FamilyRole(rawValue: selected.role) ?? .parent)))
                     }
                 } label: {
@@ -451,7 +459,7 @@ public struct ChildHomeView: View {
                     Button {
                         if let selected {
                             router.present(sheet: .greet(GreetContext(userId: selected.userId,
-                                                                      name: selected.displayName,
+                                                                      name: selected.displayTitle,
                                                                       role: FamilyRole(rawValue: selected.role) ?? .parent,
                                                                       preselected: text)))
                         }
@@ -582,7 +590,7 @@ public struct ChildHomeView: View {
 
     /// 一键拨号（DialCenter：无号码 → 无号码弹层；有号码 → 拨号确认弹层；R-rt-10 子女端样式）
     private func dial(_ member: Member) {
-        DialCenter.requestCall(memberName: member.displayName, phone: member.phone,
+        DialCenter.requestCall(memberName: member.displayTitle, phone: member.phone,
                                style: .child, router: router)
     }
 

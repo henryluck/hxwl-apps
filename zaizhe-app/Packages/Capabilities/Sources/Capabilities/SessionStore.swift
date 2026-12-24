@@ -114,9 +114,14 @@ public final class SessionStore: ObservableObject {
     }
 
     /// 修复轮 F2：资料单点更新写入口（apply(snapshot:)/signOut() 之外的第三个写入口）。
-    /// /family/members/me 返回新资料后由 FamilyService 调用——只写 user，
-    /// 快照与会话状态不动（快照 members 里的称呼由下次 bootstrap/快照刷新）。
+    /// /family/members/me 与 /avatar 返回新资料后由 FamilyService 调用。
+    /// 测试反馈（12.22 表 row=27）：换头像后提示成功但页面仍显示旧图——所有页面读的是
+    /// `snapshot.me` / `snapshot.members[]`，只写 `user` 不会刷新它们。这里同步把快照里
+    /// 本人条目替换掉（members 里 isSelf 的那条 + me），页面即时重绘。
     public func apply(user newUser: User) {
         user = newUser
+        if let snap = snapshot {
+            snapshot = snap.replacingMe(with: newUser)
+        }
     }
 }

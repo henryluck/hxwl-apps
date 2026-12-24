@@ -137,9 +137,9 @@ public struct FamilySettingsView: View {
                         editSheet = .avatar
                     } label: {
                         ZStack(alignment: .bottomTrailing) {
-                            MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: myRole,
+                            MemberAvatar(name: snapshot?.me.displayTitle ?? "家人", role: myRole,
                                          diameter: 46, seed: snapshot?.me.id,
-                                         avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""))
+                                         avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""), avatarId: snapshot?.me.avatarId, placeholderSlot: snapshot?.me.placeholderSlot ?? 0)
                                 .overlay {
                                     if avatarUploading { ProgressView().scaleEffect(0.8) }
                                 }
@@ -157,7 +157,7 @@ public struct FamilySettingsView: View {
                     .accessibilityLabel("更换头像")
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(snapshot?.me.displayName ?? "家人")
+                            Text(snapshot?.me.displayTitle ?? "家人")
                                 .font(.system(size: 16, weight: .medium))
                                 .foregroundColor(GuardianTheme.textPrimary)
                             roleBadge(myRole)
@@ -170,8 +170,8 @@ public struct FamilySettingsView: View {
                 }
                 .padding(.vertical, 14)
                 row(title: "如何显示我",
-                    value: snapshot?.me.displayName ?? "家人") {
-                    editingName = snapshot?.me.displayName ?? ""
+                    value: snapshot?.me.displayTitle ?? "家人") {
+                    editingName = snapshot?.me.displayTitle ?? ""
                     editingError = nil
                     editSheet = .displayName
                 }
@@ -252,13 +252,13 @@ public struct FamilySettingsView: View {
     private func memberRow(_ member: Member) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 11) {
-                MemberAvatar(name: member.displayName,
+                MemberAvatar(name: member.displayTitle,
                              role: FamilyRole(rawValue: member.role) ?? .child, diameter: 38,
                              seed: member.userId,
-                             avatarURL: familyService.avatarURL(member.avatarUrl))
+                             avatarURL: familyService.avatarURL(member.avatarUrl), avatarId: member.avatarId, placeholderSlot: member.placeholderSlot ?? 0)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
-                        Text(member.isSelf ? "\(member.displayName)（我）" : member.displayName)
+                        Text(member.isSelf ? "\(member.displayTitle)（我）" : member.displayTitle)
                             .font(.system(size: 15, weight: .medium))
                             .foregroundColor(GuardianTheme.textPrimary)
                         roleBadge(FamilyRole(rawValue: member.role) ?? .child)
@@ -271,7 +271,7 @@ public struct FamilySettingsView: View {
                 Spacer()
                 if !member.isSelf {
                     Button {
-                        DialCenter.requestCall(memberName: member.displayName,
+                        DialCenter.requestCall(memberName: member.displayTitle,
                                                phone: member.phone,
                                                style: .settings, router: router)
                     } label: {
@@ -284,7 +284,7 @@ public struct FamilySettingsView: View {
                                                        ? Color(hex: "F8F7FA") : Color(hex: "F6F3FC")))   // 原型色，无对应令牌
                             .overlay(Circle().stroke(Color(hex: "E5DDF4"), lineWidth: 1))   // 原型色，无对应令牌
                     }
-                    .accessibilityLabel("给\(member.displayName)打电话")
+                    .accessibilityLabel("给\(member.displayTitle)打电话")
                     .accessibilityIdentifier("settings.call.\(member.userId)")
                     if isCreator {
                         Button {
@@ -297,7 +297,7 @@ public struct FamilySettingsView: View {
                                 .background(Circle().fill(Color(hex: "FFF5F5")))   // 原型色，无对应令牌
                                 .overlay(Circle().stroke(Color(hex: "F4D4D4"), lineWidth: 1))   // 原型色，无对应令牌
                         }
-                        .accessibilityLabel("移出\(member.displayName)")
+                        .accessibilityLabel("移出\(member.displayTitle)")
                         .accessibilityIdentifier("settings.remove.\(member.userId)")
                     }
                 }
@@ -440,9 +440,9 @@ public struct FamilySettingsView: View {
                     .accessibilityIdentifier("settings.editClose")
                 }
             }
-            MemberAvatar(name: snapshot?.me.displayName ?? "家人", role: myRole,
+            MemberAvatar(name: snapshot?.me.displayTitle ?? "家人", role: myRole,
                          diameter: 72, seed: snapshot?.me.id,
-                         avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""))
+                         avatarURL: familyService.avatarURL(snapshot?.me.avatarUrl ?? ""), avatarId: snapshot?.me.avatarId, placeholderSlot: snapshot?.me.placeholderSlot ?? 0)
                 .padding(.vertical, 4)
             Text("更换后将在家人的首页与动态中同步展示。")   // 自拟
                 .font(.system(size: 14))
@@ -638,7 +638,7 @@ public struct FamilySettingsView: View {
                     .accessibilityIdentifier("settings.removeClose")
                 }
             }
-            Text("确定将「\(member.displayName)」移出「\(snapshot?.family.name ?? "家庭")」吗？"
+            Text("确定将「\(member.displayTitle)」移出「\(snapshot?.family.name ?? "家庭")」吗？"
                  + "移出后可随时通过邀请码重新加入。")
                 .font(.system(size: 14))
                 .foregroundColor(GuardianTheme.textSecondary)
@@ -658,7 +658,7 @@ public struct FamilySettingsView: View {
                         if let error = await model.removeMember(target) {
                             router.showToast(error)
                         } else {
-                            router.showToast("已将\(target.displayName)移出家庭")   // 逐字原型
+                            router.showToast("已将\(target.displayTitle)移出家庭")   // 逐字原型
                         }
                     }
                 } label: {

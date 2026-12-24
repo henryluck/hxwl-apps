@@ -31,8 +31,42 @@ public enum RolePickerCopy {
     }
     /// 底部主按钮（两个版式相同）
     public static let nextButton = "下一步"
+    /// 加入版式底部主按钮（V4.12.2：选身份 + 选头像后点「继续」）
+    public static let continueButton = "继续"
     /// 底部固定提示（两个版式相同）
     public static let fixedHint = "身份选定后不可修改"
+
+    // MARK: - 头像分类（V4.12.2：选身份后再选「妈妈/爸爸」或「儿子/女儿」；不猜性别）
+
+    /// 头像四类 → 服务端 group 值
+    public enum AvatarGroup: String, CaseIterable, Equatable {
+        case mother, father, son, daughter
+
+        /// 角色对应的两个分类（父母 → 妈妈/爸爸；子女 → 儿子/女儿）
+        public static func groups(for role: FamilyRole) -> [AvatarGroup] {
+            role == .parent ? [.mother, .father] : [.son, .daughter]
+        }
+
+        /// 展示名
+        public var title: String {
+            switch self {
+            case .mother: return "妈妈"
+            case .father: return "爸爸"
+            case .son: return "儿子"
+            case .daughter: return "女儿"
+            }
+        }
+
+        /// 角色匹配校验（与服务端 profile_rules.map_group 同口径）
+        public var role: FamilyRole {
+            self == .mother || self == .father ? .parent : .child
+        }
+    }
+
+    /// 头像二选一区标题
+    public static let avatarHeading = "选择你的头像"
+    /// 头像二选一区说明（同类池耗尽时服务端走文字占位，这里不承诺）
+    public static let avatarHint = "用于在家人的首页、地图和动态里标识你；同类头像已被占用时将显示文字占位"
 
     /// 卡片标题（原型 `我是父母` / `我是子女`）
     public static func cardTitle(_ role: FamilyRole) -> String {

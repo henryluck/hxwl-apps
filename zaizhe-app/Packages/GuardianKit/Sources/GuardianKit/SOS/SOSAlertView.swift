@@ -8,17 +8,23 @@ public struct SOSAlertView: View {
     let senderRole: FamilyRole?
     /// 发起人头像绝对 URL；nil 用默认插画
     let senderAvatarURL: URL?
+    /// 发起人系统头像（V4.12.2）
+    let senderAvatarId: String?
+    let senderPlaceholderSlot: Int
     let onProcess: () -> Void
     let onCall: () -> Void
     let onLater: () -> Void
 
     public init(senderName: String, senderRole: FamilyRole?, senderAvatarURL: URL? = nil,
+                senderAvatarId: String? = nil, senderPlaceholderSlot: Int = 0,
                 onProcess: @escaping () -> Void,
                 onCall: @escaping () -> Void,
                 onLater: @escaping () -> Void) {
         self.senderName = senderName
         self.senderRole = senderRole
         self.senderAvatarURL = senderAvatarURL
+        self.senderAvatarId = senderAvatarId
+        self.senderPlaceholderSlot = senderPlaceholderSlot
         self.onProcess = onProcess
         self.onCall = onCall
         self.onLater = onLater
@@ -41,7 +47,8 @@ public struct SOSAlertView: View {
                     .foregroundColor(GuardianTheme.textSecondary)
                 HStack(spacing: 10) {
                     MemberAvatar(name: senderName, role: senderRole ?? .parent, diameter: 44,
-                                 avatarURL: senderAvatarURL)
+                                 avatarURL: senderAvatarURL, avatarId: senderAvatarId,
+                                 placeholderSlot: senderPlaceholderSlot)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(senderName)
                             .font(.system(size: 17, weight: .medium))

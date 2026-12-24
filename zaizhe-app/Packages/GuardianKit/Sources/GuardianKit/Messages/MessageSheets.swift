@@ -34,18 +34,20 @@ public struct PeaceContext {
     }
 }
 
-/// 回复上下文（kind = "greet"|"peace"；senderName/body 供弹层展示原文）
+/// 回复上下文（kind = "greet"|"peace"；senderName/body 供弹层展示原文；templateId 为发送时冻结的模板）
 public struct ReplyContext {
     public let messageId: Int
     public let kind: String
     public let senderName: String
     public let body: String
+    public let templateId: String?
 
-    public init(messageId: Int, kind: String, senderName: String, body: String) {
+    public init(messageId: Int, kind: String, senderName: String, body: String, templateId: String? = nil) {
         self.messageId = messageId
         self.kind = kind
         self.senderName = senderName
         self.body = body
+        self.templateId = templateId
     }
 }
 
@@ -64,24 +66,29 @@ public final class MessageSendModel: ObservableObject {
     }
 
     /// 发问候（子女身份；服务端 kind=greet）
-    public func sendGreet(toUserId: Int, text: String) async -> Bool {
+    public func sendGreet(toUserId: Int, text: String, templateId: String? = nil) async -> Bool {
         await send(toUserId: toUserId, text: text) {
-            try await self.familyService.sendMessage(toUserId: toUserId, text: text)
+            try await self.familyService.sendMessage(toUserId: toUserId, text: text, templateId: templateId)
         }
     }
 
     /// 发报平安（父母身份；服务端 kind=peace）
-    public func sendPeace(toUserId: Int, text: String) async -> Bool {
+    public func sendPeace(toUserId: Int, text: String, templateId: String? = nil) async -> Bool {
         await send(toUserId: toUserId, text: text) {
-            try await self.familyService.sendMessage(toUserId: toUserId, text: text)
+            try await self.familyService.sendMessage(toUserId: toUserId, text: text, templateId: templateId)
         }
     }
 
-    /// 回复（仅收件人；失败展示服务端原文，如「只有收件人可以回复」）
-    public func reply(messageId: Int, kind: String, text: String) async -> Bool {
-        await send(toUserId: 0, text: text) {
-            try await self.familyService.replyMessage(messageId: messageId, text: text)
+    /// 回复（仅收件人；optionId 优先，失败展示服务端原文如「只有收件人可以回复」）
+    public func reply(messageId: Int, optionId: String?, text: String?) async -> Bool {
+        await send(toUserId: 0, text: text ?? optionId ?? "") {
+            try await self.familyService.replyMessage(messageId: messageId, optionId: optionId, text: text)
         }
+    }
+
+    /// 拉候选：服务端按发送时冻结的 templateId 下发 3 条；已回复返回空候选并带回读
+    public func loadOptions(messageId: Int) async throws -> MessageOptionsResult {
+        try await familyService.messageOptions(messageId: messageId)
     }
 
     private func send(toUserId: Int, text: String,
@@ -251,23 +258,23 @@ public struct PeaceSheet: View {
     }
 }
 
-// MARK: - 回复弹层（回复报平安/回复问候；快捷语 spec §4.4；标题自拟）
+// MARK: - 回复弹层（V4.12.2：打开时按原消息 ID 拉 3 条候选；不预选；提交期间锁定）
 
 public struct ReplySheet: View {
     let context: ReplyContext
     let onClose: () -> Void
     @StateObject private var model: MessageSendModel
-    @State private var selected = ""
+    @State private var options: [ReplyOption] = []
+    @State private var loading = true
+    @State private var loadFailed = false
+    @State private var selectedOptionId: String?
+    /// 已回复时服务端回读的回复正文
+    @State private var loadedReply: String?
 
     public init(context: ReplyContext, familyService: FamilyService, onClose: @escaping () -> Void) {
         self.context = context
         self.onClose = onClose
         _model = StateObject(wrappedValue: MessageSendModel(familyService: familyService))
-    }
-
-    private var words: [String] {
-        context.kind == FeedItemKind.peace.rawValue
-            ? MessageQuickWords.replyPeace : MessageQuickWords.replyGreet
     }
 
     public var body: some View {
@@ -279,25 +286,62 @@ public struct ReplySheet: View {
                 .font(.system(size: 13))
                 .foregroundColor(GuardianTheme.textSecondary)
                 .lineLimit(2)
-            // 快捷语列表可滚动（与报平安 / 发问候弹层同构同口径，见各 body 内注释）
-            ScrollView {
+
+            if loading {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+                .frame(minHeight: 150)
+            } else if loadFailed {
+                VStack(spacing: 10) {
+                    Text("候选加载失败")
+                        .font(.system(size: 14))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                    Button("重试") { Task { await loadOptions() } }
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(GuardianTheme.primary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 150)
+            } else if options.isEmpty {
+                // 已回复（服务端回读）或其他设备已回复：展示现状、不可再提交
                 VStack(spacing: 8) {
-                    ForEach(words, id: \.self) { word in
-                        let isSelected = selected == word
-                        Button {
-                            selected = word
-                        } label: {
-                            Text(word)
-                                .font(.system(size: 15, weight: isSelected ? .medium : .regular))
-                                .foregroundColor(isSelected ? GuardianTheme.primary : GuardianTheme.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-                                .padding(.horizontal, 14)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(isSelected ? GuardianTheme.lightPurple : Color(hex: "F6F3FC"))
-                                )
+                    Image(systemName: "checkmark.circle")
+                        .font(.system(size: 28))
+                        .foregroundColor(GuardianTheme.primary)
+                    Text("已回复")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPrimary)
+                    if let reply = loadedReply, !reply.isEmpty {
+                        Text("你回复：\(reply)")
+                            .font(.system(size: 13))
+                            .foregroundColor(GuardianTheme.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 150)
+            } else {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(options) { option in
+                            let isSelected = selectedOptionId == option.optionId
+                            Button {
+                                guard !model.busy else { return }
+                                selectedOptionId = option.optionId
+                            } label: {
+                                Text(option.text)
+                                    .font(.system(size: 15, weight: isSelected ? .medium : .regular))
+                                    .foregroundColor(isSelected ? GuardianTheme.primary : GuardianTheme.textPrimary)
+                                    .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
+                                    .padding(.horizontal, 14)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                            .fill(isSelected ? GuardianTheme.lightPurple : Color(hex: "F6F3FC"))
+                                    )
+                            }
+                            .disabled(model.busy)
+                            .accessibilityIdentifier("reply.option.\(option.optionId)")
                         }
-                        .accessibilityIdentifier("reply.word.\(word)")
                     }
                 }
             }
@@ -307,10 +351,9 @@ public struct ReplySheet: View {
                     .foregroundColor(GuardianTheme.sosRed)
             }
             Button {
-                guard !selected.isEmpty else { return }
+                guard let optionId = selectedOptionId, !model.busy else { return }
                 Task {
-                    if await model.reply(messageId: context.messageId,
-                                         kind: context.kind, text: selected) {
+                    if await model.reply(messageId: context.messageId, optionId: optionId, text: nil) {
                         onClose()
                     }
                 }
@@ -320,13 +363,29 @@ public struct ReplySheet: View {
                     .foregroundColor(.white)
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 46)
-                    .background(Capsule().fill(selected.isEmpty || model.busy
+                    .background(Capsule().fill(selectedOptionId == nil || model.busy || loading
                                               ? GuardianTheme.separator : GuardianTheme.primary))
             }
-            .disabled(selected.isEmpty || model.busy)
+            .disabled(selectedOptionId == nil || model.busy || loading)
             .accessibilityIdentifier("reply.send")
         }
         .padding(20)
         .presentationDetents([.medium])
+        .task { await loadOptions() }
+    }
+
+    private func loadOptions() async {
+        loading = true
+        loadFailed = false
+        do {
+            let result = try await model.loadOptions(messageId: context.messageId)
+            options = result.options
+            loadedReply = result.reply
+            selectedOptionId = nil   // 不预选
+        } catch {
+            options = []
+            loadFailed = true
+        }
+        loading = false
     }
 }

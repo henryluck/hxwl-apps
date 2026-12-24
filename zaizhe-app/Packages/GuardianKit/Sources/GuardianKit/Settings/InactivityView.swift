@@ -92,6 +92,8 @@ public struct InactivityView: View {
                             Text("\(value) 小时")
                                 .font(.system(size: 13, weight: hours == value ? .medium : .regular))
                                 .foregroundColor(hours == value ? .white : GuardianTheme.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize()
                                 .padding(.horizontal, 14)
                                 .frame(minHeight: 34)
                                 .background(
@@ -136,8 +138,10 @@ public struct InactivityView: View {
                 .disabled(!isCreator || !enabled || !sendMessage)
                 .font(.system(size: 14.5))
                 .foregroundColor(GuardianTheme.textPrimary)
+                .lineLimit(1)
                 .padding(.horizontal, 13)
-                .frame(minHeight: 68, alignment: .topLeading)
+                // 测试反馈（12.22 表 row=26，二轮裁定）：改单行输入、文字垂直居中
+                .frame(height: 48)
                 .background(fieldBackground)
                 .accessibilityIdentifier("inactivity.messageField")
                 if isCreator && enabled && sendMessage {
@@ -164,15 +168,17 @@ public struct InactivityView: View {
                     Text(InactivityForm.previewLead(enabled: enabled, sendMessage: sendMessage, hours: hours))
                         .font(.system(size: 11.5))
                         .foregroundColor(GuardianTheme.textPurple)
-                    // Minor-6（原型 child.html:1392）：气泡显示 trim 之后的内容
+                    // 测试反馈（12.22 表 row=11）：自定义消息在预览框内应垂直居中，此前贴顶
+                    // ——给气泡 minHeight 并居中对齐。
                     Text(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? InactivityForm.emptyPreviewText
                          : message.trimmingCharacters(in: .whitespacesAndNewlines))
                         .font(.system(size: 13.5))
                         .foregroundColor(GuardianTheme.textPrimary)
                         .lineSpacing(3)
+                        .multilineTextAlignment(.center)
                         .padding(11)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(GuardianTheme.card)

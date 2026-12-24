@@ -334,7 +334,13 @@ struct AMapMapView: UIViewRepresentable {
                 }
                 annotationView?.isDraggable = mapAnnotation.specDraggable
                 switch mapAnnotation.specStyle {
-                case .member, .home, .fence: annotationView?.pinColor = .purple
+                case .member, .home: annotationView?.pinColor = .purple
+                case .fence:
+                    annotationView?.pinColor = .purple
+                    // 测试反馈（12.22 表 row=28）：MAPinAnnotationView 默认锚点是图钉底尖，
+                    // 钉身整体位于真实坐标上方——点击地图后视觉中心总在点击位置上面。
+                    // centerOffset 为正下移视图，让钉身视觉中心对齐实际坐标。
+                    annotationView?.centerOffset = CGPoint(x: 0, y: -12)
                 case .sos, .latest: annotationView?.pinColor = .red
                 case .start: annotationView?.pinColor = .green
                 }

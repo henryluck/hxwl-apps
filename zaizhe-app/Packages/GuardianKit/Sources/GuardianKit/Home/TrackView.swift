@@ -11,21 +11,28 @@ public struct TrackView: View {
     /// 保留：接口签名按前序计划冻结（本页未消费——锁态由入口 LockBlockView 承担；审查 M-4）
     private let entitlement: any EntitlementReading
     private let mapViews: any MapViews
+    /// 测试反馈（12.22 表 row=25）：围栏外最新位置逆地理成具体地址（服务端 placeName
+    /// 只覆盖围栏内；围栏外由客户端查高德，失败静默保持空行）
+    private let mapService: any MapService
     private let memberName: String
     private let homePlace: Place?
     @StateObject private var model: TrackModel
     @State private var now: Millis = 0
     @State private var showRecords = false
+    /// 围栏外逆地理地址（按 latest 坐标缓存；坐标变化才重查）
+    @State private var outsideAddress: String?
+    @State private var outsideAddressKey: String?
     /// 地图相机指令（Task 48 收尾修复 C-1：＋／−／准星钮 → camera 指令 →
     /// 实现侧缩放 ±1 与回中；Null / 门控占位不消费、按钮保持可点）
     @State private var camera = TrackCameraState()
     @Environment(\.scenePhase) private var scenePhase
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
-                mapViews: any MapViews, router: AppRouter,
+                mapViews: any MapViews, mapService: any MapService, router: AppRouter,
                 userId: Int, memberName: String, homePlace: Place?) {
         self.entitlement = entitlement
         self.mapViews = mapViews
+        self.mapService = mapService
         self.router = router
         self.memberName = memberName
         self.homePlace = homePlace
@@ -58,7 +65,12 @@ public struct TrackView: View {
         .task {
             now = Int64(Date().timeIntervalSince1970 * 1000)
             await model.refresh()
+            await resolveOutsideAddressIfNeeded()
             model.startPolling()
+        }
+        .onChange(of: model.result?.latest?.ts) { _ in
+            // 轮询拉到更新的最新位置：坐标可能变了，补查围栏外地址
+            Task { await resolveOutsideAddressIfNeeded() }
         }
         .onDisappear { model.stopPolling() }
         .onChange(of: scenePhase) { phase in
@@ -235,9 +247,23 @@ public struct TrackView: View {
         return homePlace?.name ?? ""
     }
 
-    /// 地址行（placeName 为空 = 在所有围栏之外，README 口径 → 不硬造地址 → 空串不渲染）
+    /// 地址行（围栏内 = 服务端 placeName；围栏外 = 客户端逆地理地址；都没有 → 空串不渲染）
     private var addressLine: String {
-        model.result?.latest?.placeName ?? ""
+        if let p = model.result?.latest?.placeName, !p.isEmpty { return p }
+        return outsideAddress ?? ""
+    }
+
+    /// 围栏外最新位置逆地理（row=25）：只在 placeName 为空、地图服务可用、坐标变化时查一次
+    private func resolveOutsideAddressIfNeeded() async {
+        guard let latest = model.result?.latest, latest.placeName.isEmpty,
+              mapService.isAvailable else { return }
+        let key = "\(latest.lat),\(latest.lng)"
+        guard key != outsideAddressKey else { return }
+        outsideAddressKey = key
+        if let g = try? await mapService.reGeocode(latitude: latest.lat, longitude: latest.lng),
+           !g.formattedAddress.isEmpty {
+            outsideAddress = g.formattedAddress
+        }
     }
 
     /// 鲜度时间基准（审查 M-2 取舍：用 `TrackResult.serverTime` 而非补刷本地 `now`）——
@@ -260,12 +286,24 @@ public struct TrackView: View {
                 .foregroundColor(GuardianTheme.textPrimary)
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(model.pointRowLabels(now: now, homePlace: homePlace), id: \.self) { label in
-                        Text(label)
+                    // 测试反馈（12.22 row=25）：停留记录优先——围栏外连续 ≥10 分钟的
+                    // 点合并为一条「HH:mm–HH:mm · 停留 N 分钟」，不再是 285 个散点
+                    let stops = model.result?.stops ?? []
+                    ForEach(Array(stops.enumerated()), id: \.offset) { _, stop in
+                        Text(TrackInfoText.stopRowLabel(arriveAt: stop.arriveAt, leaveAt: stop.leaveAt))
                             .font(.system(size: 14))
                             .foregroundColor(GuardianTheme.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
                         Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+                    }
+                    if stops.isEmpty {
+                        ForEach(model.pointRowLabels(now: now, homePlace: homePlace), id: \.self) { label in
+                            Text(label)
+                                .font(.system(size: 14))
+                                .foregroundColor(GuardianTheme.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+                        }
                     }
                 }
             }

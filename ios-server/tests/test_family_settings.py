@@ -3,11 +3,11 @@ import pytest
 
 from app.errors import CODE_BUSINESS_INVALID, CODE_FORBIDDEN, FamilyError
 from app.family import families, users
-from tests.family_helpers import HOME, call, grant, make_user, sign_in
+from tests.family_helpers import HOME, call, grant, make_user, set_nickname, sign_in
 
 
 async def _family_with_members(db, now=1_000_000):
-    """3 人家庭：创建者(子女)、父母、另一个子女。返回 (owner, parent, child, family_id)。"""
+    """3 人家庭：创建者(子女，昵称小明)、父母(昵称妈妈)、另一个子女(昵称小雨)。返回 (owner, parent, child, family_id)。"""
     owner = await make_user(db, name="小明", now=now)
     snap = await families.create_family(db, owner, "child", "幸福一家", HOME, now)
     fid, code = snap["family"]["id"], snap["family"]["inviteCode"]
@@ -15,6 +15,9 @@ async def _family_with_members(db, now=1_000_000):
     child = await make_user(db, name="小雨", now=now)
     await families.join_family(db, parent, code, "parent", now + 1)
     await families.join_family(db, child, code, "child", now + 2)
+    await set_nickname(db, fid, owner, "小明")
+    await set_nickname(db, fid, parent, "妈妈")
+    await set_nickname(db, fid, child, "小雨")
     return owner, parent, child, fid
 
 
@@ -91,10 +94,11 @@ async def test_remove_member_rules(db):
 async def test_leave_transfers_or_dissolves(db):
     now = 1_000_000
     owner, parent, child, fid = await _family_with_members(db, now)
+    last_before = (await families.list_log(db, fid))[0]["title"]  # 入家时的系统昵称快照（改名不回溯历史记录）
     await families.leave_family(db, owner, now)
     assert await families.get_membership(db, owner) is None
     assert (await families.get_family(db, fid))["owner_user_id"] == parent  # 转给最早加入的成员
-    assert (await families.list_log(db, fid))[0]["title"] == "小雨加入了家庭"  # 主动退出不写家庭消息
+    assert (await families.list_log(db, fid))[0]["title"] == last_before  # 主动退出不写家庭消息
     await families.leave_family(db, parent, now)
     await families.leave_family(db, child, now)
     assert await families.get_family(db, fid) is None  # 最后一人离开即解散
@@ -137,7 +141,8 @@ def test_settings_over_http(family_app):
                 token=owner_token).json()["result"]["family"]["inviteCode"]
     member_token, member_id = sign_in(client, app, sub="member", name={"givenName": "妈妈"})
     grant(client, member_token)
-    call(client, "/api/v1/family/join", {"code": code, "role": "parent"}, token=member_token)
+    r = call(client, "/api/v1/family/join", {"code": code, "role": "parent"}, token=member_token).json()["result"]
+    member_name = r["me"]["nickname"]
 
     # 个人信息：不要求订阅
     r = call(client, "/api/v1/family/members/me", {"displayName": "母亲大人", "phone": "13800000000"},
@@ -158,7 +163,8 @@ def test_settings_over_http(family_app):
 
     # 家庭消息：倒序
     titles = [x["title"] for x in call(client, "/api/v1/family/log", token=member_token).json()["result"]]
-    assert titles[:3] == ["久未出门提醒已更新", "家庭名称已修改", "妈妈加入了家庭"]
+    # 加入消息用系统分配的家庭昵称（用户X1Y2Z 格式）
+    assert titles[:3] == ["久未出门提醒已更新", "家庭名称已修改", f"{member_name}加入了家庭"]
 
     # 移出成员
     snap = call(client, "/api/v1/family/members/remove", {"userId": member_id},

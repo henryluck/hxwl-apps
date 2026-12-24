@@ -515,7 +515,7 @@ final class AppContainer: ObservableObject {
         }
         guard eligible else { return nil }
         return ReplyContext(messageId: messageId, kind: item.kind,
-                            senderName: item.whoName, body: item.body ?? "")
+                            senderName: item.whoName, body: item.body ?? "", templateId: item.templateId)
     }
 
     // MARK: - SOS（Task 41）

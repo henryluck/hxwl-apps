@@ -29,7 +29,7 @@ async def test_track_only_for_parent_members(db):
             await location.track(db, owner, bad, NOW)
         assert ei.value.code == CODE_BUSINESS_INVALID
     assert await location.track(db, owner, parent, NOW) == {
-        "latest": None, "points": [], "segments": [], "serverTime": NOW}
+        "latest": None, "points": [], "segments": [], "stops": [], "serverTime": NOW}
 
 
 async def test_track_returns_today_points_and_segments(db):

@@ -90,7 +90,7 @@ enum UITestSupport {
         case "subscriptionManage": return .subscriptionManage
         case "memberBenefits": return .memberBenefits
         case "statsInfo": return .statsInfo
-        case "versionInfo": return .versionInfo
+        case "about": return .about
         default: return nil
         }
     }

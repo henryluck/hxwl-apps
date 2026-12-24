@@ -24,6 +24,9 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Task 42：家人加入差分的基线（上次快照的成员 id 集合；onChange 每次回调后更新）
     @State private var previousMemberIds: [Int] = []
+    /// 测试反馈（12.22 表 row=16）：全局 SOS 前台轮询兜底的已见基线——首页/动态/我的
+    /// 三 Tab 任一在屏时，新出现的待响应 SOS（非本人发起、≤ 2 分钟）都弹全屏警示层。
+    @State private var seenPendingSosIds: Set<Int>?
     /// 弹层走查捷径只消费一次（--ui-test-open-sheet；见 onChange(of: bootState.stage)）
     @State private var openShortcutConsumed = false
 
@@ -52,7 +55,15 @@ struct RootView: View {
                 mainContent
             }
         }
-        .task { await container.boot() }
+        .task {
+            await container.boot()
+            // 测试反馈（12.22 表 row=23 / 产品裁定 2026-12-24）：通知 + ATT 权限改在
+            // **启动页**请求（原 spec §5.3「订阅页关闭后」口径作废）。boot() 同步还原
+            // bootState 后 stage 已就位（首启 .splash / 老用户可能直达 .main），此处立即跑
+            // 序列——PermissionSequencer 自带「一个安装只问一轮」持久标志，与后面的
+            // permissionSequenceRequested / .main 分支重复触发安全。
+            container.permissions.runAfterPaywallGate()
+        }
         .onChange(of: container.bootState.stage) { stage in
             if case .paywall(let source) = stage {
                 router.presentPaywall(source: source)
@@ -126,6 +137,23 @@ struct RootView: View {
             // 无在途令牌或已成功上报时空转。
             container.notificationService.retryPendingRegistration()
         }
+        // 测试反馈（12.22 表 row=16）：SOS 全局前台兜底——此前只在子女首页生效，用户在
+        // 动态/我的 Tab 时收不到。bootstrap 每次（推送到达 / 回前台 / 轮询）更新 pendingSos，
+        // 这里统一观察：首次记基线不弹；之后新出现、非本人发起、创建 ≤ 2 分钟 → 全屏警示层。
+        .onChange(of: container.familyService.pendingSos) { pending in
+            let ids = Set(pending.map(\.id))
+            defer { seenPendingSosIds = ids }
+            guard let seen = seenPendingSosIds else { return }
+            guard router.presentedSheet == nil, router.presentedPaywall == nil,
+                  router.sosAlert == nil, router.localSheetOnScreen == 0 else { return }
+            let fresh = Int64(Date().timeIntervalSince1970 * 1000) - 2 * 60 * 1000
+            guard let item = pending.first(where: { !seen.contains($0.id) && !$0.isSelf && $0.createdAt >= fresh })
+            else { return }
+            router.showSOSAlert(sosId: item.id, senderName: item.userName,
+                                senderAvatarURL: container.familyService.avatarURL(item.userAvatarUrl),
+                                senderAvatarId: item.userAvatarId,
+                                senderPlaceholderSlot: item.userPlaceholderSlot ?? 0)
+        }
         .onChange(of: scenePhase) { phase in
             // Task 37：回前台 → 两步授权第二步计数（grantedWhenInUse 且第二次 → 预说明）。
             if phase == .active {
@@ -148,11 +176,16 @@ struct RootView: View {
                         Task { @MainActor in
                             if let item = try? await container.familyService.getSOS(sosId: sosId) {
                                 router.showSOSAlert(sosId: sosId, senderName: item.userName,
-                                                    senderAvatarURL: container.familyService.avatarURL(item.userAvatarUrl))
+                                                    senderAvatarURL: container.familyService.avatarURL(item.userAvatarUrl),
+                                                    senderAvatarId: item.userAvatarId,
+                                                    senderPlaceholderSlot: item.userPlaceholderSlot ?? 0)
                             }
                         }
                     case .banner:
                         router.showNotice(title: title, message: body)
+                    case .toast:
+                        // V4.12.2 通知矩阵 P2：普通互动走底栏轻提示
+                        router.showInteractionToast(title: title, message: body)
                     case .silentRefresh:
                         break   // onRefresh 已在 dispatch 里统一触发
                     }
@@ -167,6 +200,11 @@ struct RootView: View {
                         // 根内容一起被目的地覆盖，栈不清则切 Tab 后看到的仍是二级页）。
                         router.homePath = NavigationPath()
                         router.selectedTab = route == .openActivity ? .activity : .home
+                    case .openMessageReply(let messageId):
+                        // V4.12.2：M01–M06 点通知直达原消息 → 回首页并打开该条回复弹层
+                        router.homePath = NavigationPath()
+                        router.selectedTab = .home
+                        router.pendingOpenMessageId = messageId
                     }
                 },
                 onRefresh: {
@@ -321,9 +359,9 @@ struct RootView: View {
                             }),
                         onClose: { router.dismissSheet() })
                         .presentationDetents([.medium, .large])
-                } else if case .versionInfo = router.presentedSheet {
+                } else if case .about = router.presentedSheet {
                     // R-48-20：同 memberBenefits——detent 由内容内 sheetFitContentHeight 声明
-                    VersionInfoSheet(router: router, onClose: { router.dismissSheet() })
+                    AboutSheet(onClose: { router.dismissSheet() })
                 }
             }
             .onAppear { router.sheetDidAppear() }
@@ -389,6 +427,8 @@ struct RootView: View {
                 SOSAlertView(senderName: alert.senderName,
                              senderRole: nil,   // 推送不带角色；显示名足够（原型 sos-person 行的 role 为示例数据）
                              senderAvatarURL: alert.senderAvatarURL,
+                             senderAvatarId: alert.senderAvatarId,
+                             senderPlaceholderSlot: alert.senderPlaceholderSlot,
                              onProcess: {
                                  router.dismissSOSAlert(reason: .handle)
                                  router.presentSOS(sosId: alert.sosId, incoming: true)
@@ -421,6 +461,17 @@ struct RootView: View {
                         try? await Task.sleep(nanoseconds: 4_000_000_000)   // 轻提示 4 秒自动消失
                         if router.toast == toast { router.toast = nil }
                     }
+            }
+        }
+        // V4.12.2 通知分级：普通互动的底栏轻提示（标题+正文；4 秒自动消失，可点关闭）
+        .overlay(alignment: .bottom) {
+            if let item = router.interactionToast {
+                ToastBannerView(text: item.title + "\n" + item.message)
+                    .task(id: item.seq) {
+                        try? await Task.sleep(nanoseconds: 4_000_000_000)
+                        if router.interactionToast?.seq == item.seq { router.interactionToast = nil }
+                    }
+                    .onTapGesture { router.interactionToast = nil }
             }
         }
         .overlay(alignment: .top) {
@@ -475,7 +526,17 @@ struct RootView: View {
     /// HomeRoute 目的地，父母端（单人等待页 / 多人首页）与子女端（三 Tab：守护 /
     /// 动态 / 我的，等待期也走三 Tab 外壳）在单人 / 多人下都能进家庭设置与「我的」。
     @ViewBuilder private var mainContent: some View {
-        if session.state.showsUnjoinedHome || router.familyFlow != nil {
+        // 测试反馈（12.22 表 row=21）：冷启动 bootstrap 未出结论（.unknown）时
+        // `showsUnjoinedHome` 为 true，会先闪一帧「创建家庭」页再切到家庭首页——
+        // 已有家庭的用户观感是「打开 App 闪创建页」。.unknown 期间改渲染中性加载页，
+        // 会话结论（匿名→noFamily / 快照→inFamily）落地后再进对应首页。
+        // 网络失败停在 .unknown 时由 NetworkMonitor.onPathSatisfied 重试 bootstrap。
+        if session.state == .unknown {
+            ZStack {
+                GuardianTheme.background.ignoresSafeArea()
+                ProgressView()
+            }
+        } else if session.state.showsUnjoinedHome || router.familyFlow != nil {
             UnjoinedFlowView(model: flow, router: router)
         } else if case .inFamily(let role) = session.state {
             if role == .parent {
@@ -491,8 +552,10 @@ struct RootView: View {
                                          isOwner: session.snapshot?.family.isOwner ?? true,
                                          onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                                          onAddMemberTap: { flow.inviteTapped(origin: .homeButton) },
-                                         memberName: session.snapshot?.me.displayName ?? "家人",
+                                         memberName: session.snapshot?.me.displayTitle ?? "家人",
                                          memberAvatarURL: container.familyService.avatarURL(session.snapshot?.me.avatarUrl ?? ""),
+                                         memberAvatarId: session.snapshot?.me.avatarId,
+                                         memberPlaceholderSlot: session.snapshot?.me.placeholderSlot ?? 0,
                                          onOpenSettings: { router.homePath.append(HomeRoute.familySettings) },
                                          onOpenProfile: { router.homePath.append(HomeRoute.profile) })
                         } else {
@@ -552,8 +615,10 @@ struct RootView: View {
                              isOwner: session.snapshot?.family.isOwner ?? false,
                              onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                              onAddMemberTap: { flow.inviteTapped(origin: .homeButton) },
-                             memberName: session.snapshot?.me.displayName ?? "家人",
+                             memberName: session.snapshot?.me.displayTitle ?? "家人",
                              memberAvatarURL: container.familyService.avatarURL(session.snapshot?.me.avatarUrl ?? ""),
+                             memberAvatarId: session.snapshot?.me.avatarId,
+                             memberPlaceholderSlot: session.snapshot?.me.placeholderSlot ?? 0,
                              onOpenSettings: { router.homePath.append(HomeRoute.familySettings) })
                 // R-fam-23：底栏已改占位布局，76pt 避让补丁删除（R-fam-20 曾加）。
             } else {
@@ -701,6 +766,7 @@ struct RootView: View {
             TrackView(familyService: container.familyService,
                       entitlement: container.entitlement,
                       mapViews: container.mapViews,
+                      mapService: container.mapService,
                       router: router,
                       userId: userId,
                       memberName: memberName,

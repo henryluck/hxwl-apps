@@ -27,6 +27,18 @@ def dispatcher(app_state):
     return notify
 
 
+async def push_users(app_state, user_ids, *, title: str, body: str, data: dict = None,
+                     interruption: str = "active") -> None:
+    """给指定用户（不要求仍在家庭）的全部设备发推送——失权 / 解散等告知用。"""
+    try:
+        sent = await apns.notify_users(
+            app_state.family_db, getattr(app_state, "apns", None), tuple(user_ids), title, body,
+            data, interruption)
+        logger.info("push users=%s title=%s accepted=%s", list(user_ids), title, sent)
+    except Exception:
+        logger.exception("push users failed title=%s", title)
+
+
 def place_body(name: str, place_name: str, action: str, is_home: bool) -> str:
     """进出围栏的推送正文（与动态文案一致：动词后保留一个空格）。"""
     return f"{name}{feed.place_verb(action, is_home)}{place_name or '常用地点'}"

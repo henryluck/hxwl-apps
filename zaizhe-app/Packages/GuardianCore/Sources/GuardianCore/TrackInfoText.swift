@@ -13,6 +13,13 @@ public enum TrackInfoText {
     /// 记录点弹层标题（原型 `caption+'的记录点'`，caption 固定「今日」）
     public static let recordsSheetTitle = "今日的记录点"
 
+    /// 停留记录行（测试反馈 12.22 row=25：出围栏后停留 ≥10 分钟合并为一条）
+    /// `HH:mm–HH:mm · 停留 N 分钟`
+    public static func stopRowLabel(arriveAt: Millis, leaveAt: Millis) -> String {
+        let minutes = max(1, Int((leaveAt - arriveAt) / 60_000))
+        return "\(TimeText.clock(arriveAt))–\(TimeText.clock(leaveAt)) · 停留 \(minutes) 分钟"
+    }
+
     /// 地图下说明条（原型 `$('#ranges')`：有轨迹「仅保留当天轨迹，每天 0 点清空」；无轨迹加「今日暂无轨迹」前缀）
     public static func rangeBar(pointCount: Int) -> String {
         pointCount > 0 ? "仅保留当天轨迹，每天 0 点清空" : "今日暂无轨迹 · 每天 0 点清空"

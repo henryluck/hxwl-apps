@@ -80,6 +80,8 @@ public enum APIEndpoint {
     public static let messageSend = "/api/v1/message/send"
     /// 回复（订阅，收件人）
     public static let messageReply = "/api/v1/message/reply"
+    /// 回复候选（V4.12.2；按原消息 ID 下发 3 条贴合原意的候选）
+    public static let messageOptions = "/api/v1/message/options"
     /// 发起 SOS（父母身份，订阅，限流）
     public static let sosSend = "/api/v1/sos/send"
     /// 响应 SOS（订阅，非发起人）

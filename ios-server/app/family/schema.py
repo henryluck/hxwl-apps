@@ -167,7 +167,32 @@ V3 = """
 ALTER TABLE users ADD COLUMN avatar_key TEXT NOT NULL DEFAULT ''
 """
 
-MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3)]
+# V4（2026-12-24 V4.12.2 增量：昵称与系统头像）：members 加家庭内昵称与系统头像分配结果。
+# - nickname / nickname_key / nickname_source：家庭昵称（generated=系统「用户A2D34」/ manual=本人
+#   手改 / legacy=迁移时沿用 users.display_name），key 为去重比较键（trim+NFKC+lower）
+# - nickname_rule_version：首次生成所用规则版本（已保存昵称不受后续规则变更影响）
+# - nickname_revision：改名的条件写入版本号（客户端带 expectedRevision）
+# - avatar_group / avatar_id / avatar_source / placeholder_slot：四类素材分配结果
+#   （catalog=素材池 / placeholder=分类缺失或同类耗尽时的文字占位）。自选照片仍在 users.avatar_key。
+# members 是复合主键表，ALTER ADD COLUMN 可在事务内执行。
+# messages 加 template_id / reply_option_id（V4.12.2 问候回复模板化）：发送时冻结模板编号与
+# 版本；回复只传 optionId，服务端按快照取文案，首回唯一。
+V4 = """
+ALTER TABLE members ADD COLUMN nickname TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN nickname_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN nickname_source TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN nickname_rule_version TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN nickname_revision INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE members ADD COLUMN avatar_group TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN avatar_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN avatar_source TEXT NOT NULL DEFAULT '';
+ALTER TABLE members ADD COLUMN placeholder_slot INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN template_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE messages ADD COLUMN template_version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE messages ADD COLUMN reply_option_id TEXT NOT NULL DEFAULT ''
+"""
+
+MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4)]
 # 需要在事务外执行的迁移版本（含 DROP 被外键引用的表；见 V2 注释）
 OFF_MIGRATIONS = {2}
 

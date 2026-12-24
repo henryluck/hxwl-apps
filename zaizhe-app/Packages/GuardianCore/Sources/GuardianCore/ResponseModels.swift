@@ -12,16 +12,32 @@ public struct User: Decodable, Equatable {
     /// 头像 URL（相对路径；空 = 未设置）
     public let avatarUrl: String
     public let createdAt: Millis
+    /// 家庭昵称（V4.12.2：系统生成「用户A2D34」或本人手改；家庭内唯一）。仅 snapshot.me 下发；
+    /// 未加入家庭或旧服务端为 nil，调用方回落 displayName。
+    public let nickname: String?
+    public let nicknameRevision: Int?
+    /// 系统头像（V4.12.2）：avatarId = FamilyAvatars.xcassets 的 imageset 名；avatarSource 为
+    /// "catalog"（有图）/ "placeholder"（文字占位）/ ""（未分配）。自选照片仍走 avatarUrl。
+    public let avatarId: String?
+    public let avatarGroup: String?
+    public let avatarSource: String?
+    public let placeholderSlot: Int?
 
     public init(id: Int, displayName: String, phone: String, avatarUrl: String = "",
-                createdAt: Millis) {
+                createdAt: Millis, nickname: String? = nil, nicknameRevision: Int? = nil,
+                avatarId: String? = nil, avatarGroup: String? = nil, avatarSource: String? = nil,
+                placeholderSlot: Int? = nil) {
         self.id = id; self.displayName = displayName; self.phone = phone
         self.avatarUrl = avatarUrl; self.createdAt = createdAt
+        self.nickname = nickname; self.nicknameRevision = nicknameRevision
+        self.avatarId = avatarId; self.avatarGroup = avatarGroup; self.avatarSource = avatarSource
+        self.placeholderSlot = placeholderSlot
     }
 
-    // 服务端旧版本不下发 avatarUrl：解码缺失时取空串
+    // 服务端旧版本不下发 avatarUrl / 昵称头像字段：解码缺失时取空值，不致整页解码失败
     enum CodingKeys: String, CodingKey {
         case id, displayName, phone, avatarUrl, createdAt
+        case nickname, nicknameRevision, avatarId, avatarGroup, avatarSource, placeholderSlot
     }
 
     public init(from decoder: Decoder) throws {
@@ -31,7 +47,16 @@ public struct User: Decodable, Equatable {
         phone = try c.decode(String.self, forKey: .phone)
         avatarUrl = try c.decodeIfPresent(String.self, forKey: .avatarUrl) ?? ""
         createdAt = try c.decode(Millis.self, forKey: .createdAt)
+        nickname = try c.decodeIfPresent(String.self, forKey: .nickname)
+        nicknameRevision = try c.decodeIfPresent(Int.self, forKey: .nicknameRevision)
+        avatarId = try c.decodeIfPresent(String.self, forKey: .avatarId)
+        avatarGroup = try c.decodeIfPresent(String.self, forKey: .avatarGroup)
+        avatarSource = try c.decodeIfPresent(String.self, forKey: .avatarSource)
+        placeholderSlot = try c.decodeIfPresent(Int.self, forKey: .placeholderSlot)
     }
+
+    /// 展示称呼：家庭昵称优先，其次账号称呼（V4.12.2）。
+    public var displayTitle: String { nickname.flatMap { $0.isEmpty ? nil : $0 } ?? displayName }
 }
 
 /// none=从未验单；active=未过期；expired=有过记录但已过期
@@ -98,10 +123,21 @@ public struct Member: Decodable, Equatable {
     public let isSelf: Bool
     /// 仅父母成员且已有位置上报时非 nil
     public let latest: MemberLatest?
+    /// 家庭昵称（V4.12.2：系统生成或本人手改；家庭内唯一）。旧服务端不下发 → nil，回落 displayName。
+    public let nickname: String?
+    public let nicknameRevision: Int?
+    /// 系统头像（V4.12.2）：avatarId = FamilyAvatars.xcassets 的 imageset 名；avatarSource 为
+    /// "catalog" / "placeholder" / ""。自选照片仍走 avatarUrl（优先级最高）。
+    public let avatarId: String?
+    public let avatarGroup: String?
+    public let avatarSource: String?
+    public let placeholderSlot: Int?
 
     public init(userId: Int, displayName: String, phone: String, avatarUrl: String = "",
                 role: String, joinedAt: Millis, isOwner: Bool, isSelf: Bool,
-                latest: MemberLatest? = nil) {
+                latest: MemberLatest? = nil, nickname: String? = nil, nicknameRevision: Int? = nil,
+                avatarId: String? = nil, avatarGroup: String? = nil, avatarSource: String? = nil,
+                placeholderSlot: Int? = nil) {
         self.userId = userId
         self.displayName = displayName
         self.phone = phone
@@ -111,11 +147,29 @@ public struct Member: Decodable, Equatable {
         self.isOwner = isOwner
         self.isSelf = isSelf
         self.latest = latest
+        self.nickname = nickname
+        self.nicknameRevision = nicknameRevision
+        self.avatarId = avatarId
+        self.avatarGroup = avatarGroup
+        self.avatarSource = avatarSource
+        self.placeholderSlot = placeholderSlot
     }
 
-    // 服务端旧版本不下发 avatarUrl：解码缺失时取空串（默认头像），不致整页解码失败
+    /// 用新资料替换本人条目（SessionStore.apply(user:)；测试反馈 12.22 row=27）：
+    /// 保留原成员条目的角色 / 入家时间 / 创建者 / 位置字段，只覆盖资料面。
+    public init(replacing old: Member, with user: User) {
+        self.init(userId: user.id, displayName: user.displayName, phone: user.phone,
+                  avatarUrl: user.avatarUrl, role: old.role, joinedAt: old.joinedAt,
+                  isOwner: old.isOwner, isSelf: old.isSelf, latest: old.latest,
+                  nickname: user.nickname, nicknameRevision: user.nicknameRevision,
+                  avatarId: user.avatarId, avatarGroup: user.avatarGroup,
+                  avatarSource: user.avatarSource, placeholderSlot: user.placeholderSlot)
+    }
+
+    // 服务端旧版本不下发 avatarUrl / 昵称头像字段：解码缺失时取空值，不致整页解码失败
     enum CodingKeys: String, CodingKey {
         case userId, displayName, phone, avatarUrl, role, joinedAt, isOwner, isSelf, latest
+        case nickname, nicknameRevision, avatarId, avatarGroup, avatarSource, placeholderSlot
     }
 
     public init(from decoder: Decoder) throws {
@@ -129,7 +183,16 @@ public struct Member: Decodable, Equatable {
         isOwner = try c.decode(Bool.self, forKey: .isOwner)
         isSelf = try c.decode(Bool.self, forKey: .isSelf)
         latest = try c.decodeIfPresent(MemberLatest.self, forKey: .latest)
+        nickname = try c.decodeIfPresent(String.self, forKey: .nickname)
+        nicknameRevision = try c.decodeIfPresent(Int.self, forKey: .nicknameRevision)
+        avatarId = try c.decodeIfPresent(String.self, forKey: .avatarId)
+        avatarGroup = try c.decodeIfPresent(String.self, forKey: .avatarGroup)
+        avatarSource = try c.decodeIfPresent(String.self, forKey: .avatarSource)
+        placeholderSlot = try c.decodeIfPresent(Int.self, forKey: .placeholderSlot)
     }
+
+    /// 展示称呼：家庭昵称优先，其次账号称呼（V4.12.2）。
+    public var displayTitle: String { nickname.flatMap { $0.isEmpty ? nil : $0 } ?? displayName }
 }
 
 /// 未加入家庭时 snapshot 为 null（bootstrap 口径）
@@ -139,6 +202,21 @@ public struct FamilySnapshot: Decodable, Equatable {
     public let family: FamilyInfo
     public let places: [Place]
     public let members: [Member]
+
+    public init(serverTime: Millis, me: User, family: FamilyInfo, places: [Place], members: [Member]) {
+        self.serverTime = serverTime
+        self.me = me
+        self.family = family
+        self.places = places
+        self.members = members
+    }
+
+    /// 用新资料替换本人（SessionStore.apply(user:)；测试反馈 12.22 row=27：换头像后
+    /// 页面仍显示旧图——所有页面读 snapshot.me / members[]，只写 session.user 不刷新）。
+    public func replacingMe(with user: User) -> FamilySnapshot {
+        FamilySnapshot(serverTime: serverTime, me: user, family: family, places: places,
+                       members: members.map { $0.isSelf ? Member(replacing: $0, with: user) : $0 })
+    }
 }
 
 // MARK: - 会话与启动（routers_account）
@@ -182,10 +260,14 @@ public struct SOSItem: Decodable, Equatable {
     public let canRespond: Bool
     /// 发起人头像（"/avatars/…" 相对路径；无头像为 ""。旧服务端不下发时按 "" 处理）
     public let userAvatarUrl: String
+    /// 发起人系统头像（V4.12.2）：avatarId = FamilyAvatars imageset 名；placeholderSlot 文字占位序号（0 = 无）
+    public let userAvatarId: String?
+    public let userPlaceholderSlot: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, userId, userName, lat, lng, acc, locationAt, hasLocation, state, createdAt
         case responderId, responderName, respondedAt, isSelf, canRespond, userAvatarUrl
+        case userAvatarId, userPlaceholderSlot
     }
 
     public init(from decoder: Decoder) throws {
@@ -206,17 +288,22 @@ public struct SOSItem: Decodable, Equatable {
         isSelf = try c.decode(Bool.self, forKey: .isSelf)
         canRespond = try c.decode(Bool.self, forKey: .canRespond)
         userAvatarUrl = try c.decodeIfPresent(String.self, forKey: .userAvatarUrl) ?? ""
+        userAvatarId = try c.decodeIfPresent(String.self, forKey: .userAvatarId)
+        userPlaceholderSlot = try c.decodeIfPresent(Int.self, forKey: .userPlaceholderSlot)
     }
 
     /// Task 24 起补充的公开构造（FeedMerge 合并与测试夹具构造用；字段与服务端 JSON 键一致）
     public init(id: Int, userId: Int, userName: String, lat: Double?, lng: Double?, acc: Double?,
                 locationAt: Millis, hasLocation: Bool, state: String, createdAt: Millis,
                 responderId: Int?, responderName: String?, respondedAt: Millis,
-                isSelf: Bool, canRespond: Bool, userAvatarUrl: String = "") {
+                isSelf: Bool, canRespond: Bool, userAvatarUrl: String = "",
+                userAvatarId: String? = nil, userPlaceholderSlot: Int? = nil) {
         self.id = id
         self.userId = userId
         self.userName = userName
         self.userAvatarUrl = userAvatarUrl
+        self.userAvatarId = userAvatarId
+        self.userPlaceholderSlot = userPlaceholderSlot
         self.lat = lat
         self.lng = lng
         self.acc = acc
@@ -276,6 +363,52 @@ public struct FeedItem: Decodable, Equatable {
     public let hasLocation: Bool?
     /// 动作人头像（"/avatars/…" 相对路径；无头像或旧服务端不下发为 nil）
     public let whoAvatarUrl: String?
+    /// 动作人系统头像（V4.12.2）：avatarId = FamilyAvatars imageset 名；placeholderSlot 文字占位序号（0 = 无）
+    public let whoAvatarId: String?
+    public let whoPlaceholderSlot: Int?
+    /// greet/peace 条目：发送时冻结的回复模板 id（V4.12.2；自由文本为 ""）
+    public let templateId: String?
+    /// inactivity 条目：关怀消息是否已回复 / 查看者能否回复（V4.12.2）
+    public let careReplied: Bool?
+    public let canReplyCare: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, refId, kind, at, updatedAt, whoId, whoName, isSelf, text, state, place
+        case messageId, body, replied, canReply, hours, careMessageId, careBody
+        case sosId, sosState, hasLocation, whoAvatarUrl
+        case whoAvatarId, whoPlaceholderSlot, templateId, careReplied, canReplyCare
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        refId = try c.decode(Int.self, forKey: .refId)
+        kind = try c.decode(String.self, forKey: .kind)
+        at = try c.decode(Millis.self, forKey: .at)
+        updatedAt = try c.decode(Millis.self, forKey: .updatedAt)
+        whoId = try c.decode(Int.self, forKey: .whoId)
+        whoName = try c.decode(String.self, forKey: .whoName)
+        isSelf = try c.decode(Bool.self, forKey: .isSelf)
+        text = try c.decode(String.self, forKey: .text)
+        state = try c.decodeIfPresent(String.self, forKey: .state)
+        place = try c.decodeIfPresent(FeedPlace.self, forKey: .place)
+        messageId = try c.decodeIfPresent(Int.self, forKey: .messageId)
+        body = try c.decodeIfPresent(String.self, forKey: .body)
+        replied = try c.decodeIfPresent(Bool.self, forKey: .replied)
+        canReply = try c.decodeIfPresent(Bool.self, forKey: .canReply)
+        hours = try c.decodeIfPresent(Int.self, forKey: .hours)
+        careMessageId = try c.decodeIfPresent(Int.self, forKey: .careMessageId)
+        careBody = try c.decodeIfPresent(String.self, forKey: .careBody)
+        sosId = try c.decodeIfPresent(Int.self, forKey: .sosId)
+        sosState = try c.decodeIfPresent(String.self, forKey: .sosState)
+        hasLocation = try c.decodeIfPresent(Bool.self, forKey: .hasLocation)
+        whoAvatarUrl = try c.decodeIfPresent(String.self, forKey: .whoAvatarUrl)
+        whoAvatarId = try c.decodeIfPresent(String.self, forKey: .whoAvatarId)
+        whoPlaceholderSlot = try c.decodeIfPresent(Int.self, forKey: .whoPlaceholderSlot)
+        templateId = try c.decodeIfPresent(String.self, forKey: .templateId)
+        careReplied = try c.decodeIfPresent(Bool.self, forKey: .careReplied)
+        canReplyCare = try c.decodeIfPresent(Bool.self, forKey: .canReplyCare)
+    }
 
     /// Task 24 起补充的公开构造（FeedMerge 由 SOSItem 合成条目、测试夹具构造用；字段与服务端 JSON 键一致）
     public init(id: String, refId: Int, kind: String, at: Millis, updatedAt: Millis,
@@ -284,8 +417,14 @@ public struct FeedItem: Decodable, Equatable {
                 replied: Bool? = nil, canReply: Bool? = nil, hours: Int? = nil,
                 careMessageId: Int? = nil, careBody: String? = nil,
                 sosId: Int? = nil, sosState: String? = nil, hasLocation: Bool? = nil,
-                whoAvatarUrl: String? = nil) {
+                whoAvatarUrl: String? = nil, whoAvatarId: String? = nil, whoPlaceholderSlot: Int? = nil,
+                templateId: String? = nil, careReplied: Bool? = nil, canReplyCare: Bool? = nil) {
         self.whoAvatarUrl = whoAvatarUrl
+        self.whoAvatarId = whoAvatarId
+        self.whoPlaceholderSlot = whoPlaceholderSlot
+        self.templateId = templateId
+        self.careReplied = careReplied
+        self.canReplyCare = canReplyCare
         self.id = id
         self.refId = refId
         self.kind = kind
@@ -388,11 +527,33 @@ public struct TrackLatest: Decodable, Equatable {
 }
 
 /// 无位置记录时 latest 为 null；segments = 相邻点间隔超过 30 分钟分段
+/// 停留记录（测试反馈 12.22 row=25：出围栏后连续 ≥10 分钟、漂移 ≤80m 的点合并为一条）
+public struct TrackStop: Decodable, Equatable {
+    public let lat: Double
+    public let lng: Double
+    public let arriveAt: Millis
+    public let leaveAt: Millis
+    public let pointCount: Int
+}
+
 public struct TrackResult: Decodable, Equatable {
     public let latest: TrackLatest?
     public let points: [TrackPoint]
     public let segments: [[TrackPoint]]
     public let serverTime: Millis
+    /// 停留记录（旧服务端不带 → 空）
+    public let stops: [TrackStop]
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        latest = try c.decodeIfPresent(TrackLatest.self, forKey: .latest)
+        points = try c.decode([TrackPoint].self, forKey: .points)
+        segments = try c.decode([[TrackPoint]].self, forKey: .segments)
+        serverTime = try c.decode(Millis.self, forKey: .serverTime)
+        stops = try c.decodeIfPresent([TrackStop].self, forKey: .stops) ?? []
+    }
+
+    enum CodingKeys: String, CodingKey { case latest, points, segments, serverTime, stops }
 }
 
 /// 位置上报响应：accepted < points.length 表示触发了单成员单日 2000 点上限
@@ -418,6 +579,33 @@ public struct Message: Decodable, Equatable {
     public let createdAt: Millis
     /// send/reply 响应里表示「你是收件人」（README 注意项；缺省容忍）
     public let canReply: Bool?
+    /// 发送时冻结的回复模板 id（V4.12.2；自由文本为 ""）
+    public let templateId: String?
+    public let templateVersion: Int?
+    /// 已回复时所选候选 id（如 "G03.2"）
+    public let replyOptionId: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, senderId, recipientId, body, origin, reply, repliedAt, createdAt, canReply
+        case templateId, templateVersion, replyOptionId
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        kind = try c.decode(String.self, forKey: .kind)
+        senderId = try c.decode(Int.self, forKey: .senderId)
+        recipientId = try c.decode(Int.self, forKey: .recipientId)
+        body = try c.decode(String.self, forKey: .body)
+        origin = try c.decode(String.self, forKey: .origin)
+        reply = try c.decode(String.self, forKey: .reply)
+        repliedAt = try c.decode(Millis.self, forKey: .repliedAt)
+        createdAt = try c.decode(Millis.self, forKey: .createdAt)
+        canReply = try c.decodeIfPresent(Bool.self, forKey: .canReply)
+        templateId = try c.decodeIfPresent(String.self, forKey: .templateId)
+        templateVersion = try c.decodeIfPresent(Int.self, forKey: .templateVersion)
+        replyOptionId = try c.decodeIfPresent(String.self, forKey: .replyOptionId)
+    }
 }
 
 // MARK: - 家庭消息（families.list_log）

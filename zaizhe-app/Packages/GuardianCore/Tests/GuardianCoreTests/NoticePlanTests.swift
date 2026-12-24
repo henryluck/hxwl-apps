@@ -17,10 +17,11 @@ final class NoticePlanTests: XCTestCase {
     }
 
     func testMessageAndFamilyPushesAreBanners() {
+        // V4.12.2 通知矩阵：无 code 的旧载荷按 type 兼容——message/family 为普通互动 → 底栏
         XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "message", sosId: nil, timeSensitive: false),
-                       .banner, "问候/报平安/家人回复推送 data.type=message")
+                       .toast, "问候/报平安/家人回复推送 data.type=message → 底栏轻提示")
         XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "family", sosId: nil, timeSensitive: false),
-                       .banner, "家人加入推送 data.type=family")
+                       .toast, "家人加入推送 data.type=family → 底栏轻提示")
     }
 
     func testFeedAndUnknownAreSilentRefresh() {
@@ -30,7 +31,37 @@ final class NoticePlanTests: XCTestCase {
                        .silentRefresh)
     }
 
-    // MARK: 点击跳转（spec §5.7：SOS 弹窗、动态页、首页）
+    // MARK: V4.12.2 通知矩阵分级（按 data.code）
+
+    func testSOSCodesOpenAlertLayer() {
+        XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "sos", code: "S04", sosId: 9, timeSensitive: true),
+                       .sosAlert(sosId: 9), "S04 发起求助（有位置）→ 强弹窗")
+        XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "sos", code: "S05", sosId: 9, timeSensitive: true),
+                       .sosAlert(sosId: 9), "S05 发起求助（缺位置）→ 强弹窗")
+    }
+
+    func testInactivityAndResponseAreBanners() {
+        XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "feed", code: "L05", sosId: nil, timeSensitive: false),
+                       .banner, "L05 久未出门 → 顶部横幅（P1）")
+        XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "sos", code: "S08", sosId: 9, timeSensitive: false),
+                       .banner, "S08 求助已响应 → 顶部横幅（P1）")
+    }
+
+    func testInteractionCodesAreToasts() {
+        for code in ["M01", "M02", "M03", "M05", "L01", "L02", "F02", "S09"] {
+            XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "message", code: code, sosId: nil,
+                                                        timeSensitive: false), .toast, "\(code) → 底栏轻提示")
+        }
+    }
+
+    func testNonPushCodesAreSilent() {
+        XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "family", code: "F03", sosId: nil, timeSensitive: false),
+                       .silentRefresh, "家庭消息（不推送）→ 静默")
+        XCTAssertEqual(ForegroundNoticePlan.resolve(dataType: "feed", code: "ZZZ", sosId: nil, timeSensitive: false),
+                       .silentRefresh, "未知编号 → 静默刷新")
+    }
+
+    // MARK: 点击跳转（spec §5.7 + V4.12.2：点通知直达原事件）
 
     func testTapRoutes() {
         XCTAssertEqual(PushTapRoute.resolve(dataType: "sos", sosId: 3), .openSOS(sosId: 3))
@@ -39,6 +70,26 @@ final class NoticePlanTests: XCTestCase {
         XCTAssertEqual(PushTapRoute.resolve(dataType: "message", sosId: nil), .openHome)
         XCTAssertNil(PushTapRoute.resolve(dataType: nil, sosId: nil))
         XCTAssertNil(PushTapRoute.resolve(dataType: "sos", sosId: nil), "sos 无 sosId → 无法路由")
+    }
+
+    func testTapMessageWithIdOpensReplySheet() {
+        XCTAssertEqual(PushTapRoute.resolve(dataType: "message", code: "M01", sosId: nil, messageId: 42),
+                       .openMessageReply(messageId: 42), "M01 通知带 messageId → 直达原消息回复弹层")
+        XCTAssertEqual(PushTapRoute.resolve(dataType: "message", code: "M02", sosId: nil, messageId: 7),
+                       .openMessageReply(messageId: 7), "M02 回复通知 → 看原问候的回复结果")
+    }
+
+    // MARK: NoticeMatrix 纯查表
+
+    func testNoticeMatrixLevels() {
+        XCTAssertEqual(NoticeMatrix.level(code: "S04", dataType: nil), .alert)
+        XCTAssertEqual(NoticeMatrix.level(code: "L05", dataType: nil), .banner)
+        XCTAssertEqual(NoticeMatrix.level(code: "F07", dataType: nil), .banner)
+        XCTAssertEqual(NoticeMatrix.level(code: "M01", dataType: nil), .toast)
+        XCTAssertEqual(NoticeMatrix.level(code: "F09", dataType: nil), .silent)
+        XCTAssertEqual(NoticeMatrix.level(code: nil, dataType: "message"), .toast)
+        XCTAssertEqual(NoticeMatrix.level(code: nil, dataType: "sos"), .alert)
+        XCTAssertEqual(NoticeMatrix.level(code: nil, dataType: nil), .silent)
     }
 
     // MARK: 成员加入差分（创建者轻提示条的轮询兜底）

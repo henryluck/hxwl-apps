@@ -73,6 +73,24 @@ async def notify_members(db: Database, client: Optional[APNsClient], family_id: 
     targets = [r for r in rows if r["user_id"] not in exclude
                and (roles is None or r["role"] in roles)
                and (only is None or r["user_id"] in only)]
+    return await _send_all(db, client, targets, title, body, data, interruption)
+
+
+async def notify_users(db: Database, client: Optional[APNsClient], user_ids, title: str, body: str,
+                       data: Optional[dict] = None, interruption: str = "active") -> int:
+    """给指定用户的全部有效设备发推送（不要求仍在家庭——失权/解散等告知用）。"""
+    if client is None or not user_ids:
+        return 0
+    ids = list(user_ids)
+    placeholders = ",".join("?" * len(ids))
+    rows = await db.all(
+        f"SELECT device_id, push_token, push_env, user_id FROM devices "
+        f"WHERE push_token != '' AND user_id IN ({placeholders})", ids)
+    return await _send_all(db, client, rows, title, body, data, interruption)
+
+
+async def _send_all(db: Database, client: APNsClient, targets: list, title: str, body: str,
+                    data: Optional[dict], interruption: str) -> int:
     if not targets:
         return 0
 

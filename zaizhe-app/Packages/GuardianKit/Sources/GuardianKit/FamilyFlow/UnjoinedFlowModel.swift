@@ -85,6 +85,7 @@ public final class UnjoinedFlowModel: ObservableObject {
         lookupSummary = nil
         codeError = nil
         lookingUp = false
+        router.pendingAutoJoinGroup = nil
     }
 
     // MARK: - 未加入家庭首页（guest）
@@ -101,12 +102,12 @@ public final class UnjoinedFlowModel: ObservableObject {
 
     /// 创建版式「下一步」：直接建家。方案 A（2026-12-22）后会话来自设备匿名身份，
     /// 不再弹 Apple 登录；只有无令牌（匿名会话因网络失败没拿到）时才提示重试。
-    public func roleNext(_ role: FamilyRole) {
+    public func roleNext(_ role: FamilyRole, group: RolePickerCopy.AvatarGroup) {
         guard session.hasToken else {
             router.showToast("网络不给力，请稍后重试")
             return
         }
-        createFamily(role: role)
+        createFamily(role: role, group: group)
     }
 
     /// 弹 Apple 账号绑定层（方案 A 后唯一入口在「我的」页；本方法保留给未来可能的流程内
@@ -122,13 +123,13 @@ public final class UnjoinedFlowModel: ObservableObject {
     /// 测试反馈（定位 App 12.22 表 row=4）：选择身份创建家庭后应直接拉起订阅，关闭订阅
     /// 停留在家庭创建成功的二维码页面。订阅页来源 `.inviteFamily(.createdPage)` 的关闭
     /// 续接就是留在建家成功页（AppRouter.perform 的 .invite(.unlockCreatedPage) 分支）。
-    public func createFamily(role: FamilyRole) {
+    public func createFamily(role: FamilyRole, group: RolePickerCopy.AvatarGroup) {
         guard !inFlight else { return }
         inFlight = true
         Task {
             defer { inFlight = false }
             do {
-                _ = try await familyService.createFamily(role: role, home: nil)
+                _ = try await familyService.createFamily(role: role, home: nil, group: group.rawValue)
                 router.dismissSheet()   // 若从登录弹层续接
                 router.familyFlow = .createdInvite   // 建家成功与邀请页
                 // 直接拉起订阅页：presentPaywall 会先把在屏 sheet 置 nil，订阅页 binding
@@ -296,36 +297,47 @@ public final class UnjoinedFlowModel: ObservableObject {
         return true
     }
 
-    /// 加入版式选身份（原型 role 页 data-flow-role 直接触发）：订阅门 → join
-    public func joinRoleSelected(_ role: FamilyRole) {
+    /// 加入版式选身份（原型 role 页 data-flow-role 直接触发）：订阅门 → join。
+    /// group：用户选定的头像分类（V4.12.2），订阅门续接时经 `pendingAutoJoinGroup` 暂存。
+    public func joinRoleSelected(_ role: FamilyRole, group: RolePickerCopy.AvatarGroup? = nil) {
         guard let code = router.pendingJoinCode, !code.isEmpty else {
             router.familyFlow = .joinCode
             return
         }
         guard entitlement.status == .subscribed else {
+            router.pendingAutoJoinGroup = group ?? router.pendingAutoJoinGroup
             router.presentPaywall(source: .joinFamily(entry: .roleChosen(role: role, code: code)))
             return
         }
-        performJoin(role: role, code: code)
+        performJoin(role: role, code: code,
+                    group: group ?? router.pendingAutoJoinGroup ?? defaultGroup(for: role))
+    }
+
+    /// 未显式选头像分类时的默认（与服务端「不猜性别」口径一致：父母默认妈妈、子女默认儿子）
+    private func defaultGroup(for role: FamilyRole) -> RolePickerCopy.AvatarGroup {
+        role == .parent ? .mother : .son
     }
 
     /// /family/join：9024/9026 等服务端文案提示并回输入邀请码页；成功进欢迎加入页。
     /// I-2：join 是异步请求，返回时用户可能已退出流程——已退出则不写回 `familyFlow`
     /// （服务端已加入成功时会话已随快照写穿成 `.inFamily`，根视图按会话态落首页/等待页）、
     /// 不弹 toast；暂存的 join 提示（M-4）一并丢弃。
-    public func performJoin(role: FamilyRole, code: String) {
+    public func performJoin(role: FamilyRole, code: String,
+                            group: RolePickerCopy.AvatarGroup? = nil) {
         guard !inFlight else { return }
         inFlight = true
         Task {
             defer { inFlight = false }
             do {
-                _ = try await familyService.joinFamily(code: code, role: role)
+                _ = try await familyService.joinFamily(code: code, role: role,
+                                                       group: (group ?? defaultGroup(for: role)).rawValue)
                 // M-4：先消费暂存的 join 提示（任何后续分支都不再使用它）
                 let joinToast = router.takePendingJoinToast()
                 // 第二轮修复 Minor-A：无条件清理（在守卫之前）——续接被守卫丢弃时若留下
                 // 陈旧的非 nil 角色，下一次同角色的 .finishJoin 续接因值未变不触发 onChange，
                 // 自动续接会被静默跳过。
                 router.pendingAutoJoinRole = nil
+                router.pendingAutoJoinGroup = nil
                 guard isJoinFlowActive else { return }
                 router.pendingJoinCode = nil
                 router.pendingJoinFamilyName = nil

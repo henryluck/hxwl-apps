@@ -63,10 +63,32 @@ def grant(client, token):
     assert r.json()["ok"] is True, r.text
 
 
+async def set_nickname(db, family_id: int, user_id: int, nickname: str):
+    """服务层单测直接改家庭昵称（绕过接口校验；HTTP 用例请走 /family/members/me/nickname）。"""
+    from app.family import profile_rules
+    await db.execute(
+        "UPDATE members SET nickname = ?, nickname_key = ?, nickname_source = 'manual' "
+        "WHERE family_id = ? AND user_id = ?",
+        (nickname, profile_rules.name_key(nickname), family_id, user_id))
+
+
+async def rename_nickname(client, token, nickname: str, expected_revision=None) -> dict:
+    """HTTP：本人改家庭昵称，返回快照。"""
+    data = {"nickname": nickname}
+    if expected_revision is not None:
+        data["expectedRevision"] = expected_revision
+    r = call(client, "/api/v1/family/members/me/nickname", data, token=token)
+    assert r.status_code == 200 and r.json()["ok"], r.text
+    return r.json()["result"]
+
+
 async def family_with_parent(db, now=1_000_000):
-    """创建者（子女）+ 一位父母成员（「家」在 HOME，半径 200 米）。返回 (owner, parent, family_id)。"""
+    """创建者（子女，昵称小明）+ 一位父母成员（昵称妈妈，「家」在 HOME，半径 200 米）。
+    返回 (owner, parent, family_id)。"""
     owner = await make_user(db, name="小明", now=now)
-    snap = await families.create_family(db, owner, "child", None, HOME, now)
+    snap = await families.create_family(db, owner, "child", None, HOME, now, group="son")
     parent = await make_user(db, name="妈妈", now=now + 1)
-    await families.join_family(db, parent, snap["family"]["inviteCode"], "parent", now + 2)
+    await families.join_family(db, parent, snap["family"]["inviteCode"], "parent", now + 2, group="mother")
+    await set_nickname(db, snap["family"]["id"], owner, "小明")
+    await set_nickname(db, snap["family"]["id"], parent, "妈妈")
     return owner, parent, snap["family"]["id"]

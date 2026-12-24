@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request
 
 from app.deps import ParsedRequest, parse_request
 from app.errors import success_response
-from app.family import families, location, notify
+from app.family import families, location, notify, reply_templates
 from app.family.db import Database
 from app.family.dependencies import current_user, get_db, request_data, subscribed_user
 from app.family.timeutil import now_ms
@@ -15,15 +15,20 @@ router = APIRouter()
 async def report(request: Request, req: ParsedRequest = Depends(parse_request),
                  user: dict = Depends(current_user),
                  db: Database = Depends(get_db)):
-    """位置上报（父母身份）：写入当天轨迹、更新最新位置、围栏判定。不要求订阅。到达/离开推送给其他成员。"""
+    """位置上报（父母身份）：写入当天轨迹、更新最新位置、围栏判定。不要求订阅。
+
+    到达/离开推送给其他成员（L01–L04 通用文案，锁屏不露地点名）。
+    """
     result = await location.report_points(db, user["id"], req.data, now_ms())
     m = await families.get_membership(db, user["id"])
     if m is not None:
         for ch in result["changes"]:
+            code = {("in", True): "L01", ("out", True): "L02",
+                    ("in", False): "L03", ("out", False): "L04"}[(ch["action"], bool(ch["isHome"]))]
+            title, body = reply_templates.notice(code)
             await notify.push(
-                request.app.state, m["family_id"], exclude=(user["id"],), title="家人动态",
-                body=notify.place_body(user["display_name"], ch["placeName"], ch["action"], ch["isHome"]),
-                data={"type": "feed"})
+                request.app.state, m["family_id"], exclude=(user["id"],), title=title, body=body,
+                data={"type": "feed", "code": code})
     return success_response({"accepted": result["accepted"]})
 
 
