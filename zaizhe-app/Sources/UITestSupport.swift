@@ -552,47 +552,59 @@ final class StubURLProtocol: URLProtocol {
         return .object([:])
     }
 
-    /// 今日轨迹：在家停留 15 分钟 → 外出移动 → 回家（V4.12.3：带 sections / strokes）。
-    /// 三段行程按 end 倒序展示：回家停留（最上）→ 移动 → 在家停留（最下）
+    /// 今日轨迹：在家停留 15 分钟 → 外出移动 15 分钟 → 回家 5 分钟（V4.12.3：带 sections / strokes）。
+    /// 时间跨度按口径自洽：stay ≥15min、observation <15min（不显示时长）；行程按 end 倒序：
+    /// 回家位置记录（最上）→ 移动 → 在家停留（最下）。
     private static func handleLocationTrack(_: Request) throws -> JSONValue {
         func point(_ ts: Double, _ lat: Double, _ lng: Double) -> JSONValue {
             .object(["ts": .number(ts), "lat": .number(lat), "lng": .number(lng), "acc": .number(10)])
         }
-        let t0 = 1_700_000_000_000.0, t1 = 1_700_000_300_000.0, t2 = 1_700_000_600_000.0
-        let t3 = 1_700_000_900_000.0, t4 = 1_700_001_200_000.0
+        // 每 5 分钟一个点：t0..t3 在家（15min stay），t3..t6 在外移动（15min move），t6..t7 回家（5min observation）
+        let m5 = 300_000.0
+        let t0 = 1_700_000_000_000.0
+        let t1 = t0 + m5, t2 = t0 + 2 * m5, t3 = t0 + 3 * m5
+        let t4 = t0 + 4 * m5, t5 = t0 + 5 * m5, t6 = t0 + 6 * m5, t7 = t0 + 7 * m5
+        let pts: [JSONValue] = [
+            point(t0, 30.0, 120.0), point(t1, 30.0, 120.0), point(t2, 30.0, 120.0),   // 在家停留 3 点
+            point(t3, 30.0005, 120.0005), point(t4, 30.001, 120.001),                 // 外出
+            point(t5, 30.0015, 120.0015), point(t6, 30.002, 120.002),
+            point(t7, 30.0, 120.0),                                                    // 回家
+        ]
+        func stroke(_ from: Double, _ to: Double, _ a: (Double, Double), _ b: (Double, Double),
+                    level: Int, color: String) -> JSONValue {
+            .object(["from": .number(from), "to": .number(to), "level": .number(Double(level)),
+                     "stroke": .string(color), "width": .number(3),
+                     "fromLat": .number(a.0), "fromLng": .number(a.1),
+                     "toLat": .number(b.0), "toLng": .number(b.1)])
+        }
         return .object([
             "latest": .object(["lat": .number(30.0), "lng": .number(120.0), "acc": .number(10),
-                               "ts": .number(t4), "placeName": .string("家")]),
-            "points": .array([point(t0, 30.0, 120.0), point(t1, 30.0, 120.0),
-                              point(t2, 30.001, 120.001), point(t3, 30.002, 120.002),
-                              point(t4, 30.0, 120.0)]),
-            "segments": .array([.array([point(t0, 30.0, 120.0), point(t1, 30.0, 120.0),
-                                        point(t2, 30.001, 120.001), point(t3, 30.002, 120.002),
-                                        point(t4, 30.0, 120.0)])]),
+                               "ts": .number(t7), "placeName": .string("家")]),
+            "points": .array(pts),
+            "segments": .array([.array(pts)]),
             "sections": .array([
-                .object(["kind": .string("stay"), "start": .number(t0), "end": .number(t1),
-                         "durationMs": .number(t1 - t0), "anchorTs": .number(t0),
-                         "anchorLat": .number(30.0), "anchorLng": .number(120.0), "pointCount": .number(2)]),
-                .object(["kind": .string("move"), "start": .number(t1), "end": .number(t4),
-                         "durationMs": .number(t4 - t1), "anchorTs": .null,
+                .object(["kind": .string("stay"), "start": .number(t0), "end": .number(t3),
+                         "durationMs": .number(t3 - t0), "anchorTs": .number(t0),
+                         "anchorLat": .number(30.0), "anchorLng": .number(120.0), "pointCount": .number(3)]),
+                .object(["kind": .string("move"), "start": .number(t3), "end": .number(t6),
+                         "durationMs": .number(t6 - t3), "anchorTs": .null,
                          "anchorLat": .null, "anchorLng": .null, "pointCount": .number(4)]),
+                .object(["kind": .string("observation"), "start": .number(t6), "end": .number(t7),
+                         "durationMs": .number(t7 - t6), "anchorTs": .number(t7),
+                         "anchorLat": .number(30.0), "anchorLng": .number(120.0), "pointCount": .number(2)]),
             ]),
             "strokes": .array([
-                .object(["from": .number(t1), "to": .number(t2), "level": .number(1), "stroke": .string("#B09ADE"),
-                         "width": .number(3), "fromLat": .number(30.0), "fromLng": .number(120.0),
-                         "toLat": .number(30.001), "toLng": .number(120.001)]),
-                .object(["from": .number(t2), "to": .number(t3), "level": .number(1), "stroke": .string("#B09ADE"),
-                         "width": .number(3), "fromLat": .number(30.001), "fromLng": .number(120.001),
-                         "toLat": .number(30.002), "toLng": .number(120.002)]),
-                .object(["from": .number(t3), "to": .number(t4), "level": .number(2), "stroke": .string("#9276CE"),
-                         "width": .number(3), "fromLat": .number(30.002), "fromLng": .number(120.002),
-                         "toLat": .number(30.0), "toLng": .number(120.0)]),
+                stroke(t3, t4, (30.0005, 120.0005), (30.001, 120.001), level: 1, color: "#B09ADE"),
+                stroke(t4, t5, (30.001, 120.001), (30.0015, 120.0015), level: 1, color: "#B09ADE"),
+                stroke(t5, t6, (30.0015, 120.0015), (30.002, 120.002), level: 1, color: "#B09ADE"),
+                // 回程与去程几何重叠 → 第二次经过，用第二色
+                stroke(t6, t7, (30.002, 120.002), (30.0, 120.0), level: 2, color: "#9276CE"),
             ]),
             "breaks": .array([]),
             "rejected": .number(0),
             "stops": .array([.object(["lat": .number(30.0), "lng": .number(120.0),
-                                      "arriveAt": .number(t0), "leaveAt": .number(t1), "pointCount": .number(2)])]),
-            "serverTime": .number(t4 + 60_000),
+                                      "arriveAt": .number(t0), "leaveAt": .number(t3), "pointCount": .number(3)])]),
+            "serverTime": .number(t7 + 60_000),
         ])
     }
 

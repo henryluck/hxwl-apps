@@ -43,6 +43,7 @@ final class JoinFlowUITests: XCTestCase {
         // 加入版式选身份（语境含家庭名）
         XCTAssertTrue(app.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
         app.buttons["role.childCard"].tap()
+        app.buttons["role.nextButton"].tap()
 
         // 欢迎加入页
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))

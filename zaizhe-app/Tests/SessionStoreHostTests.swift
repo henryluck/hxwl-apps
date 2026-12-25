@@ -194,7 +194,11 @@ final class SessionStoreHostTests: XCTestCase {
         store.apply(user: User(id: 2, displayName: "新称呼", phone: "", createdAt: 1_700_000_000_000))
         XCTAssertEqual(store.user?.displayName, "新称呼", "apply(user:) 写穿资料（updateMe 之后立即生效）")
         XCTAssertEqual(store.state, .inFamily(role: .parent), "会话状态不受影响")
-        XCTAssertEqual(store.snapshot?.me.displayName, "测试我", "快照不动（成员称呼由下次快照刷新）")
+        // c33a0cd「头像刷新」：apply(user:) 同步写穿 snapshot.me，首页/成员条立即显示新称呼，
+        // 不必等下次快照拉取。
+        XCTAssertEqual(store.snapshot?.me.displayName, "新称呼", "apply(user:) 同步写穿快照 me（头像/称呼立即生效）")
+        XCTAssertEqual(store.snapshot?.members.first { $0.isSelf }?.displayName, "新称呼",
+                       "成员列表里的自己同步刷新")
         XCTAssertTrue(store.hasToken, "令牌不受影响")
     }
 }

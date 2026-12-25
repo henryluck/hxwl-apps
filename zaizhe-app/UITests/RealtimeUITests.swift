@@ -36,6 +36,7 @@ final class RealtimeUITests: XCTestCase {
         app.buttons["joincode.submit"].tap()
         XCTAssertTrue(app.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
         app.buttons["role.childCard"].tap()
+        app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         app.buttons["joined.enterButton"].tap()
         return app

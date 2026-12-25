@@ -36,6 +36,7 @@ final class FamilyPagesUITests: XCTestCase {
         app.buttons["joincode.submit"].tap()
         XCTAssertTrue(app.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
         app.buttons["role.parentCard"].tap()
+        app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         app.buttons["joined.enterButton"].tap()
         XCTAssertTrue(app.staticTexts["幸福一家"].waitForExistence(timeout: 8))
@@ -129,6 +130,9 @@ final class FamilyPagesUITests: XCTestCase {
         app.buttons["role.parentCard"].tap()
         app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["家庭创建成功"].waitForExistence(timeout: 8))
+        // 12.22 测试反馈 row=4：建家成功后直接拉订阅页，关闭后留在建家成功页
+        let paywallClose = app.buttons["paywall.close"]
+        if paywallClose.waitForExistence(timeout: 3) { paywallClose.tap() }
         app.buttons["invite.laterButton"].tap()
         XCTAssertTrue(app.staticTexts["等待家人加入"].waitForExistence(timeout: 8), "单人等待页")
 

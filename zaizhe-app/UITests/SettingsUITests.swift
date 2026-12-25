@@ -32,6 +32,7 @@ final class SettingsUITests: XCTestCase {
         app.buttons["joincode.submit"].tap()
         XCTAssertTrue(app.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
         app.buttons["role.childCard"].tap()
+        app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         app.buttons["joined.enterButton"].tap()
         return app
@@ -48,7 +49,8 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["个人信息"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["家庭成员"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["家庭设置"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["2 / 6"].waitForExistence(timeout: 5), "成员计数徽标")
+        // 成员计数徽标（夹具家庭只有创建者妈妈 1 人；本人加入后的计数见 HomeUITests）
+        XCTAssertTrue(app.staticTexts["1 / 6"].waitForExistence(timeout: 5), "成员计数徽标")
 
         // 改称呼
         app.buttons["settings.editName"].tap()
@@ -109,8 +111,8 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["feedback.root"].waitForExistence(timeout: 5))
         app.buttons["feedback.close"].tap()
 
-        // 版本信息
-        app.staticTexts["版本信息"].tap()
-        XCTAssertTrue(app.otherElements["version.root"].waitForExistence(timeout: 5))
+        // 关于在这儿吗（V4.12.2 03：入口由「版本信息」改名）
+        app.staticTexts["关于在这儿吗"].tap()
+        XCTAssertTrue(app.otherElements["about.root"].waitForExistence(timeout: 5))
     }
 }

@@ -95,6 +95,10 @@ final class OnboardingUITests: XCTestCase {
         // 建家成功（Task 31 仍是骨架邀请页；Task 32 换完整版后此断言不变——标题同名）
         XCTAssertTrue(app.staticTexts["家庭创建成功"].waitForExistence(timeout: 5))
 
+        // 12.22 测试反馈 row=4：建家成功后直接拉订阅页，关闭后留在建家成功页
+        let paywallClose = app.buttons["paywall.close"]
+        if paywallClose.waitForExistence(timeout: 3) { paywallClose.tap() }
+
         // 稍后邀请 → 等待页（Task 32 前为骨架等待页，同名标题）
         app.buttons["invite.laterButton"].tap()
         XCTAssertTrue(app.staticTexts["等待家人加入"].waitForExistence(timeout: 5))

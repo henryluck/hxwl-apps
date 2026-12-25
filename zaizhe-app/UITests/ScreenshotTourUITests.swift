@@ -143,7 +143,9 @@ final class ScreenshotTourUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
     }
 
-    /// 建家（已登录）：选身份卡 → 下一步 → 等到建家成功页
+    /// 建家（已登录）：选身份卡 → 下一步 → 等到建家成功页。
+    /// 12.22 测试反馈 row=4：建家成功后直接拉订阅页，关闭后留在建家成功页——这里统一关掉，
+    /// 让调用方随后的建家页截图 / 「稍后邀请」都作用在真实建家页上。
     private func createFamily(_ app: XCUIApplication, parent: Bool) {
         XCTAssertTrue(app.buttons["guest.createButton"].waitForExistence(timeout: 10))
         app.buttons["guest.createButton"].tap()
@@ -155,6 +157,9 @@ final class ScreenshotTourUITests: XCTestCase {
         }
         app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["家庭创建成功"].waitForExistence(timeout: 8))
+        let paywallClose = app.buttons["paywall.close"]
+        if paywallClose.waitForExistence(timeout: 3) { paywallClose.tap() }
+        XCTAssertTrue(app.buttons["invite.laterButton"].waitForExistence(timeout: 5), "关闭订阅页后留在建家成功页")
     }
 
     // MARK: - 01–04 + 27-未订阅 + 05-未订阅（未登录首启：闪屏 / 引导 ×3 / 订阅页 / 游客首页）
@@ -181,7 +186,9 @@ final class ScreenshotTourUITests: XCTestCase {
         snap("05-未加入家庭-未订阅")
     }
 
-    // MARK: - 05 + 06 + 07 + 09（未登录已订阅：游客首页 / 创建选身份 / Apple 登录层 / 输入邀请码）
+    // MARK: - 05 + 06 + 09（未登录已订阅：游客首页 / 创建选身份 / 输入邀请码）
+    // 原型 07「通过 Apple 登录」在方案 A（2026-12-22 匿名设备身份）后不再是建家流程的一步，
+    // AppleLoginSheet 当前无呈现入口（presentLogin 无调用方）——该页暂无对应截图，清单项保留待产品定夺。
 
     func testTourGuestSignedOut() {
         let app = launch(payState: "subscribed", devLogin: false, fixture: false)
@@ -195,12 +202,6 @@ final class ScreenshotTourUITests: XCTestCase {
         app.buttons["guest.createButton"].tap()
         XCTAssertTrue(app.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
         snap("06-选择身份 · 创建 1／2")
-        // Apple 登录层（系统按钮渲染出来即可，不点）
-        app.buttons["role.parentCard"].tap()
-        app.buttons["role.nextButton"].tap()
-        XCTAssertTrue(app.buttons["auth.appleButton"].waitForExistence(timeout: 5))
-        snap("07-通过 Apple 登录")
-        app.buttons["auth.closeButton"].tap()
 
         // 输入邀请码页（未登录）
         app.buttons["role.backButton"].tap()
@@ -262,6 +263,7 @@ final class ScreenshotTourUITests: XCTestCase {
         joinFixtureToRolePicker(app)
         snap("10-选择身份 · 加入路径")
         app.buttons["role.childCard"].tap()
+        app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         snap("11-加入成功")
         app.buttons["joined.enterButton"].tap()
@@ -377,6 +379,7 @@ final class ScreenshotTourUITests: XCTestCase {
         app.buttons["guide.next"].tap()
         joinFixtureToRolePicker(app)
         app.buttons["role.parentCard"].tap()
+        app.buttons["role.nextButton"].tap()
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         app.buttons["joined.enterButton"].tap()
         XCTAssertTrue(app.staticTexts["幸福一家"].waitForExistence(timeout: 8))
@@ -476,9 +479,10 @@ final class ScreenshotTourUITests: XCTestCase {
         XCTAssertTrue(app.otherElements["feedback.root"].waitForExistence(timeout: 5))
         snap("X-反馈表单")
         app.buttons["feedback.close"].tap()
-        XCTAssertTrue(app.staticTexts["版本信息"].waitForExistence(timeout: 5))
-        app.staticTexts["版本信息"].tap()
-        XCTAssertTrue(app.otherElements["version.root"].waitForExistence(timeout: 5))
+        // V4.12.2 03：入口由「版本信息」改名「关于在这儿吗」
+        XCTAssertTrue(app.staticTexts["关于在这儿吗"].waitForExistence(timeout: 5))
+        app.staticTexts["关于在这儿吗"].tap()
+        XCTAssertTrue(app.otherElements["about.root"].waitForExistence(timeout: 5))
         snap("X-版本信息")
         // 版本信息内「隐私政策」行（登记关闭后动作 → 弹层关闭后呈现协议页）
         let privacyRow = app.buttons["version.隐私政策"]

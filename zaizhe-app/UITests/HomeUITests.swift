@@ -34,6 +34,8 @@ final class HomeUITests: XCTestCase {
         app0.buttons["joincode.submit"].tap()
         XCTAssertTrue(app0.staticTexts["你在家里是什么身份？"].waitForExistence(timeout: 5))
         app0.buttons["role.childCard"].tap()
+        // 加入版式：选身份后点「继续」（V4.12.2 二选一头像默认取该身份第一个分类，无需再选）
+        app0.buttons["role.nextButton"].tap()
         XCTAssertTrue(app0.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         app0.buttons["joined.enterButton"].tap()
         return app0
