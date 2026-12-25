@@ -19,6 +19,12 @@
   B. 生产形态（每点带 motion）：motion ∈ moving/quiet 直接采用；缺失时按位移/精度推断——
      位移 ≥ MOTION_DISP_M 且 > 两点精度 → moving；位移 ≤ 精度量级 → quiet；其余 unknown。
 真实数据只有坐标（旧版家长端未上报 motion）时走 B 的推断分支，宁可保留观测不补路线。
+
+生产形态的精度容差（仅 B 形态，不影响 A 形态对齐交付包）：
+  真机静止时 GPS 在 ±(20~85) m 精度下坐标会漂 40~60 m，若严格按 30 m 固定中心切段，一位
+  静止用户一天会被切成上百段「位置记录」（同秒重复）。因此 B 形态下停留半径按
+  RADIUS_M + max(两点半径精度, 0) 放宽：位移没有超出定位误差本身，不能证明离开了停留点。
+  A 形态（交付包 link 精确）半径仍严格 30 m。
 """
 from __future__ import annotations
 
@@ -170,15 +176,21 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
         breaks.append({"from": a["ts"], "to": b["ts"], "reason": reason})
         first(b)
 
-    def link_kind(a: dict, b: dict) -> str:
-        """A 形态（带 link）优先；否则 B 形态（motion / 坐标推断）。返回值多一个 unlinked。"""
+    def link_kind(a: dict, b: dict) -> tuple:
+        """A 形态（带 link）优先；否则 B 形态（motion / 坐标推断）。
+        返回 (kind, precise)：precise=True 表示走的是交付包 link 精确口径，半径严格 30 m；
+        precise=False 为生产推断口径，停留半径按定位精度放宽。kind 多一个 unlinked。"""
         link = b.get("link")
         if isinstance(link, dict):
             if link.get("from") != a.get("id"):
-                return "unlinked"
+                return "unlinked", True
             k = link.get("kind")
-            return k if k in MOTION_KINDS or k == "unknown" else "unknown"
-        return _motion_kind(a, b)
+            return (k if k in MOTION_KINDS or k == "unknown" else "unknown"), True
+        return _motion_kind(a, b), False
+
+    def anchor_radius(a: dict, b: dict) -> float:
+        """B 形态停留半径：30 m + 两点精度较大值（精度 ≤ 0 时与 A 形态一致）。"""
+        return RADIUS_M + max(float(a.get("acc") or 0), float(b.get("acc") or 0), 0.0)
 
     first(ordered[0])
     for i in range(1, len(ordered)):
@@ -189,7 +201,7 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
         if b["ts"] - a["ts"] > BREAK_MS:
             cut(a, b, "gap")
             continue
-        kind = link_kind(a, b)
+        kind, precise = link_kind(a, b)
         if kind in ("unknown", "unlinked"):
             cut(a, b, "unconfirmed")
             continue
@@ -212,7 +224,8 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
                 flush()
                 first(a)
             anchor = open_seg["members"][0]
-            if distance_m(anchor["lat"], anchor["lng"], b["lat"], b["lng"]) > RADIUS_M:
+            radius = RADIUS_M if precise else anchor_radius(anchor, b)
+            if distance_m(anchor["lat"], anchor["lng"], b["lat"], b["lng"]) > radius:
                 # 上一段移动的末点不再单独生成一条相同记录（对齐 trajectory.js）
                 if len(open_seg["members"]) == 1 and sections and sections[-1]["kind"] == "move" \
                         and sections[-1]["end"] == a["ts"]:

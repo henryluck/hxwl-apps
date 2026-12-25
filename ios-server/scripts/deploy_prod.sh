@@ -295,6 +295,25 @@ server {
     gzip_min_length 1024;
     gzip_types text/plain text/css application/javascript application/json image/svg+xml;
 
+    # 用户头像（/avatars/<key>）由 FastAPI StaticFiles 挂载提供（app/main.py），文件在
+    # data/avatars/ 不在 app/static/。必须用 ^~ 前缀匹配**先于**下面的静态资源正则——
+    # 否则 .jpg 被正则吃掉、到 app/static 找不到文件直接 404（测试反馈 12.24 表 row=27：
+    # 换头像提示成功但页面不更新——头像 URL 全部 404，客户端回落到默认插画）。
+    location ^~ /avatars/ {
+        proxy_pass http://edge_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 30s;
+        # 文件名含时间戳即版本号（服务端 avatar_url 带 ?v=），可长缓存
+        expires 7d;
+        add_header Cache-Control "public";
+    }
+
     location ~* \.(html|htm|css|js|png|jpe?g|gif|svg|ico|woff2?|ttf|map|mp4|webm|mov|m4v)\$ {
         expires 1h;
         add_header Cache-Control "public";

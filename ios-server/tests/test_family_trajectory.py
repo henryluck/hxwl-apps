@@ -203,3 +203,48 @@ def test_stroke_carries_coordinates_for_map():
     s = tj.project(rows, BASE)["strokes"][0]
     assert s["fromLat"] == 31.0 and s["toLat"] == 31.0003
     assert s["stroke"] == "#B09ADE" and s["width"] == 3
+
+
+# ---- 生产真机数据回归（row 30：静止用户被切成大量同秒「位置记录」） ----
+
+# 2026-12-26 生产库 user 6 在 15:42 的真实点：静止在家，精度 42~77 m，坐标在 ~60 m 范围漂
+_INDOOR_JITTER = [
+    # (ts 偏移 ms, lat, lng, acc)
+    (0,      34.205141, 117.215691, 73),
+    (7_000,  34.204907, 117.215803, 52),
+    (12_000, 34.205164, 117.215778, 77),
+    (30_000, 34.204855, 117.215824, 49),
+    (42_000, 34.204610, 117.216010, 48),
+    (49_000, 34.205025, 117.215885, 42),
+    (64_000, 34.205110, 117.215760, 55),
+]
+
+
+def test_indoor_gps_jitter_stays_one_section_not_same_second_duplicates():
+    """精度 42~77 m 的静止点每对位移 15~30 m：不能各自成段（曾出现 15:42–15:42 ×3）。"""
+    start = BASE - 3_600_000
+    rows = [{"ts": start + dt, "lat": la, "lng": ln, "acc": acc} for dt, la, ln, acc in _INDOOR_JITTER]
+    r = tj.project(rows, start + 70_000)
+    assert r["breaks"] == [], r["breaks"]
+    assert [s["kind"] for s in r["sections"]] == ["observation"]
+    assert r["sections"][0]["pointCount"] == len(_INDOOR_JITTER)
+
+
+def test_radius_tolerance_is_bounded_by_accuracy_not_unbounded():
+    """容差只放宽到定位误差量级：精度 10 m 时 45 m（> 30+10）仍 outsideAnchor 断开，
+    不会把真正的离开停留点吞进同一段。"""
+    rows = [{"ts": BASE - 600_000, "lat": 31.0, "lng": 121.0, "acc": 10, "motion": "quiet"},
+            {"ts": BASE - 540_000, "lat": 31.0 + _m_to_deg(45), "lng": 121.0, "acc": 10,
+             "motion": "quiet"}]
+    r = tj.project(rows, BASE)
+    assert r["breaks"] and r["breaks"][0]["reason"] == "outsideAnchor"
+
+
+def test_link_form_radius_stays_strict_30m_regardless_of_accuracy():
+    """A 形态（带 link）不受精度容差影响：31 m + acc 50 仍断开，与交付包口径一致。"""
+    rows = [{"id": "p1", "ts": BASE - 600_000, "lat": 31.0, "lng": 121.0, "acc": 50,
+             "quality": "ok"},
+            {"id": "p2", "ts": BASE - 540_000, "lat": 31.0 + _m_to_deg(31), "lng": 121.0, "acc": 50,
+             "quality": "ok", "link": {"from": "p1", "kind": "quiet"}}]
+    r = tj.project(rows, BASE)
+    assert r["breaks"] and r["breaks"][0]["reason"] == "outsideAnchor"
