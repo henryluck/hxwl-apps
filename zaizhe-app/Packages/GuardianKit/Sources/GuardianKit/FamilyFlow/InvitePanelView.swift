@@ -16,10 +16,10 @@ public struct InvitePanelView: View {
     /// 渲染 nil 分支的空白弹层并立即自关（「闪现白色无内容弹框」），第二次才正常。
     /// 改 `.sheet(item:)`：呈现直接由图片驱动，图在才弹、图片与内容同帧到位。
     @State private var qrDialog: QRDialogPayload?
-    // R-fam-17 单呈现不变量：本面板两个 `.sheet` 分别只由 qrDialog / shareItems 驱动。
+    // R-fam-17 单呈现不变量：本面板两个 `.sheet` 分别只由 qrDialog / sharePayload 驱动。
     // 弹层内的「分享二维码」由 InviteQRDialog 自持分享状态（嵌套呈现），不经本面板转发——
     // 原「弹层内分享 → 面板内容上的分享 sheet」竞争路径不存在。
-    @State private var shareItems: [Any]?
+    @State private var sharePayload: InviteSharePayload?
 
     /// 二维码弹层载荷（Identifiable；图片随载荷携带，呈现时必有图）
     private struct QRDialogPayload: Identifiable {
@@ -61,7 +61,7 @@ public struct InvitePanelView: View {
             } else {
                 codeCard
                 Button {
-                    shareItems = InviteCopy.shareItems(code: code)
+                    sharePayload = InviteSharePayload(code: code, qrImage: nil)
                 } label: {
                     Text(InviteCopy.panelShareCodeButton)
                 }
@@ -88,13 +88,18 @@ public struct InvitePanelView: View {
             InviteQRDialog(qrImage: payload.image, code: code, router: router,
                            onClosed: { qrDialog = nil })
         }
-        .sheet(isPresented: Binding(get: { shareItems != nil },
-                                    set: { if !$0 { shareItems = nil } })) {
-            if let shareItems {
-                ActivityShareSheet(items: shareItems)
-                    .trackedLocalSheet(router)   // 本地弹层在屏登记（Task 41：警示层延后依据）
-            }
+        .sheet(item: $sharePayload) { payload in
+            // 测试反馈 row=7：微信只收单张图，走按目标定制的 InviteShareSheet
+            InviteShareSheet(code: payload.code, qrImage: payload.qrImage)
+                .trackedLocalSheet(router)   // 本地弹层在屏登记（Task 41：警示层延后依据）
         }
+    }
+
+    /// 分享载荷（Identifiable；邀请码 + 是否带二维码图）
+    private struct InviteSharePayload: Identifiable {
+        let id = UUID()
+        let code: String
+        let qrImage: UIImage?
     }
 
     /// 邀请码卡（原型 wait-code：标签 + 大码 + 复制）

@@ -124,6 +124,20 @@ public enum NoticeMatrix {
     static func isToast(code: String?, dataType: String?) -> Bool {
         level(code: code, dataType: dataType) == .toast
     }
+
+    /// 前台收到推送时交给系统的呈现选项（`UNNotificationPresentationOptions` 的字符串形态，
+    /// 本包不引 UserNotifications）。测试反馈（12.24 表 row=31「接收信息没有提示音，只有打开
+    /// 手机查看才知道有消息」）：此前前台一律 `[]`——App 自绘的横幅/轻提示是**无声**的，
+    /// 用户在 App 内时收不到任何声音提示。
+    /// 口径：非静默级别都交 `.sound`（系统默认提示音，与锁屏/后台一致）；P0 求助再加
+    /// `.banner`（强提醒在 App 内也要有系统级横幅）；`.list` 不给（在 App 内不堆通知中心）。
+    public static func foregroundPresentationOptions(code: String?, dataType: String?) -> Set<String> {
+        switch level(code: code, dataType: dataType) {
+        case .silent: return []
+        case .toast, .banner: return ["sound"]
+        case .alert: return ["sound", "banner"]
+        }
+    }
 }
 
 /// 成员加入差分：创建者视角快照轮询发现新增成员 → 轻提示条（推送不可用时的兜底，联调用）。

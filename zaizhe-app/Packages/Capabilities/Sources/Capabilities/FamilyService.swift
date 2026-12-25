@@ -74,9 +74,10 @@ public final class FamilyService: ObservableObject {
         } catch let error as APIError {
             if error.isUnauthenticated {
                 // 9021：清令牌后立即换匿名会话（方案 A：令牌失效 ≠ 回到未登录，设备仍有
-                // 匿名身份；bootstrap 内部 signOut 已做，无令牌路径走 anonymousSignIn）。
+                // 匿名身份；无令牌路径走 anonymousSignIn）。
                 // 原错误照常抛出——本次请求已失败，调用方的 catch/文案不变。
-                session.signOut()
+                // reestablish（非 signOut）：状态回 .unknown 不闪「创建家庭」页（row=21）。
+                session.reestablish()
                 await session.bootstrap()
             } else if error.isSubscriptionRequired {
                 // 9020：先刷新一次权益再重抛（契约 §5）。refresh 返回即完成同步（F1）：
@@ -98,7 +99,7 @@ public final class FamilyService: ObservableObject {
                     do {
                         return try await api.post(endpoint, body: body, as: type)
                     } catch let retryError as APIError where retryError.isUnauthenticated {
-                        session.signOut()        // 9021：单点处理（与上方一致：换匿名会话）
+                        session.reestablish()   // 9021：单点处理（与上方一致：换匿名会话；.unknown 不闪创建页）
                         await session.bootstrap()
                         throw retryError
                     }

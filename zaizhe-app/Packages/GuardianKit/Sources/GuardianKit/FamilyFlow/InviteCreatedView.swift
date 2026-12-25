@@ -13,9 +13,16 @@ public struct InviteCreatedView: View {
     /// 二维码弹层载荷（测试反馈 12.22 表 row=6-1：此前 `.sheet(isPresented:)` 首帧 @State
     /// 未传播会闪现空白弹层；改 `.sheet(item:)` 由图片驱动，图在才弹、同帧到位）
     @State private var qrDialog: QRDialogPayload?
-    // 分享状态（R-fam-17 单呈现不变量：本页两个 `.sheet` 分别只由 qrDialog / shareItems
+    // 分享状态（R-fam-17 单呈现不变量：本页两个 `.sheet` 分别只由 qrDialog / sharePayload
     // 驱动，任何按钮动作只置其一；「分享二维码」不再同时开二维码弹层）
-    @State private var shareItems: [Any]?
+    @State private var sharePayload: InviteSharePayload?
+
+    /// 分享载荷（Identifiable；邀请码 + 是否带二维码图）
+    private struct InviteSharePayload: Identifiable {
+        let id = UUID()
+        let code: String
+        let qrImage: UIImage?
+    }
 
     /// 二维码弹层载荷（Identifiable；图片随载荷携带，呈现时必有图）
     private struct QRDialogPayload: Identifiable {
@@ -122,12 +129,10 @@ public struct InviteCreatedView: View {
             InviteQRDialog(qrImage: payload.image, code: code, router: router,
                            onClosed: { qrDialog = nil })   // 本地 sheet 关闭
         }
-        .sheet(isPresented: Binding(get: { shareItems != nil },
-                                    set: { if !$0 { shareItems = nil } })) {
-            if let shareItems {
-                ActivityShareSheet(items: shareItems)
-                    .trackedLocalSheet(router)   // 本地弹层在屏登记（Task 41：警示层延后依据）
-            }
+        .sheet(item: $sharePayload) { payload in
+            // 测试反馈 row=7：微信只收单张图，走按目标定制的 InviteShareSheet
+            InviteShareSheet(code: payload.code, qrImage: payload.qrImage)
+                .trackedLocalSheet(router)   // 本地弹层在屏登记（Task 41：警示层延后依据）
         }
     }
 
@@ -153,14 +158,14 @@ public struct InviteCreatedView: View {
             // 分享二维码：只起系统分享（图片 + 标题 + 文案，原型 shareQrImage 分享图片文件）；
             // 二维码弹层的进路只有点二维码面（修复轮 C-3：不再同时置 showQRDialog）
             guard let qrImage else { return }
-            shareItems = InviteCopy.shareItems(code: code, qrImage: qrImage)
+            sharePayload = InviteSharePayload(code: code, qrImage: qrImage)
         } label: {
             Text(InviteCopy.shareQRButton)
         }
         .buttonStyle(InvitePrimaryStyle())
         .accessibilityIdentifier("invite.shareQR")
         Button {
-            shareItems = InviteCopy.shareItems(code: code)
+            sharePayload = InviteSharePayload(code: code, qrImage: nil)
         } label: {
             Text(InviteCopy.shareCodeButton)
         }

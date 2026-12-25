@@ -41,17 +41,27 @@ public final class SessionStore: ObservableObject {
         return !token.isEmpty
     }
 
-    /// 启动 bootstrap：无令牌 → 匿名会话（成功后 .noFamily；失败 → .notLoggedIn）；
-    /// 9021 → 清令牌 → 同样走匿名；其他错误保持现状不打断启动（网络恢复后由调用方再试）。
+    /// 启动 bootstrap：无令牌 → 匿名会话 → 拉快照；9021 → reestablish()（清令牌、状态回
+    /// .unknown 不闪创建页）→ 同样走匿名；网络失败保持现状不打断启动（恢复后由调用方再试）。
     /// 请求进行中时再次调用直接返回（修复轮 E3）。
+    ///
+    /// 测试反馈（12.24 表 row=21「打开 App 闪一下创建页再跳到我的家庭」）：此前匿名登录后
+    /// 状态先落 `.noFamily`（根视图渲染「创建我的家庭」首页），要等调用方再调一次 bootstrap
+    /// 才切 `.inFamily`。匿名会话按 deviceId upsert，同一设备拿回的是同一账号——登录成功
+    /// 后**同一次调用内**接着拉快照，结论（noFamily / inFamily）落地前状态保持 `.unknown`
+    /// （根视图停中性加载页）。
     public func bootstrap() async {
         guard !isBootstrapping else { return }
-        guard hasToken else {
-            await bootstrapAnonymously()
-            return
-        }
         isBootstrapping = true
         defer { isBootstrapping = false }
+        if !hasToken {
+            guard await signInAnonymously() else { return }
+        }
+        await fetchSnapshot()
+    }
+
+    /// 带令牌拉家庭快照：snapshot → .inFamily；无 → .noFamily；9021 → 换匿名后重拉一次。
+    private func fetchSnapshot() async {
         do {
             let result = try await client.post(APIEndpoint.familyBootstrap,
                                                body: EmptyBody(),
@@ -64,46 +74,62 @@ public final class SessionStore: ObservableObject {
                 state = .noFamily
             }
         } catch let error as APIError where error.isUnauthenticated {
-            signOut()
-            await bootstrapAnonymously()
+            reestablish()
+            if await signInAnonymously() { await fetchSnapshot() }
         } catch {
             Log.warn("[Session] bootstrap 失败（保持当前状态）: \(error.localizedDescription)")
         }
     }
 
-    /// 无令牌路径：换匿名会话。网络失败留在 .notLoggedIn（根视图落未加入家庭首页，
+    /// 换匿名会话（登录部分）。成功 true；状态回 `.unknown` 等快照结论——不把 signIn()
+    /// 置的 `.noFamily` 泄漏给根视图。失败落 `.notLoggedIn`（根视图落未加入家庭首页，
     /// 网络恢复后 AppContainer 的重试判据会再调 bootstrap）；服务端拒绝（9028 缺设备号等）
-    /// 同样 .notLoggedIn 并记日志。
-    private func bootstrapAnonymously() async {
-        isBootstrapping = true
-        defer { isBootstrapping = false }
+    /// 同样 `.notLoggedIn` 并记日志。
+    private func signInAnonymously() async -> Bool {
         guard let signIn = anonymousSignIn else {
             state = .notLoggedIn
-            return
+            return false
         }
         do {
             _ = try await signIn()
-            // signIn() 内部已调 self.signIn(token:user:) 把状态置为 .noFamily
+            state = .unknown
+            return true
         } catch {
             Log.warn("[Session] 匿名会话失败: \(error.localizedDescription)")
             state = .notLoggedIn
+            return false
         }
     }
 
     /// Task 29 AccountService 登录成功后调用：令牌入 Keychain。
-    public func signIn(token: String, user: User) {
+    /// `resolveState: false`（匿名会话路径）：状态回 `.unknown` 由紧随其后的 bootstrap 拉
+    /// 快照定结论——不先落 `.noFamily`（根视图会闪一帧「创建我的家庭」，测试反馈 row=21）。
+    public func signIn(token: String, user: User, resolveState: Bool = true) {
         KeychainStore.set(token, for: Self.tokenKey)
         self.user = user
         snapshot = nil
-        state = .noFamily
+        state = resolveState ? .noFamily : .unknown
     }
 
-    /// 清令牌回未登录（9021 / 用户登出）。
+    /// 清令牌回未登录（用户登出 / 注销账号）。
     public func signOut() {
         KeychainStore.remove(Self.tokenKey)
         user = nil
         snapshot = nil
         state = .notLoggedIn
+    }
+
+    /// 令牌失效（9021 / Apple 凭证失效）**立即换匿名会话**时用：同样清令牌与快照，但状态
+    /// 回 `.unknown` 而不是 `.notLoggedIn`——根视图在 `.unknown` 期间渲染中性加载页。
+    /// 测试反馈（12.24 表 row=21「打开 App 闪退直达我的家庭」）：此前这里调 signOut()，
+    /// 状态先落 `.notLoggedIn`（根视图切「创建我的家庭」首页一帧），bootstrap 再切
+    /// `.noFamily`，随后真正快照到位 `.inFamily`——已有家庭的用户看到的是「闪一下
+    /// 创建页再跳到家庭页」。`.unknown` 让根视图整段停在加载页，结论落地再切。
+    public func reestablish() {
+        KeychainStore.remove(Self.tokenKey)
+        user = nil
+        snapshot = nil
+        state = .unknown
     }
 
     /// Task 29 FamilyService 拿到快照后调用（建家/加入/成员变动）。

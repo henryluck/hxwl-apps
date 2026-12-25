@@ -14,7 +14,7 @@ public struct InviteQRDialog: View {
     /// `router.dismissSheet()` 关不掉它（建家成功页 presentedSheet 本为 nil），
     /// 在面板里则会连面板一起关——由宿主传 `{ showQRDialog = false }`。
     let onClosed: () -> Void
-    @State private var shareItems: [Any]?
+    @State private var qrShareCode: String?
     @State private var saveFailed = false
 
     public init(qrImage: UIImage, code: String, router: AppRouter,
@@ -53,7 +53,7 @@ public struct InviteQRDialog: View {
                     .stroke(Color(hex: "E1D8F2"), lineWidth: 1))
                 .accessibilityLabel("家庭邀请二维码，邀请码 \(code)")
             Button {
-                shareItems = InviteCopy.shareItems(code: code, qrImage: qrImage)
+                qrShareCode = code
             } label: {
                 Text(InviteCopy.qrSheetShareButton)
             }
@@ -84,10 +84,10 @@ public struct InviteQRDialog: View {
         // sheetOnScreen 已在屏，计数同增同减、语义不变）
         .trackedLocalSheet(router)
         // 分享 sheet 挂在弹层内容上（嵌套呈现）；关掉即清状态，不留粘滞 binding
-        .sheet(isPresented: Binding(get: { shareItems != nil },
-                                    set: { if !$0 { shareItems = nil } })) {
-            if let shareItems {
-                ActivityShareSheet(items: shareItems)
+        .sheet(isPresented: Binding(get: { qrShareCode != nil },
+                                    set: { if !$0 { qrShareCode = nil } })) {
+            if let qrShareCode {
+                InviteShareSheet(code: qrShareCode, qrImage: qrImage)
                     .trackedLocalSheet(router)
             }
         }

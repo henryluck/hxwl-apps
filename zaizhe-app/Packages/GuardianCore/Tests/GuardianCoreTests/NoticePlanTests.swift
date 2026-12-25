@@ -134,3 +134,36 @@ final class NoticePlanTests: XCTestCase {
         return try! JSONDecoder().decode(Member.self, from: Data(json.utf8))
     }
 }
+
+// MARK: - 前台系统呈现选项（测试反馈 12.24 表 row=31：App 内收消息无提示音）
+
+final class NoticeForegroundPresentationTests: XCTestCase {
+    func testNonSilentLevelsPlaySound() {
+        // P2 轻提示（问候 / 报平安）
+        XCTAssertTrue(NoticeMatrix.foregroundPresentationOptions(code: "M01", dataType: "message").contains("sound"))
+        // P1 横幅（久未出门）
+        XCTAssertTrue(NoticeMatrix.foregroundPresentationOptions(code: "L05", dataType: "feed").contains("sound"))
+    }
+
+    func testAlertLevelGetsSoundAndBanner() {
+        XCTAssertEqual(NoticeMatrix.foregroundPresentationOptions(code: "S04", dataType: "sos"),
+                       ["sound", "banner"])
+    }
+
+    func testSilentLevelHandsNothingToSystem() {
+        // 矩阵里不发手机通知的编号 / 未知编号：前台仍只静默刷新
+        XCTAssertEqual(NoticeMatrix.foregroundPresentationOptions(code: "X99", dataType: nil), [])
+        XCTAssertEqual(NoticeMatrix.foregroundPresentationOptions(code: nil, dataType: "unknown"), [])
+    }
+
+    func testLegacyPayloadByTypeStillSounds() {
+        XCTAssertTrue(NoticeMatrix.foregroundPresentationOptions(code: nil, dataType: "message").contains("sound"))
+        XCTAssertTrue(NoticeMatrix.foregroundPresentationOptions(code: nil, dataType: "sos").contains("banner"))
+    }
+
+    func testToastAndBannerNeverShowSystemBanner() {
+        // App 内自绘横幅/轻提示的级别不叠系统横幅，只借系统声音
+        XCTAssertFalse(NoticeMatrix.foregroundPresentationOptions(code: "M01", dataType: "message").contains("banner"))
+        XCTAssertFalse(NoticeMatrix.foregroundPresentationOptions(code: "L05", dataType: "feed").contains("banner"))
+    }
+}

@@ -122,6 +122,25 @@ struct AMapMapView: UIViewRepresentable {
         /// 多一次落下动画，无功能影响，留待模拟器冒烟核对）
         private var pendingNoDropIDs: Set<String> = []
 
+        /// 围栏中心标：28pt 紫色实心圆 + 白环，图像中心即真实坐标（centerOffset 归零）。
+        /// 用 UIGraphicsImageRenderer 现画，不引入资源文件；@2x/@3x 按屏幕 scale 出图。
+        static let fenceCenterImage: UIImage = {
+            let side: CGFloat = 28
+            let format = UIGraphicsImageRendererFormat.default()
+            format.scale = UIScreen.main.scale
+            let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+            return renderer.image { ctx in
+                let cg = ctx.cgContext
+                let rect = CGRect(x: 0, y: 0, width: side, height: side)
+                cg.setFillColor(UIColor.white.cgColor)
+                cg.addPath(UIBezierPath(ovalIn: rect).cgPath)
+                cg.fillPath()
+                cg.setFillColor(UIColor(red: 0.46, green: 0.36, blue: 0.77, alpha: 1).cgColor)
+                cg.addPath(UIBezierPath(ovalIn: rect.insetBy(dx: 4, dy: 4)).cgPath)
+                cg.fillPath()
+            }
+        }()
+
         init(config: AMapMapConfig) {
             self.config = config
             super.init()
@@ -326,6 +345,29 @@ struct AMapMapView: UIViewRepresentable {
             if annotation is MAUserLocation {
                 return nil
             }
+            // 围栏中心标走普通 MAAnnotationView（自绘圆图，锚点=图像中心）；其余样式沿用
+            // MAPinAnnotationView 大头针（锚点=底尖，成员/家/SOS 等到达点语义）。
+            if let mapAnnotation = annotation as? MapAnnotation, mapAnnotation.specStyle == .fence {
+                let identifier = "zaizhe.fenceCenter"
+                // 初始化器为 ObjC 可失败导入：新建失败时退回复用队列，仍失败则本帧不显示
+                let reused = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+                    as? MAAnnotationView
+                guard let fenceView = reused
+                        ?? MAAnnotationView(annotation: annotation, reuseIdentifier: identifier) else {
+                    return reused
+                }
+                fenceView.annotation = annotation
+                // 测试反馈（12.24 表 row=28）：此前用 MAPinAnnotationView 默认大头针（锚点=
+                // 底尖）+ centerOffset(0,-12) 做视觉补偿——但 centerOffset 只挪图片不挪坐标：
+                // 拖动结束时 SDK 按钉视图「底尖」落点算新坐标，钉身却整体在坐标上方，于是
+                // 「手动位置和选中的位置不符合」。改为以中心为锚的圆形中心标，centerOffset
+                // 归零：点击/拖动落点与圆心严格一致，也符合「围栏中心点」语义（不是到达点）。
+                fenceView.image = Self.fenceCenterImage
+                fenceView.centerOffset = .zero
+                fenceView.canShowCallout = false
+                fenceView.isDraggable = mapAnnotation.specDraggable
+                return fenceView
+            }
             let identifier = "zaizhe.pin"
             var annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
                 as? MAPinAnnotationView
@@ -347,12 +389,7 @@ struct AMapMapView: UIViewRepresentable {
                 annotationView?.isDraggable = mapAnnotation.specDraggable
                 switch mapAnnotation.specStyle {
                 case .member, .home: annotationView?.pinColor = .purple
-                case .fence:
-                    annotationView?.pinColor = .purple
-                    // 测试反馈（12.22 表 row=28）：MAPinAnnotationView 默认锚点是图钉底尖，
-                    // 钉身整体位于真实坐标上方——点击地图后视觉中心总在点击位置上面。
-                    // centerOffset 为正下移视图，让钉身视觉中心对齐实际坐标。
-                    annotationView?.centerOffset = CGPoint(x: 0, y: -12)
+                case .fence: break   // 已在上方走 MAAnnotationView 分支返回
                 case .sos, .latest: annotationView?.pinColor = .red
                 case .start: annotationView?.pinColor = .green
                 }

@@ -83,7 +83,9 @@ public final class AccountService: ObservableObject {
     public func signInAnonymously() async throws -> User {
         let result = try await api.postPublic(APIEndpoint.familySessionAnonymous,
                                               body: EmptyBody(), as: SessionResult.self)
-        session.signIn(token: result.token, user: result.user)
+        // resolveState=false：状态停 .unknown，由 SessionStore.bootstrap 紧接着拉快照定结论
+        //（同设备匿名登录拿回的是同一账号，可能已有家庭；先落 .noFamily 会闪创建页，row=21）
+        session.signIn(token: result.token, user: result.user, resolveState: false)
         return result.user
     }
 
@@ -100,9 +102,11 @@ public final class AccountService: ObservableObject {
                 // 三种失效态统一登出后换匿名会话（方案 A）：令牌与快照随 signOut() 清空，
                 // appleSub 一并移除；bootstrap 的无令牌路径会拿回设备匿名身份，
                 // 用户仍可用（功能受订阅门控制），需要时再去「我的」重新绑定 Apple。
-                session.signOut()
+                // reestablish（非 signOut）：状态回 .unknown，根视图停加载页，不闪创建页（row=21）。
+                // 不在此处 bootstrap——调用方（AppContainer.boot）紧接着调 session.bootstrap()，
+                // 在同一次调用里完成匿名登录 + 拉快照；这里多做一次只会多一跳 .noFamily。
+                session.reestablish()
                 KeychainStore.remove(Self.appleSubKey)
-                await session.bootstrap()
             case .authorized:
                 break
             @unknown default:

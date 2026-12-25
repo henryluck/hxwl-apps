@@ -146,8 +146,15 @@ extension NotificationService: UNUserNotificationCenterDelegate {
             self.dispatch(userInfo: userInfo, timeSensitive: timeSensitive,
                           openedByTap: false, title: content.title, body: content.body)
         }
-        // App 内自绘呈现（警示层/轻提示条），不弹系统横幅
-        completionHandler([])
+        // App 内自绘呈现（警示层/轻提示条），不弹系统横幅——**但声音必须交给系统**
+        // （测试反馈 12.24 表 row=31：自绘横幅/轻提示无声，用户在 App 内收消息没有任何
+        // 提示音）。非静默级别给 .sound；P0 求助再加 .banner（App 内也要系统级强提醒）。
+        var options: UNNotificationPresentationOptions = []
+        let raw = NoticeMatrix.foregroundPresentationOptions(code: userInfo["code"] as? String,
+                                                             dataType: userInfo["type"] as? String)
+        if raw.contains("sound") { options.insert(.sound) }
+        if raw.contains("banner") { options.insert(.banner) }
+        completionHandler(options)
     }
 
     public nonisolated func userNotificationCenter(

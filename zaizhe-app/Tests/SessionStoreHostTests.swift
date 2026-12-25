@@ -171,6 +171,43 @@ final class SessionStoreHostTests: XCTestCase {
         XCTAssertFalse(store.hasToken)
     }
 
+    // MARK: - 测试反馈 12.24 表 row=21：令牌失效换匿名时不得闪「创建家庭」页
+
+    /// reestablish 与 signOut 的区别：清令牌/快照相同，但状态回 .unknown（根视图停加载页）。
+    func testReestablishKeepsUnknownSoRootNeverShowsUnjoinedHome() {
+        let store = SessionStore(client: client)
+        store.signIn(token: "t", user: User(id: 2, displayName: "x", phone: "", createdAt: 1))
+        store.apply(snapshot: FamilySnapshotFixture.anyParent)
+        store.reestablish()
+        XCTAssertFalse(store.hasToken)
+        XCTAssertNil(store.snapshot)
+        XCTAssertEqual(store.state, .unknown, "reestablish 状态回 .unknown，不落 .notLoggedIn")
+    }
+
+    /// 9021 场景：令牌失效 → 匿名登录拿回同一账号 → 同一次 bootstrap 内拉到快照 →
+    /// 直接 .inFamily。全程不出现 .noFamily（否则根视图会闪一帧「创建我的家庭」）。
+    func test9021ThenAnonymousWithFamilyNeverPassesThroughNoFamily() async throws {
+        BootstrapStub.respondUnauthenticated = true
+        BootstrapStub.snapshotNil = false
+        let store = SessionStore(client: client)
+        var seen: [SessionState] = []
+        let cancellable = store.$state.sink { seen.append($0) }
+        defer { cancellable.cancel() }
+        store.anonymousSignIn = { [weak store] in
+            // 模拟 AccountService：匿名登录成功后置新令牌（9021 桩只对首个旧令牌生效）
+            BootstrapStub.respondUnauthenticated = false
+            // 与 AccountService.signInAnonymously 同口径：resolveState=false 不落 .noFamily
+            store?.signIn(token: "anon-token", user: User(id: 6, displayName: "家人6", phone: "",
+                                                          createdAt: 1_700_000_000_000), resolveState: false)
+            return User(id: 6, displayName: "家人6", phone: "", createdAt: 1_700_000_000_000)
+        }
+        await store.bootstrap()
+        XCTAssertEqual(store.state, .inFamily(role: .parent), "匿名登录拿回同一账号的家庭")
+        XCTAssertTrue(store.hasToken)
+        XCTAssertFalse(seen.contains(.noFamily),
+                       "状态序列不得经过 .noFamily（会闪创建页）；实际：\(seen)")
+    }
+
     // MARK: - 修复轮 E3：bootstrap 重入防护
 
     func testConcurrentBootstrapIssuesSingleRequest() async throws {

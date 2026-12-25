@@ -119,9 +119,9 @@ targets:
           # 与 ArbitraryLoads 并存会收窄语义，数盟明文 HTTP 端点全发不出（参考工程真机定案）
           NSAllowsArbitraryLoads: true
         # 归因风控字段 isInstalledWeChat 需微信 scheme 探测白名单（文档 8.4.1）。
-        # 测试反馈（12.22 表 row=7）：分享邀请码选微信无法使用——系统分享面板据
-        # canOpenURL 判定「微信可接收」，只声明 weixin 时新版微信（8.0+）不走此 scheme，
-        # 需补 weixinULAPI（分享/登录）与 weixinURLParamsAPI；wechat 为通用兜底。
+        # 测试反馈（12.22 表 row=7）：「不支持的分享类型」根因是载荷类型而非 scheme——
+        # 微信分享扩展只收单张图片/单个 https 链接（见 InviteShareSheet）。本白名单只
+        # 服务 isInstalledWeChat 探测：weixinULAPI（8.0+）/ weixinURLParamsAPI / wechat 兜底。
         LSApplicationQueriesSchemes: [weixin, weixinULAPI, weixinURLParamsAPI, wechat]
         # 短 scheme + 包名 scheme（巨量 deeplink 规范：scheme = 包名，透传 clickid）
         CFBundleURLTypes:
