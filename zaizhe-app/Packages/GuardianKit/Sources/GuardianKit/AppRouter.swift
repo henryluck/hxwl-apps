@@ -217,6 +217,14 @@ public final class AppRouter: ObservableObject {
     /// 通知首页 / 动态页：SOS 状态已变更，请立即刷新
     public func notifySOSStateChanged() { sosStateVersion += 1 }
 
+    /// 消息状态变更信号（测试反馈 12.25 表 row=29 / 12.22 表 row=24）：回复成功后递增，
+    /// 首页与动态页观察到变化立即刷新 feed——否则卡片仍显示「待回复」，用户再点发现
+    /// 候选为空回复不了（服务端其实已回复），表现为「有时能回复有时不能」。
+    @Published public private(set) var messageStateVersion: Int = 0
+
+    /// 通知首页 / 动态页：消息回复状态已变更，请立即刷新
+    public func notifyMessageStateChanged() { messageStateVersion += 1 }
+
     // MARK: - SOS 全屏警示层与续接（Task 41；R-rt-7 / R-rt-11）
 
     /// 前台 SOS 全屏警示层上下文（sosId + 推送 alert 里的发起人名；Task 42 的前台呈现填充）

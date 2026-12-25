@@ -149,6 +149,10 @@ public struct ChildHomeView: View {
         .onChange(of: router.sosStateVersion) { _ in
             Task { await feedModel.refresh(); await onPollSnapshot() }
         }
+        // 测试反馈（12.25 表 row=29）：回复 / 发出消息后立即刷新，卡片即时翻转为「已回复」
+        .onChange(of: router.messageStateVersion) { _ in
+            Task { await feedModel.refresh(); await onPollSnapshot() }
+        }
         .onChange(of: router.pendingOpenMessageId) { messageId in
             guard let messageId else { return }
             router.pendingOpenMessageId = nil

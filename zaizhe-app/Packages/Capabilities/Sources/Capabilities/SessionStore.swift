@@ -32,6 +32,18 @@ public final class SessionStore: ObservableObject {
     /// AccountService（后者持有本类型，会构造环）。
     public var anonymousSignIn: (() async throws -> User)?
 
+    /// bootstrap 结果的旁路订阅（测试反馈 12.22/12.24 表 row=16）：`fetchSnapshot()` 成功后
+    /// 把整个 `BootstrapResult` 交给订阅者——`FamilyService` 用它回填 `pendingSos` /
+    /// `entitlement`。此前冷启动只走 `SessionStore.bootstrap()`，这两个字段要等第一次
+    /// `FamilyService.bootstrap()`（登录后或手动刷新）才有值，导致**冷启动时待响应 SOS
+    /// 不显示、全屏警示层不弹**。SessionStore 不直接持有 FamilyService（构造环），走回调。
+    private var bootstrapObservers: [(BootstrapResult) -> Void] = []
+
+    /// 订阅 bootstrap 结果（幂等：同一闭包标识重复注册不叠加；FamilyService init 时挂一次）
+    public func onBootstrapResult(_ handler: @escaping (BootstrapResult) -> Void) {
+        bootstrapObservers.append(handler)
+    }
+
     public init(client: EncryptedAPIClient) {
         self.client = client
     }
@@ -73,6 +85,8 @@ public final class SessionStore: ObservableObject {
                 snapshot = nil
                 state = .noFamily
             }
+            // 旁路通知（FamilyService 回填 pendingSos/entitlement；见 bootstrapObservers 注释）
+            for observer in bootstrapObservers { observer(result) }
         } catch let error as APIError where error.isUnauthenticated {
             reestablish()
             if await signInAnonymously() { await fetchSnapshot() }

@@ -139,16 +139,15 @@ struct RootView: View {
         }
         // 测试反馈（12.22 表 row=16）：SOS 全局前台兜底——此前只在子女首页生效，用户在
         // 动态/我的 Tab 时收不到。bootstrap 每次（推送到达 / 回前台 / 轮询）更新 pendingSos，
-        // 这里统一观察：首次记基线不弹；之后新出现、非本人发起、创建 ≤ 2 分钟 → 全屏警示层。
+        // 这里统一观察：新出现（或首次基线时已存在）且新鲜、非本人发起的待响应求助 →
+        // 全屏警示层。判定口径抽到 `SOSAlertPolicy.pick`（单测覆盖）。
         .onChange(of: container.familyService.pendingSos) { pending in
             let ids = Set(pending.map(\.id))
             defer { seenPendingSosIds = ids }
-            guard let seen = seenPendingSosIds else { return }
             guard router.presentedSheet == nil, router.presentedPaywall == nil,
                   router.sosAlert == nil, router.localSheetOnScreen == 0 else { return }
-            let fresh = Int64(Date().timeIntervalSince1970 * 1000) - 2 * 60 * 1000
-            guard let item = pending.first(where: { !seen.contains($0.id) && !$0.isSelf && $0.createdAt >= fresh })
-            else { return }
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            guard let item = SOSAlertPolicy.pick(pending, seen: seenPendingSosIds, now: now) else { return }
             router.showSOSAlert(sosId: item.id, senderName: item.userName,
                                 senderAvatarURL: container.familyService.avatarURL(item.userAvatarUrl),
                                 senderAvatarId: item.userAvatarId,
@@ -310,18 +309,21 @@ struct RootView: View {
                     GreetSheet(context: context, familyService: container.familyService,
                                onClose: {
                                    router.dismissSheet()
+                                   router.notifyMessageStateChanged()   // 发出后 feed 立即显示新条目
                                    router.showToast("已向\(context.name)发送问候")   // 自拟（原型「已模拟…」为审核文案）
                                })
                 } else if case .peace(let context) = router.presentedSheet {
                     PeaceSheet(context: context, familyService: container.familyService,
                                onClose: {
                                    router.dismissSheet()
+                                   router.notifyMessageStateChanged()   // 发出后 feed 立即显示新条目
                                    router.showToast("已向\(context.name)报平安")   // 自拟
                                })
                 } else if case .reply(let context) = router.presentedSheet {
                     ReplySheet(context: context, familyService: container.familyService,
                                onClose: {
                                    router.dismissSheet()
+                                   router.notifyMessageStateChanged()   // row=29：卡片立即翻转为「已回复」
                                    router.showToast("已回复")   // 自拟
                                })
                 } else if case .dial(let context) = router.presentedSheet {

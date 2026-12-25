@@ -168,6 +168,11 @@ public struct ParentHomeView: View {
         .onChange(of: router.sosStateVersion) { _ in
             Task { await refreshHome() }
         }
+        // 测试反馈（12.25 表 row=29）：回复 / 发出消息后立即刷新——否则卡片仍显示
+        // 「待回复」，再点发现候选为空（服务端已回复），表现为「有时能回复有时不能」
+        .onChange(of: router.messageStateVersion) { _ in
+            Task { await refreshHome() }
+        }
         .onChange(of: router.pendingOpenMessageId) { messageId in
             guard let messageId else { return }
             router.pendingOpenMessageId = nil

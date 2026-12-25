@@ -95,6 +95,10 @@ public struct ActivityView: View {
         .onChange(of: router.sosStateVersion) { _ in
             Task { await model.refresh() }
         }
+        // 测试反馈（12.25 表 row=29）：回复 / 发出消息后立即刷新，卡片即时翻转为「已回复」
+        .onChange(of: router.messageStateVersion) { _ in
+            Task { await model.refresh() }
+        }
         .sheet(isPresented: $showFilter) {
             filterSheet
                 .sheetOpaquePanel()   // 本地弹层不经 RootView 宿主，实底白面板各自调用（R-48-11 口径统一）

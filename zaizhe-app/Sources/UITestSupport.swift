@@ -97,6 +97,26 @@ enum UITestSupport {
         KeychainStore.set("expired-token-from-previous-install", for: SessionStore.tokenKey)
     }
 
+    /// 测试反馈（12.22/12.24 表 row=16）验证夹具 `--ui-test-pending-sos`：冷启动时服务端
+    /// 已有一条**新鲜**（30 秒前）且非本人发起的待响应求助——用来录屏核对全屏警示层
+    /// 是否弹出（修复前首次建立基线无条件 return，只留首页横幅）。须与 --reset-state 同用。
+    @MainActor
+    static func preparePendingSOSIfNeeded() {
+        guard isActive, ProcessInfo.processInfo.arguments.contains("--ui-test-pending-sos") else { return }
+        UserDefaults.standard.set(true, forKey: "finishedOnboarding")
+        let state = StubURLProtocol.State.shared
+        state.familyName = "幸福一家"
+        state.familyCode = "123456"
+        state.ownerRole = "parent"
+        state.members = [StubURLProtocol.StubMember(id: 1, role: "parent", name: "妈妈"),
+                         StubURLProtocol.StubMember(id: 2, role: "child", name: "测试我")]
+        state.deviceMemberId = 2
+        state.deviceInFamily = true
+        state.payState = "subscribed"
+        state.token = "ui-test-session-token"
+        state.pendingSOSItems = [StubURLProtocol.StubPendingSOS(id: 5, userName: "妈妈", ageMs: 30_000)]
+    }
+
     /// 把名字映射成路由级弹层（RootView 在 bootState 进入 .main 时调用一次）
     @MainActor
     static func debugSheet(named name: String) -> AppSheet? {
@@ -196,10 +216,20 @@ final class StubURLProtocol: URLProtocol {
         var name: String
     }
 
+    /// 桩待响应求助（测试反馈 12.22/12.24 表 row=16 夹具：冷启动时已有一条新鲜求助）
+    struct StubPendingSOS {
+        var id: Int
+        var userName: String
+        /// 距当前时间多少毫秒前创建（用来构造「新鲜」/「不新鲜」两种形态）
+        var ageMs: Int64
+    }
+
     final class State {
         static let shared = State()
         private init() {}
         var token: String?
+        /// bootstrap 的 pendingSos（默认空；--ui-test-pending-sos 夹具预置一条）
+        var pendingSOSItems: [StubPendingSOS] = []
         var familyName: String?
         var familyCode: String?
         var ownerRole: String?
@@ -232,6 +262,7 @@ final class StubURLProtocol: URLProtocol {
 
         func reset() {
             token = nil
+            pendingSOSItems = []
             familyName = nil
             familyCode = nil
             ownerRole = nil
@@ -441,7 +472,23 @@ final class StubURLProtocol: URLProtocol {
             : .null
         return .object(["user": userJSON(id: 1, name: state.members.first?.name ?? "测试我"),
                         "snapshot": snapshot,
-                        "pendingSos": .array([]),
+                        "pendingSos": .array(state.pendingSOSItems.map { sos in
+                            let now = Int64(Date().timeIntervalSince1970 * 1000)
+                            return .object([
+                                "id": .number(Double(sos.id)),
+                                "userId": .number(1),
+                                "userName": .string(sos.userName),
+                                "lat": .null, "lng": .null, "acc": .null,
+                                "locationAt": .number(0),
+                                "hasLocation": .bool(false),
+                                "state": .string("pending"),
+                                "createdAt": .number(Double(now - sos.ageMs)),
+                                "responderId": .null, "responderName": .null,
+                                "respondedAt": .number(0),
+                                "isSelf": .bool(false),
+                                "canRespond": .bool(true),
+                            ])
+                        }),
                         "entitlement": entitlementJSON()])
     }
 

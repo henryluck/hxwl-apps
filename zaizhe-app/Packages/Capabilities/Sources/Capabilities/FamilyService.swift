@@ -36,6 +36,13 @@ public final class FamilyService: ObservableObject {
         self.api = api
         self.session = session
         self.entitlementRefresher = entitlement
+        // 冷启动的 bootstrap 走 SessionStore.bootstrap()（含匿名登录/9021 重试），结果经
+        // 旁路回调回填 pendingSos/entitlement——否则这两个字段要等第一次 FamilyService.bootstrap()
+        // 才有值，冷启动时待响应 SOS 不显示（测试反馈 12.22/12.24 表 row=16）。
+        session.onBootstrapResult { [weak self] result in
+            self?.pendingSos = result.pendingSos
+            self?.entitlement = result.entitlement
+        }
     }
 
     // MARK: 便捷查询（读 session.snapshot，真值在 GuardianCore.SnapshotQueries）

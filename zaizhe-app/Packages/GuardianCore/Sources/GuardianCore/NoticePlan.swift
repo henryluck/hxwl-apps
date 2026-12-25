@@ -1,6 +1,37 @@
 import Foundation
 
-// MARK: - 推送呈现与跳转计划（Task 42；spec §5.7；V4.12.2 按通知矩阵分级）
+// MARK: - SOS 全屏警示层的弹框判定（测试反馈 12.22/12.24 表 row=16）
+
+/// 判断「新出现的待响应求助」是否应弹全屏警示层。
+///
+/// 抽成纯函数便于单测：`RootView` 的 `onChange(of: pendingSos)` 每次快照更新时调用，
+/// 传入当前待响应列表、上一轮已见 id 集合与当前时间。
+///
+/// 口径：
+/// - **只弹新鲜的**：`createdAt` 距 `now` 不超过 `freshWindowMs`（默认 2 分钟）——
+///   避免冷启动/回前台时把几十分钟前的旧求助当新事件弹出来打断用户；
+/// - **非本人发起**：自己发的求助不弹给自己；
+/// - **本轮新出现**：`seen` 非 nil 时要求不在上一轮集合里；`seen == nil` 表示首次建立
+///   基线——此时**仍允许弹**新鲜且非本人的求助（冷启动时父母刚发的 SOS 不能只留一条
+///   首页横幅，见 row=16「若在 app 内应弹出框」），但不新鲜的只记基线不弹。
+public enum SOSAlertPolicy {
+
+    /// 新鲜窗口：求助创建后多久内仍视为「新事件」（毫秒）
+    public static let freshWindowMs: Int64 = 2 * 60 * 1000
+
+    /// 返回应弹框的那条求助；nil = 本轮不弹
+    public static func pick(_ pending: [SOSItem], seen: Set<Int>?, now: Int64,
+                            freshWindowMs: Int64 = SOSAlertPolicy.freshWindowMs) -> SOSItem? {
+        let freshCutoff = now - freshWindowMs
+        return pending.first { item in
+            item.createdAt >= freshCutoff
+                && !item.isSelf
+                && (seen == nil || !seen!.contains(item.id))
+        }
+    }
+}
+
+// MARK: - 推送呈现与跳转计划（Task 42；spec §5.7；V4.12.2 按通知矩阵分级)
 
 /// 前台收到推送的呈现计划（V4.12.2 通知矩阵：普通互动底栏 / 重要事件横幅 / 求助强弹窗）。
 /// 分级按推送 `data.code`（60 场景编号）；无 code 的旧载荷按 `data.type` 兼容。
