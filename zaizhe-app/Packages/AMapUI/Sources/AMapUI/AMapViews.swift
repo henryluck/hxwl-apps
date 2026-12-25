@@ -194,6 +194,9 @@ private struct TrackMapView: View {
             config: AMapMapConfig(
                 annotations: startAndLatestAnnotations,
                 polylines: segments.map(\.points),
+                // V4.12.3 TR05：按重复级别着色（浅 → 深），3 pt 不透明实线
+                polylineColors: segments.map(\.colorHex),
+                polylineWidth: 3,
                 // I1 居中语义（centerToken=0 表示无指令，协调器初值同为 0）：
                 // ① 首帧有轨迹 → fitOverlays 包络全线，首帧不发单点居中指令；
                 // ② 首帧无轨迹 → onAppear 置 token=1，居中最新点。

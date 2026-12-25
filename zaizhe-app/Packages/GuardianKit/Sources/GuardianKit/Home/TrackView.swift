@@ -3,9 +3,10 @@ import CoreKit
 import GuardianCore
 import SwiftUI
 
-/// 位置与今日轨迹（原型 child.html track / 审核稿 21：只展示北京时间当天的记录；
-/// 骨架 = 导航栏 + 居中灰色副标题 + 全出血地图（右侧 ＋/−/定位控件）+ 白色底部信息面板
-/// （图例汇总行 + 「记录点」文字链接，默认收起、点击弹记录点列表）。
+/// 位置与今日轨迹（V4.12.3 今日轨迹专项：只展示北京时间当天的记录；地图与「今日行程」
+/// 共用服务端同一份 sections / strokes）。
+/// 骨架 = 导航栏 + 居中灰色副标题 + 全出血地图（右侧 ＋/−/定位控件）+ 白色底部面板
+/// （图例汇总行 + 「今日行程」列表：按本段结束时间倒序，点行聚焦该段并展开时间明细）。
 public struct TrackView: View {
     @ObservedObject var router: AppRouter
     /// 保留：接口签名按前序计划冻结（本页未消费——锁态由入口 LockBlockView 承担；审查 M-4）
@@ -18,7 +19,8 @@ public struct TrackView: View {
     private let homePlace: Place?
     @StateObject private var model: TrackModel
     @State private var now: Millis = 0
-    @State private var showRecords = false
+    /// 行程明细弹层
+    @State private var showSectionDetail = false
     /// 围栏外逆地理地址（按 latest 坐标缓存；坐标变化才重查）
     @State private var outsideAddress: String?
     @State private var outsideAddressKey: String?
@@ -74,24 +76,34 @@ public struct TrackView: View {
         }
         .onDisappear { model.stopPolling() }
         .onChange(of: scenePhase) { phase in
-            if phase == .active {
-                Task { await model.refresh() }   // 回前台立即刷新（spec §5.7）
-                model.startPolling()             // 恢复 20 秒轮询（R-rt-1 scenePhase 门控）
-            } else {
-                model.stopPolling()              // 退后台暂停轮询（R-rt-1）
-            }
+            handleScenePhase(phase)
         }
-        .sheet(isPresented: $showRecords) {
-            recordsSheet
+        .sheet(isPresented: $showSectionDetail) {
+            sectionDetailSheet
                 .sheetOpaquePanel()   // 本地弹层不经 RootView 宿主，实底白面板各自调用（R-48-11 口径统一）
                 .presentationDetents([.medium, .large])
                 .trackedLocalSheet(router)   // 本地弹层在屏登记（Task 41 补口：警示层延后依据）
         }
     }
 
+    /// 前后台切换：回前台先验证日界（TR09）再刷新并恢复轮询；退后台停轮询（R-rt-1）
+    private func handleScenePhase(_ phase: ScenePhase) {
+        guard phase == .active else {
+            model.stopPolling()
+            return
+        }
+        Task { @MainActor in
+            let key = TimeText.dayKey(Int64(Date().timeIntervalSince1970 * 1000))
+            if let server = model.result?.serverTime, TimeText.dayKey(server) != key {
+                model.clearForNewDay()
+            }
+            await model.refresh()
+            model.startPolling()
+        }
+    }
+
     /// 导航栏（自绘返回 + 居中标题；与改版前一致）
-    private var navBar: some View {
-        HStack {
+    private var navBar: some View {        HStack {
             Button {
                 if !router.homePath.isEmpty { router.homePath.removeLast() }
             } label: {
@@ -115,8 +127,7 @@ public struct TrackView: View {
         .padding(.vertical, 8)
     }
 
-    /// 副标题（原型 `#ranges`：导航栏下方**居中灰色说明条**，审核稿 21 A-1——
-    /// 改版前误放在地图卡内左下角白色胶囊里）
+    /// 副标题（原型 `#ranges`：导航栏下方**居中灰色说明条**，审核稿 21 A-1）
     private var subtitle: some View {
         Text(TrackInfoText.rangeBar(pointCount: model.result?.points.count ?? 0))
             .font(.system(size: 13))
@@ -125,29 +136,38 @@ public struct TrackView: View {
             .padding(.vertical, 6)
     }
 
-    // MARK: 地图（全出血：左右贴边、上接副标题、下接白色面板——审核稿 21 A-2；
-    // trackMap；无数据占位走 NullMapViews/门控占位。蓝点口径（Task 30 修复轮后）：
-    // AMapMapConfig.showsUserLocation 是唯一事实源、工厂默认不出本机蓝点——本页展示的是
-    // 所选父母成员的轨迹与最新位置标注，查看者（子女）本机不上报位置，不依赖也不显示蓝点，
-    // trackMap(segments:latest:) 调用保持默认形态）
+    // MARK: 地图（全出血；V4.12.3 TR05：按 strokes 着色——首次浅紫、第二次加深、
+    // 第三次起固定；几何重叠不合并业务记录。蓝点口径不变：本页展示所选父母成员的
+    // 轨迹与最新位置，查看者本机不出蓝点）
 
     private var mapArea: some View {
         ZStack(alignment: .bottomTrailing) {
-            let segments = (model.result?.segments ?? []).map { chunk in
-                MapTrackSegment(points: chunk.map { MapCoordinate(latitude: $0.lat, longitude: $0.lng) })
-            }
+            // TR08：回到当前位置 = 取消历史选中，回被查看家长最新可用位置
             let latest = model.result?.latest.map { MapCoordinate(latitude: $0.lat, longitude: $0.lng) }
-            mapViews.trackMap(segments: segments, latest: latest,
+            mapViews.trackMap(segments: mapSegments, latest: latest,
                               camera: MapCameraRequest(camera))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             mapTools
         }
     }
 
-    /// 地图右侧控件（原型 `.maptools`：＋／−／定位准星三个白色圆钮，右 12 下 14、
-    /// 间距 7；审核稿 21 A-3。动作 = 原型 child.html:637–640 data-camera 三钮：
-    /// 放大 / 缩小 / 回到家人最新位置——经 camera 指令交给地图实现（收尾修复 C-1；
-    /// 地图不可用时照常显示，指令在 Null / 门控占位下空转、按钮保持可点）
+    /// 地图折线：优先用 V4.12.3 的 strokes（带重复级别着色）；旧服务端无 strokes 时
+    /// 退回 segments 深紫单色
+    private var mapSegments: [MapTrackSegment] {
+        if let strokes = model.result?.strokes, !strokes.isEmpty {
+            return strokes.map { stroke in
+                MapTrackSegment(points: [
+                    MapCoordinate(latitude: stroke.fromLat, longitude: stroke.fromLng),
+                    MapCoordinate(latitude: stroke.toLat, longitude: stroke.toLng),
+                ], level: stroke.level.rawValue)
+            }
+        }
+        return (model.result?.segments ?? []).map { chunk in
+            MapTrackSegment(points: chunk.map { MapCoordinate(latitude: $0.lat, longitude: $0.lng) })
+        }
+    }
+
+    /// 地图右侧控件（原型 `.maptools`：＋／−／定位准星三个白色圆钮；审核稿 21 A-3）
     private var mapTools: some View {
         VStack(spacing: 7) {
             toolButton(symbol: "plus", label: "放大地图", identifier: "track.zoomIn") {
@@ -157,6 +177,8 @@ public struct TrackView: View {
                 camera.perform(.zoomOut)
             }
             toolButton(symbol: "scope", label: "回到家人最新位置", identifier: "track.recenter") {
+                model.selectedPointId = nil          // TR08：取消历史选中
+                model.expandedSection = nil
                 camera.perform(.recenter)
             }
         }
@@ -179,8 +201,8 @@ public struct TrackView: View {
         .accessibilityLabel(label)
     }
 
-    // MARK: 白色底部信息面板（原型 `.mapcard`：地点名 + 地址行 + 分隔线 +
-    // 图例汇总行 + 「记录点」文字链接；审核稿 21 B-5/B-6/B-7）
+    // MARK: 白色底部信息面板（地点名 + 地址行 + 分隔线 + 图例汇总行 +
+    // 「今日行程」列表——V4.12.3 TR07）
 
     private var infoPanel: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -193,7 +215,6 @@ public struct TrackView: View {
                     .foregroundColor(GuardianTheme.textSecondary)
             }
             if model.loadFailed, model.result == nil {
-                // 失败态（简报要求：自拟文案 + 允许重试；重试走下拉刷新，与子女首页动态区同口径）
                 Text("轨迹加载失败，下拉重试")
                     .font(.system(size: 13))
                     .foregroundColor(GuardianTheme.textSecondary)
@@ -206,25 +227,18 @@ public struct TrackView: View {
                     .font(.system(size: 13))
                     .foregroundColor(GuardianTheme.textSecondary)
                 Spacer()
-                Button {
-                    showRecords = true
-                } label: {
-                    // 原型 `.more`：紫色文字链接、默认收起，点击才展开记录点弹层
-                    //（审核稿 21 A-4/B-6；展开态 = 既有 recordsSheet，展开样式照旧）
-                    Text("记录点")
-                        .font(.system(size: 13))
-                        .foregroundColor(GuardianTheme.textPurple)
-                        .padding(.horizontal, 2)
-                        .frame(minHeight: 28)
-                }
-                .disabled((model.result?.points.count ?? 0) == 0)
-                .accessibilityIdentifier("track.recordsButton")
+                Text(TrackInfoText.itineraryTitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPurple)
+                    .padding(.horizontal, 2)
+                    .frame(minHeight: 28)
+                    .accessibilityIdentifier("track.itineraryTitle")
             }
             .padding(.top, 6)
             .overlay(alignment: .top) {
-                // 地点标题 / 地址行与图例行之间的分隔线（原型 .track-meta border-top，审核稿 21 B-7）
                 Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)   // 原型色，无对应令牌
             }
+            itineraryList
         }
         .padding(.horizontal, 17)
         .padding(.top, 13)
@@ -238,9 +252,49 @@ public struct TrackView: View {
         .accessibilityIdentifier("track.infoCard")
     }
 
-    /// 最新位置所在地点名（latest = nil（还没拉到/该成员无位置上报）→「位置待设置」口径，
-    /// 不借「家」名顶位；placeName 为空 = 在所有围栏之外（README 口径）→ 回退「家」名，
-    /// 「家」待设置时空串不渲染）
+    /// 今日行程列表（TR07：按 end 倒序；点停留聚焦该位置，点移动聚焦该段范围；
+    /// 进入明细可按时间选择每次有效定位）
+    private var itineraryList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            let rows = model.itinerary
+            if rows.isEmpty {
+                Text(model.result == nil ? "" : "今日暂无行程")
+                    .font(.system(size: 13))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                    .accessibilityIdentifier("track.itinerary.empty")
+            } else {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, section in
+                    Button {
+                        model.expandedSection = section
+                        showSectionDetail = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(section.kind == .stay ? GuardianTheme.primary
+                                      : section.kind == .move ? Color(hex: "B09ADE") : GuardianTheme.separator)
+                                .frame(width: 8, height: 8)
+                            Text(TrackInfoText.sectionRow(kind: section.kind, start: section.start,
+                                                          end: section.end, durationMs: section.durationMs,
+                                                          placeName: model.placeName(for: section, homePlace: homePlace)))
+                                .font(.system(size: 14))
+                                .foregroundColor(GuardianTheme.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(GuardianTheme.textSecondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("track.itinerary.row.\(section.start)")
+                    Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+                }
+            }
+        }
+    }
+
+    /// 最新位置所在地点名（latest = nil → 「位置待设置」；placeName 为空 = 在所有围栏之外 →
+    /// 回退「家」名，「家」待设置时空串不渲染）
     private var placeLine: String {
         guard let latest = model.result?.latest else { return "位置待设置" }
         if !latest.placeName.isEmpty { return latest.placeName }
@@ -266,48 +320,69 @@ public struct TrackView: View {
         }
     }
 
-    /// 鲜度时间基准（审查 M-2 取舍：用 `TrackResult.serverTime` 而非补刷本地 `now`）——
-    /// serverTime 与 latest.ts 同属服务端时钟域（避免本机时钟偏差），且随每拍 20 秒轮询
-    /// 更新 `result` 触发重渲染，鲜度行在页停留期间自然老化、不恒显「刚刚更新」。
-    /// `?? now` 是不可达兜底（O-1 登记，收尾 Task 44 注明）：鲜度行只在 `result != nil`
-    /// 时渲染，取值时 result 必非 nil；签名按前序计划冻结，兜底保留作防御。
+    /// 鲜度时间基准（审查 M-2 取舍：用 `TrackResult.serverTime` 而非补刷本地 `now`）
     private var freshnessBase: Millis {
         model.result?.serverTime ?? now
     }
 
-    // MARK: 记录点弹层（原型 `今日的记录点`；倒序，最近在上。
-    // 默认收起——页面上只有「记录点」文字链接（审核稿 21 A-4：默认展开的列表卡无原型参考，
-    // 改版前置于面板下方的 recordsCard 已按裁定移除，展开态即本弹层，样式照旧））
+    // MARK: 行程明细弹层（TR07：按时间选择每次有效定位；选中时地图、时间、位置同步更新；
+    // 收起明细回到原列表位置，地图不强制跳回最新）
 
-    private var recordsSheet: some View {
+    private var sectionDetailSheet: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(TrackInfoText.recordsSheetTitle)
-                .font(.system(size: 19, weight: .medium))
-                .foregroundColor(GuardianTheme.textPrimary)
-            ScrollView {
-                VStack(spacing: 0) {
-                    // 测试反馈（12.22 row=25）：停留记录优先——围栏外连续 ≥10 分钟的
-                    // 点合并为一条「HH:mm–HH:mm · 停留 N 分钟」，不再是 285 个散点
-                    let stops = model.result?.stops ?? []
-                    ForEach(Array(stops.enumerated()), id: \.offset) { _, stop in
-                        Text(TrackInfoText.stopRowLabel(arriveAt: stop.arriveAt, leaveAt: stop.leaveAt))
-                            .font(.system(size: 14))
-                            .foregroundColor(GuardianTheme.textPrimary)
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                        Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
-                    }
-                    if stops.isEmpty {
-                        ForEach(model.pointRowLabels(now: now, homePlace: homePlace), id: \.self) { label in
-                            Text(label)
-                                .font(.system(size: 14))
-                                .foregroundColor(GuardianTheme.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+            if let section = model.expandedSection {
+                Text(TrackInfoText.sectionRow(kind: section.kind, start: section.start, end: section.end,
+                                              durationMs: section.durationMs,
+                                              placeName: model.placeName(for: section, homePlace: homePlace)))
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                Text("\(section.pointCount) 次定位")
+                    .font(.system(size: 13))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(model.points(in: section), id: \.ts) { point in
+                            Button {
+                                model.selectedPointId = point.ts   // 选点：地图、时间、位置同步更新
+                            } label: {
+                                pointRow(point)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("track.point.\(point.ts)")
                         }
                     }
                 }
+                .accessibilityIdentifier("track.sectionDetail.list")
+            } else {
+                Text("行程已更新，请重新选择")
+                    .font(.system(size: 14))
+                    .foregroundColor(GuardianTheme.textSecondary)
             }
         }
         .padding(20)
+    }
+
+    private func pointRow(_ point: TrackPoint) -> some View {
+        let selected = model.selectedPointId == point.ts
+        return HStack(spacing: 10) {
+            Circle()
+                .fill(selected ? GuardianTheme.primary : GuardianTheme.separator)
+                .frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TrackInfoText.pointTime(point.ts))
+                    .font(.system(size: 14, weight: selected ? .medium : .regular))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                Text(String(format: "%.5f, %.5f", point.lat, point.lng))
+                    .font(.system(size: 12))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                    .accessibilityIdentifier("track.point.coord.\(point.ts)")
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .background(selected ? GuardianTheme.lightPurple : Color.clear)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+        }
     }
 }

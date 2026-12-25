@@ -86,12 +86,25 @@ public struct MapMemberMarker: Equatable, Identifiable {
     }
 }
 
-/// 轨迹分段（来自 TrackResult.segments——30 分钟分段已在服务端切好）
+/// 轨迹折线（V4.12.3 TR05：按重复级别着色——首次浅紫 #B09ADE、第二次 #9276CE、
+/// 第三次起固定 #765CC4；3 pt 不透明实线，浅到深顺序绘制，几何重叠不合并）
 public struct MapTrackSegment: Equatable {
     public let points: [MapCoordinate]
+    /// 重复级别（nil = 旧服务端无着色信息，用最深色 #765CC4 与旧版一致）
+    public let level: Int?
 
-    public init(points: [MapCoordinate]) {
+    public init(points: [MapCoordinate], level: Int? = nil) {
         self.points = points
+        self.level = level
+    }
+
+    /// 线色 hex（无 # 前缀）
+    public var colorHex: String {
+        switch level {
+        case 1: return "B09ADE"
+        case 2: return "9276CE"
+        default: return "765CC4"
+        }
     }
 }
 

@@ -39,6 +39,11 @@ public enum TimeText {
         formatter("HH:mm").string(from: date(ts))
     }
 
+    /// 北京时间 "HH:mm:ss"（V4.12.3 TR07：行程明细同一分钟有多次定位时显示秒）
+    public static func clockWithSeconds(_ ts: Millis) -> String {
+        formatter("HH:mm:ss").string(from: date(ts))
+    }
+
     /// 北京时间当天 0 点的毫秒时间戳（服务端 bjt_day_start_ms 同口径）
     public static func dayStartMillis(_ ts: Millis) -> Millis {
         Int64(calendar.startOfDay(for: date(ts)).timeIntervalSince1970 * 1000)

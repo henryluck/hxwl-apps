@@ -43,15 +43,16 @@ final class TrackInfoTextTests: XCTestCase {
     }
 
     func testSummarySegmented() {
+        // V4.12.3：「分段显示 / 记录位于同一地点」后缀由「今日行程」列表取代，汇总行只报点数
         XCTAssertEqual(TrackInfoText.summary(pointCount: 10, hasMultipleSegments: true,
                                              allSamePlace: false, now: now),
-                       "今日 · 10 个记录点 · 分段显示")
+                       "今日 · 10 个记录点")
     }
 
     func testSummarySamePlace() {
         XCTAssertEqual(TrackInfoText.summary(pointCount: 7, hasMultipleSegments: false,
                                              allSamePlace: true, now: now),
-                       "今日 · 7 个记录点 · 记录位于同一地点")
+                       "今日 · 7 个记录点")
     }
 
     func testSummaryMovingSingleSegmentHasNoSuffix() {
@@ -101,5 +102,64 @@ final class TrackInfoTextTests: XCTestCase {
 
     func testRecordsSheetTitle() {
         XCTAssertEqual(TrackInfoText.recordsSheetTitle, "今日的记录点")
+    }
+
+    // MARK: 今日行程（V4.12.3 TR07）
+
+    private func bjt(_ h: Int, _ m: Int, _ s: Int = 0) -> Millis {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+        return Int64(calendar.date(from: DateComponents(year: 2026, month: 12, day: 24,
+                                                        hour: h, minute: m, second: s))!
+            .timeIntervalSince1970 * 1000)
+    }
+
+    func testStayRowUsesPlaceNameAndDuration() {
+        // 12:46–14:11 = 85 分钟 → 「1 小时 25 分钟」（TR07 产品示例逐字）
+        let row = TrackInfoText.sectionRow(kind: .stay, start: bjt(12, 46), end: bjt(14, 11),
+                                           durationMs: 85 * 60_000, placeName: "家")
+        XCTAssertEqual(row, "12:46–14:11 · 家 · 停留 1 小时 25 分钟")
+    }
+
+    func testStayRowWithoutPlaceNameSaysUnnamedNotHome() {
+        // TR07：地点缺失用「未命名地点」，不默认写「家」
+        let row = TrackInfoText.sectionRow(kind: .stay, start: bjt(9, 0), end: bjt(9, 20),
+                                           durationMs: 20 * 60_000, placeName: nil)
+        XCTAssertEqual(row, "09:00–09:20 · 未命名地点 · 停留 20 分钟")
+        let empty = TrackInfoText.sectionRow(kind: .stay, start: bjt(9, 0), end: bjt(9, 20),
+                                             durationMs: 20 * 60_000, placeName: "")
+        XCTAssertTrue(empty.contains("未命名地点"))
+    }
+
+    func testMoveRow() {
+        let row = TrackInfoText.sectionRow(kind: .move, start: bjt(12, 46), end: bjt(13, 46),
+                                           durationMs: 3_600_000, placeName: nil)
+        XCTAssertEqual(row, "12:46–13:46 · 移动 · 1 小时")
+    }
+
+    func testObservationRowHasNoDuration() {
+        // TR07：未满 15 分钟不写成已停留，不显示时长
+        let row = TrackInfoText.sectionRow(kind: .observation, start: bjt(8, 0), end: bjt(8, 10),
+                                           durationMs: nil, placeName: nil)
+        XCTAssertEqual(row, "08:00–08:10 · 位置记录")
+    }
+
+    func testDurationTextRoundsDownAndSubMinute() {
+        XCTAssertEqual(TrackInfoText.durationText(59_999), "不足 1 分钟")
+        XCTAssertEqual(TrackInfoText.durationText(60_000), "1 分钟")
+        XCTAssertEqual(TrackInfoText.durationText(14 * 60_000 + 59_999), "14 分钟")
+        XCTAssertEqual(TrackInfoText.durationText(60 * 60_000), "1 小时")
+        XCTAssertEqual(TrackInfoText.durationText(85 * 60_000), "1 小时 25 分钟")
+        XCTAssertEqual(TrackInfoText.durationText(nil), "")
+        XCTAssertEqual(TrackInfoText.durationText(0), "")
+    }
+
+    func testPointTimeShowsSeconds() {
+        XCTAssertEqual(TrackInfoText.pointTime(bjt(12, 46, 5)), "12:46:05")
+    }
+
+    func testItineraryTitles() {
+        XCTAssertEqual(TrackInfoText.itineraryTitle, "今日行程")
+        XCTAssertEqual(TrackInfoText.sectionSheetTitle, "行程明细")
     }
 }

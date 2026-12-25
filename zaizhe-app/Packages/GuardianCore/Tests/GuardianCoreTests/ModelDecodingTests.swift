@@ -200,6 +200,63 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertNil(result.latest)
     }
 
+    // MARK: 轨迹 V4.12.3（sections / strokes / breaks；旧服务端不带 → 空）
+
+    func testTrackResultDecodesV4123Projection() throws {
+        let result = try decode(TrackResult.self, """
+        {"latest":null,
+         "points":[{"ts":1700000000000,"lat":31.0,"lng":121.0,"acc":5},
+                   {"ts":1700000600000,"lat":31.0003,"lng":121.0,"acc":5},
+                   {"ts":1700001200000,"lat":31.0,"lng":121.0,"acc":5}],
+         "segments":[[{"ts":1700000000000,"lat":31.0,"lng":121.0,"acc":5},
+                      {"ts":1700000600000,"lat":31.0003,"lng":121.0,"acc":5},
+                      {"ts":1700001200000,"lat":31.0,"lng":121.0,"acc":5}]],
+         "serverTime":1700001300000,
+         "sections":[{"kind":"move","start":1700000000000,"end":1700001200000,
+                      "durationMs":1200000,"anchorTs":null,"anchorLat":null,"anchorLng":null,"pointCount":3}],
+         "strokes":[{"from":1700000000000,"to":1700000600000,"level":1,"stroke":"#B09ADE","width":3,
+                     "fromLat":31.0,"fromLng":121.0,"toLat":31.0003,"toLng":121.0},
+                    {"from":1700000600000,"to":1700001200000,"level":2,"stroke":"#9276CE","width":3,
+                     "fromLat":31.0003,"fromLng":121.0,"toLat":31.0,"toLng":121.0}],
+         "breaks":[],"rejected":0,"stops":[]}
+        """)
+        XCTAssertEqual(result.sections.count, 1)
+        XCTAssertEqual(result.sections[0].kind, .move)
+        XCTAssertEqual(result.sections[0].durationMs, 1_200_000)
+        XCTAssertNil(result.sections[0].anchorLat)
+        XCTAssertEqual(result.strokes.map(\.level), [.first, .second])
+        XCTAssertEqual(result.strokes[0].level.colorHex, "B09ADE")
+        XCTAssertEqual(result.breaks, [])
+    }
+
+    func testTrackResultObservationHasNilDuration() throws {
+        let result = try decode(TrackResult.self, """
+        {"latest":null,"points":[],"segments":[],"serverTime":1,
+         "sections":[{"kind":"observation","start":1,"end":2,"durationMs":null,
+                      "anchorTs":1,"anchorLat":31.0,"anchorLng":121.0,"pointCount":1}]}
+        """)
+        XCTAssertEqual(result.sections[0].kind, .observation)
+        XCTAssertNil(result.sections[0].durationMs)
+        XCTAssertEqual(result.sections[0].anchorLat, 31.0)
+    }
+
+    func testTrackResultLegacyServerWithoutV4123Fields() throws {
+        let result = try decode(TrackResult.self, #"{"latest":null,"points":[],"segments":[],"serverTime":1}"#)
+        XCTAssertTrue(result.sections.isEmpty)
+        XCTAssertTrue(result.strokes.isEmpty)
+        XCTAssertTrue(result.breaks.isEmpty)
+    }
+
+    func testTrackBreakReasonsDecode() throws {
+        let json = """
+        {"latest":null,"points":[],"segments":[],"serverTime":1,
+         "breaks":[{"from":1,"to":2,"reason":"interrupted"},{"from":3,"to":4,"reason":"gap"},
+                   {"from":5,"to":6,"reason":"unconfirmed"},{"from":7,"to":8,"reason":"outsideAnchor"}]}
+        """
+        let result = try decode(TrackResult.self, json)
+        XCTAssertEqual(result.breaks.map(\.reason), [.interrupted, .gap, .unconfirmed, .outsideAnchor])
+    }
+
     // MARK: 消息
 
     func testMessageDecodes() throws {

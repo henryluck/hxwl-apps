@@ -122,8 +122,10 @@ public struct ReportPoint: Encodable, Equatable {
     public var lng: Double
     public var acc: Double
     public var ts: Int64
-    public init(lat: Double, lng: Double, acc: Double, ts: Int64) {
-        self.lat = lat; self.lng = lng; self.acc = acc; self.ts = ts
+    /// 运动证据（V4.12.3；nil 不序列化——服务端缺失按空处理，退回坐标推断）
+    public var motion: String?
+    public init(lat: Double, lng: Double, acc: Double, ts: Int64, motion: String? = nil) {
+        self.lat = lat; self.lng = lng; self.acc = acc; self.ts = ts; self.motion = motion
     }
 }
 

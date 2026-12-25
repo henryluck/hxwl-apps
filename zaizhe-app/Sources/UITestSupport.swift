@@ -552,23 +552,47 @@ final class StubURLProtocol: URLProtocol {
         return .object([:])
     }
 
-    /// 今日轨迹：points 恰好跨一个 30 分钟间隔（两段），latest 在「家」内（placeName 非空）
+    /// 今日轨迹：在家停留 15 分钟 → 外出移动 → 回家（V4.12.3：带 sections / strokes）。
+    /// 三段行程按 end 倒序展示：回家停留（最上）→ 移动 → 在家停留（最下）
     private static func handleLocationTrack(_: Request) throws -> JSONValue {
         func point(_ ts: Double, _ lat: Double, _ lng: Double) -> JSONValue {
             .object(["ts": .number(ts), "lat": .number(lat), "lng": .number(lng), "acc": .number(10)])
         }
+        let t0 = 1_700_000_000_000.0, t1 = 1_700_000_300_000.0, t2 = 1_700_000_600_000.0
+        let t3 = 1_700_000_900_000.0, t4 = 1_700_001_200_000.0
         return .object([
             "latest": .object(["lat": .number(30.0), "lng": .number(120.0), "acc": .number(10),
-                               "ts": .number(1_700_000_260_000), "placeName": .string("家")]),
-            "points": .array([point(1_700_000_000_000, 30.0, 120.0),
-                              point(1_700_000_180_000, 30.001, 120.001),
-                              point(1_700_000_260_000, 30.0, 120.0)]),
-            "segments": .array([
-                .array([point(1_700_000_000_000, 30.0, 120.0)]),
-                .array([point(1_700_000_180_000, 30.001, 120.001),
-                        point(1_700_000_260_000, 30.0, 120.0)]),
+                               "ts": .number(t4), "placeName": .string("家")]),
+            "points": .array([point(t0, 30.0, 120.0), point(t1, 30.0, 120.0),
+                              point(t2, 30.001, 120.001), point(t3, 30.002, 120.002),
+                              point(t4, 30.0, 120.0)]),
+            "segments": .array([.array([point(t0, 30.0, 120.0), point(t1, 30.0, 120.0),
+                                        point(t2, 30.001, 120.001), point(t3, 30.002, 120.002),
+                                        point(t4, 30.0, 120.0)])]),
+            "sections": .array([
+                .object(["kind": .string("stay"), "start": .number(t0), "end": .number(t1),
+                         "durationMs": .number(t1 - t0), "anchorTs": .number(t0),
+                         "anchorLat": .number(30.0), "anchorLng": .number(120.0), "pointCount": .number(2)]),
+                .object(["kind": .string("move"), "start": .number(t1), "end": .number(t4),
+                         "durationMs": .number(t4 - t1), "anchorTs": .null,
+                         "anchorLat": .null, "anchorLng": .null, "pointCount": .number(4)]),
             ]),
-            "serverTime": .number(1_700_000_300_000),
+            "strokes": .array([
+                .object(["from": .number(t1), "to": .number(t2), "level": .number(1), "stroke": .string("#B09ADE"),
+                         "width": .number(3), "fromLat": .number(30.0), "fromLng": .number(120.0),
+                         "toLat": .number(30.001), "toLng": .number(120.001)]),
+                .object(["from": .number(t2), "to": .number(t3), "level": .number(1), "stroke": .string("#B09ADE"),
+                         "width": .number(3), "fromLat": .number(30.001), "fromLng": .number(120.001),
+                         "toLat": .number(30.002), "toLng": .number(120.002)]),
+                .object(["from": .number(t3), "to": .number(t4), "level": .number(2), "stroke": .string("#9276CE"),
+                         "width": .number(3), "fromLat": .number(30.002), "fromLng": .number(120.002),
+                         "toLat": .number(30.0), "toLng": .number(120.0)]),
+            ]),
+            "breaks": .array([]),
+            "rejected": .number(0),
+            "stops": .array([.object(["lat": .number(30.0), "lng": .number(120.0),
+                                      "arriveAt": .number(t0), "leaveAt": .number(t1), "pointCount": .number(2)])]),
+            "serverTime": .number(t4 + 60_000),
         ])
     }
 

@@ -1,6 +1,7 @@
 import Combine
 import CoreKit
 import CoreLocation
+import CoreMotion
 import Foundation
 import GuardianCore
 import Network
@@ -39,6 +40,10 @@ public final class LocationService: NSObject, ObservableObject {
     private let api: EncryptedAPIClient
     private let session: SessionStore
     private let manager = CLLocationManager()
+    /// 运动证据（V4.12.3）：系统活动识别，给每个定位点贴 moving / quiet 标签
+    private let motionManager = CMMotionActivityManager()
+    /// 最近 60 秒的活动采样环（裁决时取离定位时刻最近且 ≥ medium 的一条）
+    private var recentActivities: [MotionEvidence.ActivitySample] = []
     private let queue: PointQueue
     /// 网络恢复监听（自建实例，不复用 NetworkMonitor.shared.onPathSatisfied——单闭包槽位
     /// 已被 AppContainer.boot() 占用，裁定 ③）。NWPathMonitor cancel 后不可复用，stop() 时
@@ -176,12 +181,13 @@ public final class LocationService: NSObject, ObservableObject {
         manager.startMonitoringSignificantLocationChanges()      // 被杀后重新拉起
         registerFenceRegions()
         startHeartbeat()
+        startMotionActivity()
         // 启动即补发历史积压
         Task { await flushQueue() }
     }
 
     /// 停采样与围栏监控（登出/退家庭/非父母）。失效心跳 Timer、结束区域与重大位置变化
-    /// 监控、停 NWPathMonitor；在途 requestLocation 的迟到回调先判 isRunning，不会复活采样。
+    /// 监控、停 NWPathMonitor、停活动识别；在途 requestLocation 的迟到回调先判 isRunning，不会复活采样。
     public func stop() {
         stopPathMonitor()
         guard isRunning else { return }
@@ -194,6 +200,44 @@ public final class LocationService: NSObject, ObservableObject {
         }
         manager.stopMonitoringSignificantLocationChanges()
         manager.stopUpdatingLocation()
+        stopMotionActivity()
+    }
+
+    // MARK: 运动证据（V4.12.3：CMMotionActivity 给定位点贴 moving / quiet）
+
+    /// 启动系统活动识别。CMMotionActivityManager.isActivityAvailable 为 false（设备不支持 /
+    /// 家长关了「运动与健身」权限）时静默跳过——此时只靠 CLLocation.speed 裁决，两路都没有
+    /// 则该点 motion = nil（服务端按 unknown 断开，不补路线）。
+    private func startMotionActivity() {
+        guard CMMotionActivityManager.isActivityAvailable() else { return }
+        recentActivities.removeAll()
+        motionManager.startActivityUpdates(to: .main) { [weak self] activity in
+            Task { @MainActor in
+                guard let self, let activity else { return }
+                // CMMotionActivity 用一组布尔字段表示活动类型；unknown 时全部为 false
+                let isMoving = activity.walking || activity.running || activity.cycling || activity.automotive
+                guard isMoving || activity.stationary else { return }   // 全 false = unknown，不采信
+                let moving = isMoving
+                let confidence: MotionEvidence.ActivitySample.Confidence
+                switch activity.confidence {
+                case .low: confidence = .low
+                case .medium: confidence = .medium
+                case .high: confidence = .high
+                @unknown default: confidence = .low
+                }
+                self.recentActivities.append(.init(moving: moving, confidence: confidence,
+                                                   at: Millis(activity.startDate.timeIntervalSince1970 * 1000)))
+                // 只留最近 60 秒（裁决只看 30 秒内的，多留一倍做缓冲）
+                let cutoff = Date().addingTimeInterval(-60).timeIntervalSince1970 * 1000
+                self.recentActivities.removeAll { Double($0.at) < cutoff }
+            }
+        }
+    }
+
+    private func stopMotionActivity() {
+        guard CMMotionActivityManager.isActivityAvailable() else { return }
+        motionManager.stopActivityUpdates()
+        recentActivities.removeAll()
     }
 
     /// 围栏进出回调：立即取一次位置上报（spec §5.6「进出边界时立即取一次位置上报」）。
@@ -262,8 +306,12 @@ public final class LocationService: NSObject, ObservableObject {
             let lng = location.coordinate.longitude
             guard LocationCadence.isValidSample(lat: lat, lng: lng, acc: acc) else { continue }
             let gcj = CoordinateTransform.wgs84ToGcj02(latitude: lat, longitude: lng)
-            let point = TrackPoint(ts: Millis((location.timestamp.timeIntervalSince1970 * 1000).rounded()),
-                                   lat: gcj.latitude, lng: gcj.longitude, acc: max(0, acc))
+            let ts = Millis((location.timestamp.timeIntervalSince1970 * 1000).rounded())
+            // V4.12.3：给点贴运动证据（CMMotionActivity 优先，其次 CLLocation.speed；拿不到为 nil）
+            let motion = MotionEvidence.resolve(speed: location.speed, timestamp: ts,
+                                                recentActivities: recentActivities)
+            let point = TrackPoint(ts: ts, lat: gcj.latitude, lng: gcj.longitude,
+                                   acc: max(0, acc), motion: motion)
             latestFix = (point.lat, point.lng, point.acc, point.ts)
             // 围栏即时样本（.fence）只过有效性过滤、不受 25 米 / 5 分钟门槛约束（R-rt-13）；
             // 心跳（.heartbeat）仍走完整裁决。即时样本入队后同样成为 previous，
@@ -337,7 +385,8 @@ public final class LocationService: NSObject, ObservableObject {
                 // accepted < count = 单日 2000 点上限触发，正常现象不重试
                 _ = try await api.post(APIEndpoint.locationReport,
                                        body: LocationReportRequest(points: batch.map {
-                                           ReportPoint(lat: $0.lat, lng: $0.lng, acc: $0.acc, ts: $0.ts)
+                                           ReportPoint(lat: $0.lat, lng: $0.lng, acc: $0.acc, ts: $0.ts,
+                                                       motion: $0.motion?.rawValue)
                                        }),
                                        as: LocationReportResult.self)
             } catch let error as APIError where error.isUnauthenticated {

@@ -502,18 +502,49 @@ public struct StatsResult: Decodable, Equatable {
 
 // MARK: - 轨迹（location.track / report）
 
+/// 定位点附带的运动证据（V4.12.3 今日轨迹专项）：服务端据此判相邻点是「移动」还是「静止」，
+/// 不再单靠坐标位移推断。nil = 无法判定（旧版客户端 / 证据不足），服务端按 unknown 断开。
+public enum PointMotion: String, Codable, Equatable {
+    case moving
+    case quiet
+}
+
 public struct TrackPoint: Codable, Equatable {
     public let ts: Millis
     public let lat: Double
     public let lng: Double
     public let acc: Double
+    /// 运动证据（V4.12.3）。旧队列文件无此键 → 解码为 nil（兼容，上报时不带该字段）
+    public let motion: PointMotion?
 
     /// Task 24 起改为 Codable 并补充公开构造（PointQueue 文件持久化与测试夹具构造用）
-    public init(ts: Millis, lat: Double, lng: Double, acc: Double) {
+    public init(ts: Millis, lat: Double, lng: Double, acc: Double, motion: PointMotion? = nil) {
         self.ts = ts
         self.lat = lat
         self.lng = lng
         self.acc = acc
+        self.motion = motion
+    }
+
+    private enum CodingKeys: String, CodingKey { case ts, lat, lng, acc, motion }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ts = try c.decode(Millis.self, forKey: .ts)
+        lat = try c.decode(Double.self, forKey: .lat)
+        lng = try c.decode(Double.self, forKey: .lng)
+        acc = try c.decode(Double.self, forKey: .acc)
+        motion = try c.decodeIfPresent(PointMotion.self, forKey: .motion)
+    }
+
+    /// nil 的 motion 不输出键（与旧队列文件格式一致，不写 `"motion":null`）
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(ts, forKey: .ts)
+        try c.encode(lat, forKey: .lat)
+        try c.encode(lng, forKey: .lng)
+        try c.encode(acc, forKey: .acc)
+        try c.encodeIfPresent(motion, forKey: .motion)
     }
 }
 
@@ -526,8 +557,63 @@ public struct TrackLatest: Decodable, Equatable {
     public let placeName: String
 }
 
-/// 无位置记录时 latest 为 null；segments = 相邻点间隔超过 30 分钟分段
-/// 停留记录（测试反馈 12.22 row=25：出围栏后连续 ≥10 分钟、漂移 ≤80m 的点合并为一条）
+/// 行程分段类型（V4.12.3 TR07）：stay 停留 / move 移动 / observation 位置记录（未满 15 分钟）
+public enum TrackSectionKind: String, Decodable, Equatable {
+    case stay, move, observation
+}
+
+/// 行程分段（服务端 trajectory.project 的 sections[]；正序，底部列表按 end 倒序展示）
+public struct TrackSection: Decodable, Equatable {
+    public let kind: TrackSectionKind
+    public let start: Millis
+    public let end: Millis
+    /// observation 为 nil（不显示停留时长）
+    public let durationMs: Millis?
+    /// 停留中心（move 为 nil）
+    public let anchorTs: Millis?
+    public let anchorLat: Double?
+    public let anchorLng: Double?
+    public let pointCount: Int
+}
+
+/// 重复路段着色级别（V4.12.3 TR05）：1 首次浅紫 / 2 第二次加深 / 3 第三次起固定
+public enum TrackStrokeLevel: Int, Decodable, Equatable {
+    case first = 1, second = 2, thirdAndAfter = 3
+
+    public var colorHex: String {
+        switch self {
+        case .first: return "B09ADE"
+        case .second: return "9276CE"
+        case .thirdAndAfter: return "765CC4"
+        }
+    }
+}
+
+/// 一条已证实的非零移动边（服务端 strokes[]；几何重叠不合并业务记录）
+public struct TrackStroke: Decodable, Equatable {
+    public let from: Millis
+    public let to: Millis
+    public let level: TrackStrokeLevel
+    public let width: Double
+    public let fromLat: Double
+    public let fromLng: Double
+    public let toLat: Double
+    public let toLng: Double
+}
+
+/// 断开原因（V4.12.3 TR06）：interrupted 明确中断 / gap 超 30 分钟 /
+/// unconfirmed 关系无法确认 / outsideAnchor 超出停留半径
+public enum TrackBreakReason: String, Decodable, Equatable {
+    case interrupted, gap, unconfirmed, outsideAnchor
+}
+
+public struct TrackBreak: Decodable, Equatable {
+    public let from: Millis
+    public let to: Millis
+    public let reason: TrackBreakReason
+}
+
+/// 停留记录（V4.12.3：由 sections 的 stay 段派生；固定中心 30 m / ≥ 15 分钟）
 public struct TrackStop: Decodable, Equatable {
     public let lat: Double
     public let lng: Double
@@ -536,13 +622,17 @@ public struct TrackStop: Decodable, Equatable {
     public let pointCount: Int
 }
 
+/// 无位置记录时 latest 为 null；segments = 相邻点间隔超过 30 分钟分段（旧字段，兼容保留）
 public struct TrackResult: Decodable, Equatable {
     public let latest: TrackLatest?
     public let points: [TrackPoint]
     public let segments: [[TrackPoint]]
     public let serverTime: Millis
-    /// 停留记录（旧服务端不带 → 空）
     public let stops: [TrackStop]
+    /// V4.12.3：行程分段 / 重复着色边 / 断开原因（旧服务端不带 → 空）
+    public let sections: [TrackSection]
+    public let strokes: [TrackStroke]
+    public let breaks: [TrackBreak]
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -551,9 +641,14 @@ public struct TrackResult: Decodable, Equatable {
         segments = try c.decode([[TrackPoint]].self, forKey: .segments)
         serverTime = try c.decode(Millis.self, forKey: .serverTime)
         stops = try c.decodeIfPresent([TrackStop].self, forKey: .stops) ?? []
+        sections = try c.decodeIfPresent([TrackSection].self, forKey: .sections) ?? []
+        strokes = try c.decodeIfPresent([TrackStroke].self, forKey: .strokes) ?? []
+        breaks = try c.decodeIfPresent([TrackBreak].self, forKey: .breaks) ?? []
     }
 
-    enum CodingKeys: String, CodingKey { case latest, points, segments, serverTime, stops }
+    enum CodingKeys: String, CodingKey {
+        case latest, points, segments, serverTime, stops, sections, strokes, breaks
+    }
 }
 
 /// 位置上报响应：accepted < points.length 表示触发了单成员单日 2000 点上限

@@ -57,6 +57,8 @@
 	<string>开启后，即使 App 在后台也能持续向家人共享你的位置，便于家人及时了解你的动向。详见隐私政策。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于查看你所在的位置，并向家人共享位置与今日轨迹。详见隐私政策。</string>
+	<key>NSMotionUsageDescription</key>
+	<string>用于识别你是在行走还是静止，让家人看到的今日轨迹更准确。详见隐私政策。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>保存邀请二维码图片到你的相册</string>
 	<key>NSUserTrackingUsageDescription</key>

@@ -33,6 +33,10 @@ struct AMapMapConfig {
     var annotations: [MapAnnotationSpec] = []
     var circle: AMapCircleSpec? = nil
     var polylines: [[MapCoordinate]] = []
+    /// 折线颜色（hex 无 #；与 polylines 等长，缺省用旧版深紫）。V4.12.3 重复路段着色用
+    var polylineColors: [String] = []
+    /// 折线宽度（pt；V4.12.3 固定 3）
+    var polylineWidth: CGFloat = 4
     /// 仅在已获定位授权后为 true（AMapPrivacy.isLocationAuthorized 门控，spec §5.6）
     var showsUserLocation = false
     /// 居中请求（配合 centerToken：token 变化才执行，避免重复 setCenter）。
@@ -103,6 +107,9 @@ struct AMapMapView: UIViewRepresentable {
         /// 当前加到地图上的圆（添加时实例；R-iOS-41 删旧圆用它按身份摘除）
         private var addedCircle: MACircle?
         private var lastPolylines: [[MapCoordinate]] = []
+        /// 已加折线 → 颜色 hex（按 overlay 身份登记；rendererFor 查色）
+        private var strokeColorsByOverlay: [ObjectIdentifier: String] = [:]
+        private var lastPolylineColors: [String] = []
         /// 已执行的居中指令 token（0 = 尚无指令，I1：首帧是否居中由 config 的 centerToken 决定）
         private var lastCenterToken = 0
         /// 已执行的用户相机指令 id（Task 48 收尾修复 C-1；按 config.camera.id 变化执行一次）
@@ -203,11 +210,14 @@ struct AMapMapView: UIViewRepresentable {
                     addedCircle = overlay
                 }
             }
-            if newConfig.polylines != lastPolylines {
+            if newConfig.polylines != lastPolylines || newConfig.polylineColors != lastPolylineColors {
                 lastPolylines = newConfig.polylines
+                lastPolylineColors = newConfig.polylineColors
                 let oldLines = (view.overlays ?? []).compactMap { $0 as? MAPolyline }
                 view.removeOverlays(oldLines)
-                for segment in newConfig.polylines {
+                strokeColorsByOverlay.removeAll()
+                // V4.12.3 TR05：浅 → 深顺序绘制，深色后画压在浅色上（重合时视觉以最深一次为准）
+                for (index, segment) in newConfig.polylines.enumerated() {
                     var coords = segment.map {
                         CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
                     }
@@ -217,6 +227,8 @@ struct AMapMapView: UIViewRepresentable {
                           let polyline = MAPolyline(coordinates: &coords,
                                                     count: UInt(coords.count)) else { continue }
                     view.add(polyline)
+                    strokeColorsByOverlay[ObjectIdentifier(polyline)] =
+                        index < newConfig.polylineColors.count ? newConfig.polylineColors[index] : "765CC4"
                 }
             }
             // M2 蓝点门控双向开关：want = 配置要求 && 已获授权——授权联动回调同口径。
@@ -380,12 +392,25 @@ struct AMapMapView: UIViewRepresentable {
             }
             if let polyline = overlay as? MAPolyline {
                 guard let renderer = MAPolylineRenderer(polyline: polyline) else { return nil }
-                renderer.strokeColor = UIColor(red: 0x76 / 255.0, green: 0x5C / 255.0, blue: 0xC4 / 255.0,
-                                               alpha: 0.9)
-                renderer.lineWidth = 4
+                // V4.12.3 TR05：按 overlay 身份取色（加入时登记）；3 pt 不透明实线、圆角
+                let hex = strokeColorsByOverlay[ObjectIdentifier(polyline)] ?? "765CC4"
+                renderer.strokeColor = Self.uiColor(hex: hex)
+                renderer.lineWidth = config.polylineWidth
+                renderer.lineJoinType = kMALineJoinRound
+                renderer.lineCapType = kMALineCapRound
                 return renderer
             }
             return nil
+        }
+
+        /// hex（无 #）→ UIColor（CoreKit 未提供 UIColor(hex:)；AMapUI 不依赖 GuardianKit）
+        private static func uiColor(hex: String) -> UIColor {
+            var value: UInt64 = 0
+            Scanner(string: hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted))
+                .scanHexInt64(&value)
+            return UIColor(red: CGFloat((value >> 16) & 0xFF) / 255,
+                           green: CGFloat((value >> 8) & 0xFF) / 255,
+                           blue: CGFloat(value & 0xFF) / 255, alpha: 1)
         }
 
         // MARK: 授权联动（参考 authWatchManager :1311-1345 的移植）
