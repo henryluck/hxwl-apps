@@ -108,6 +108,9 @@ targets:
         NSPhotoLibraryAddUsageDescription: "保存邀请二维码图片到你的相册"
         NSLocationWhenInUseUsageDescription: "用于查看你所在的位置，并向家人共享位置与今日轨迹。详见隐私政策。"
         NSLocationAlwaysAndWhenInUseUsageDescription: "开启后，即使 App 在后台也能持续向家人共享你的位置，便于家人及时了解你的动向。详见隐私政策。"
+        # 运动与健身（CMMotionActivityManager 判行走/静止，今日轨迹 V4.12.3 的 motion 证据）
+        # ⚠️ 必须写在这里：gen.sh / archive 跑 xcodegen 会按本文件重写 Info.plist，只改 plist 会被静默抹掉
+        NSMotionUsageDescription: "用于识别你是在行走还是静止，让家人看到的今日轨迹更准确。详见隐私政策。"
         # ATT 文案（巨量/广点通归因 SDK 采 IDFA 需授权后 enableIdfa）
         NSUserTrackingUsageDescription: "为了向你提供更合适的内容与服务，是否允许使用广告标识符？拒绝不影响正常使用"
         UIBackgroundModes: [location, remote-notification]
