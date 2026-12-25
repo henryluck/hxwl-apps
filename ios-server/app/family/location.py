@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 from app.errors import CODE_BUSINESS_INVALID, FamilyError
-from app.family import families, geofence
+from app.family import families, geofence, trajectory
 from app.family.db import Database
 from app.family.timeutil import bjt_day_start_ms
 
@@ -14,7 +14,10 @@ SEGMENT_GAP_MS = 30 * 60_000  # 相邻点间隔超过 30 分钟即分段
 
 
 def _normalize_points(raw: Any, now: int) -> list:
-    """整理上报点：只留北京时间当天、且不晚于「现在 + 5 分钟」的点；字段不合法的单点丢弃；按时间升序。"""
+    """整理上报点：只留北京时间当天、且不晚于「现在 + 5 分钟」的点；字段不合法的单点丢弃；按时间升序。
+
+    每点可带 motion（moving / quiet，V4.12.3 运动证据）；缺失或非法值归一为空串。
+    """
     if not isinstance(raw, list):
         raise FamilyError(CODE_BUSINESS_INVALID, "points 必须是数组")
     if len(raw) > MAX_POINTS_PER_BATCH:
@@ -30,8 +33,11 @@ def _normalize_points(raw: Any, now: int) -> list:
             ts = int(item.get("ts"))
         except (TypeError, ValueError):
             continue
+        motion = item.get("motion")
+        if motion not in ("moving", "quiet"):
+            motion = ""
         if -90 <= lat <= 90 and -180 <= lng <= 180 and lo <= ts <= hi:
-            out[ts] = {"ts": ts, "lat": lat, "lng": lng, "acc": acc}  # 同一时刻只留最后一条
+            out[ts] = {"ts": ts, "lat": lat, "lng": lng, "acc": acc, "motion": motion}
     return [out[ts] for ts in sorted(out)]
 
 
@@ -84,8 +90,9 @@ async def report_points(db: Database, user_id: int, payload: Any, now: int) -> d
             if accepted >= room:
                 break  # 当日上限已满：其余丢弃
             stored = await db.execute_rowcount(
-                "INSERT OR IGNORE INTO location_points (user_id, ts, lat, lng, accuracy) "
-                "VALUES (?, ?, ?, ?, ?)", (user_id, pt["ts"], pt["lat"], pt["lng"], pt["acc"]))
+                "INSERT OR IGNORE INTO location_points (user_id, ts, lat, lng, accuracy, motion) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, pt["ts"], pt["lat"], pt["lng"], pt["acc"], pt["motion"]))
             if stored == 0:
                 continue
             accepted += 1
@@ -132,45 +139,6 @@ def split_segments(points: list) -> list:
     return segments
 
 
-# 停留判定（测试反馈 12.22 表 row=25）：出围栏后连续 ≥10 分钟、点间漂移 ≤ STOP_DRIFT_M 的点
-# 合并为一个「停留记录」（带到达/离开时间与中心点）；围栏内的点归入到达/离开事件，不单独算停留。
-STOP_MIN_MS = 10 * 60_000
-STOP_DRIFT_M = 80
-
-
-def detect_stops(points: list, inside_flags: list | None = None) -> list:
-    """从当天点序列里提取停留记录。返回 [{lat, lng, arriveAt, leaveAt, pointCount}]。
-
-    inside_flags: 与 points 等长的布尔列表，True 表示该点在任一围栏内（围栏内不算停留）；
-    省略时全部按围栏外处理。
-    """
-    stops, start, center_lat, center_lng = [], None, 0.0, 0.0
-    n = len(points)
-
-    def close(i: int):
-        nonlocal start
-        if start is not None and points[i - 1]["ts"] - points[start]["ts"] >= STOP_MIN_MS:
-            stops.append({"lat": center_lat, "lng": center_lng,
-                          "arriveAt": points[start]["ts"], "leaveAt": points[i - 1]["ts"],
-                          "pointCount": i - start})
-        start = None
-
-    for i, pt in enumerate(points):
-        if inside_flags and inside_flags[i]:
-            close(i)
-            continue
-        if start is None:
-            start, center_lat, center_lng = i, pt["lat"], pt["lng"]
-            continue
-        if geofence.distance_m(pt["lat"], pt["lng"], center_lat, center_lng) > STOP_DRIFT_M \
-                or pt["ts"] - points[i - 1]["ts"] > SEGMENT_GAP_MS:
-            close(i)
-            start, center_lat, center_lng = i, pt["lat"], pt["lng"]
-    if start is not None:
-        close(n)
-    return stops
-
-
 async def _place_name(db: Database, family_id: int, place_ids: list) -> str:
     """最新位置所在的地点名（在外或尚未判定时为空串）。"""
     names = []
@@ -182,7 +150,12 @@ async def _place_name(db: Database, family_id: int, place_ids: list) -> str:
 
 
 async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
-    """某位父母成员的今日轨迹：最新位置、当天的点、分段。"""
+    """某位父母成员的今日轨迹：最新位置、当天的点、行程分段与重复路段着色（V4.12.3）。
+
+    返回 points / sections / strokes / breaks（trajectory.project 的投影结果，地图与
+    「今日行程」共用同一份），同时保留旧字段 segments（30 分钟分段，旧客户端兼容）与
+    stops（由 sections 的 stay 段派生，V4.12.3 口径：固定中心 30 m / ≥ 15 分钟）。
+    """
     m = await families.require_membership(db, viewer_id)
     try:
         target_id = int(target_id)
@@ -196,22 +169,21 @@ async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
         raise FamilyError(CODE_BUSINESS_INVALID, "只能查看父母成员的今日轨迹")
     day_start = bjt_day_start_ms(now)
     rows = await db.all(
-        "SELECT ts, lat, lng, accuracy FROM location_points "
+        "SELECT ts, lat, lng, accuracy, motion FROM location_points "
         "WHERE user_id = ? AND ts >= ? AND ts <= ? ORDER BY ts", (target_id, day_start, now))
-    points = [{"ts": r["ts"], "lat": r["lat"], "lng": r["lng"], "acc": r["accuracy"]} for r in rows]
+    proj = trajectory.project([{"ts": r["ts"], "lat": r["lat"], "lng": r["lng"],
+                                "acc": r["accuracy"], "motion": r["motion"] or None} for r in rows], now)
+    points = proj["points"]
+    # 旧字段：30 分钟分段（旧客户端兼容，口径不变）
+    segments = split_segments(points)
     loc = await db.one("SELECT lat, lng, accuracy, ts, inside_place_ids FROM member_location "
                        "WHERE user_id = ?", (target_id,))
-    # 停留记录（row=25）：按有坐标的地点判定每个点是否在围栏内，围栏外连续 ≥10 分钟合并
-    places = await _places_with_coords(db, m["family_id"])
-    inside_flags = [
-        any(geofence.distance_m(pt["lat"], pt["lng"], pl["lat"], pl["lng"]) <= pl["radius"] for pl in places)
-        for pt in points
-    ] if places else None
-    stops = detect_stops(points, inside_flags)
     latest = None
     if loc is not None:
         latest = {"lat": loc["lat"], "lng": loc["lng"], "acc": loc["accuracy"], "ts": loc["ts"],
                   "placeName": await _place_name(db, m["family_id"],
                                                  json.loads(loc["inside_place_ids"]))}
-    return {"latest": latest, "points": points, "segments": split_segments(points),
-            "stops": stops, "serverTime": now}
+    return {"latest": latest, "points": points, "segments": segments,
+            "sections": proj["sections"], "strokes": proj["strokes"], "breaks": proj["breaks"],
+            "rejected": proj["rejected"],
+            "stops": trajectory.stays(proj), "serverTime": now}

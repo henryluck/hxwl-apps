@@ -1,0 +1,2985 @@
+[
+  {
+    "id": "F01",
+    "label": "在家停留",
+    "description": "12:46 至 14:11，共 16 个有效点。合为 1 次停留，85 分钟，无折返线。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 6,
+        "y": -3,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 6,
+        "y": -8,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 1,
+        "y": -12,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": -5,
+        "y": -10,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": -7,
+        "y": -4,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": -2,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 5,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 7,
+        "y": -7,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 3,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798090860000,
+        "x": -4,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p11",
+        "at": 1798091160000,
+        "x": -7,
+        "y": -6,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p12",
+        "at": 1798091460000,
+        "x": -4,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p13",
+        "at": 1798091760000,
+        "x": 3,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p14",
+        "at": 1798092360000,
+        "x": 7,
+        "y": -5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p15",
+        "at": 1798092660000,
+        "x": 5,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F02",
+    "label": "小区绕行",
+    "description": "模拟一小时经过同一环线 5 次。41 个采样点、40 条有向边全部保留。拖动进度可以逐次核对。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087650000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087740000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798087830000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798087920000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798088010000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798088100000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798088190000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798088280000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798088370000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798088460000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p11",
+        "at": 1798088550000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p12",
+        "at": 1798088640000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p13",
+        "at": 1798088730000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p14",
+        "at": 1798088820000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p15",
+        "at": 1798088910000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p16",
+        "at": 1798089000000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p15",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p17",
+        "at": 1798089090000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p16",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p18",
+        "at": 1798089180000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p17",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p19",
+        "at": 1798089270000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p18",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p20",
+        "at": 1798089360000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p19",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p21",
+        "at": 1798089450000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p20",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p22",
+        "at": 1798089540000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p21",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p23",
+        "at": 1798089630000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p22",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p24",
+        "at": 1798089720000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p23",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p25",
+        "at": 1798089810000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p24",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p26",
+        "at": 1798089900000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p25",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p27",
+        "at": 1798089990000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p26",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p28",
+        "at": 1798090080000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p27",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p29",
+        "at": 1798090170000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p28",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p30",
+        "at": 1798090260000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p29",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p31",
+        "at": 1798090350000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p30",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p32",
+        "at": 1798090440000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p31",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p33",
+        "at": 1798090530000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p32",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p34",
+        "at": 1798090620000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p33",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p35",
+        "at": 1798090710000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p34",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p36",
+        "at": 1798090800000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p35",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p37",
+        "at": 1798090890000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p36",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p38",
+        "at": 1798090980000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p37",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p39",
+        "at": 1798091070000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p38",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p40",
+        "at": 1798091160000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p39",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 40
+    }
+  },
+  {
+    "id": "F03",
+    "label": "近距离往返",
+    "description": "四段移动都在距起点 30 米内。重复经过相同道路，方向和时间保留。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087680000,
+        "x": 20,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087800000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798087920000,
+        "x": 20,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088040000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 4
+    }
+  },
+  {
+    "id": "F04",
+    "label": "超市购物",
+    "description": "在货架间走动，路径多次转向。相邻过道分别显示，不按超市名称合并。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087740000,
+        "x": 0,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087920000,
+        "x": 6,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088100000,
+        "x": 6,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088280000,
+        "x": 12,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798088460000,
+        "x": 12,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798088640000,
+        "x": 18,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798088820000,
+        "x": 18,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798089000000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 8
+    }
+  },
+  {
+    "id": "F05",
+    "label": "家 → 超市 → 家",
+    "description": "首次在家、去程、超市停留、返程、再次在家。两次回到相同坐标仍是独立记录。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088760000,
+        "x": 55,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798089060000,
+        "x": 100,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798089960000,
+        "x": 98,
+        "y": 31,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798090860000,
+        "x": 100,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798091760000,
+        "x": 102,
+        "y": 29,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798092660000,
+        "x": 100,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798092960000,
+        "x": 55,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798093260000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798094160000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay",
+        "move",
+        "stay",
+        "move",
+        "stay"
+      ],
+      "edgeCount": 4
+    }
+  },
+  {
+    "id": "F06",
+    "label": "单次漂移",
+    "description": "第 3 个点经上游判为跳点，首末点之间有独立连续依据。保留四个可信点，地图无尖刺。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 2,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088010000,
+        "x": 96,
+        "y": 77,
+        "quality": "outlier",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "unknown"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088160000,
+        "x": 1,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F07",
+    "label": "同地断档",
+    "description": "13:01 至 13:46 相隔 45 分钟。各 15 分钟的两次停留不能合成 75 分钟。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088460000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798091160000,
+        "x": 1,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798092060000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay",
+        "stay"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F08",
+    "label": "半径与时间边界",
+    "description": "距固定中心恰好 30 米，恰好满 15 分钟，满足停留条件。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088010000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088460000,
+        "x": 30,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F09",
+    "label": "固定中心",
+    "description": "相邻距离均小于 30 米，末点距起点 31 米。无真实移动依据，分开记录，不画线。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088010000,
+        "x": 16,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088460000,
+        "x": 31,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation",
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F10",
+    "label": "未满 15 分钟",
+    "description": "14 分 59 秒，保留位置记录，不宣布停留。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088459000,
+        "x": 0,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F11",
+    "label": "相隔 30 分钟",
+    "description": "有连续移动依据，间隔恰好 30 分钟，可连。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798089360000,
+        "x": 100,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 1
+    }
+  },
+  {
+    "id": "F12",
+    "label": "超出 1 秒",
+    "description": "相邻点间隔 30 分 1 秒，即便有移动标记也必须断线。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798089361000,
+        "x": 100,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation",
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F13",
+    "label": "定位中断",
+    "description": "中断优先。恢复只隔了 5 分钟也不跨中断连线。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 80,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        },
+        "breakBefore": true
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 80,
+        "y": 70,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation",
+        "move"
+      ],
+      "edgeCount": 1
+    }
+  },
+  {
+    "id": "F14",
+    "label": "证据不足",
+    "description": "近距离回到原点，缺少中间活动依据。只展示两次观测，不推断停留或圈数。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088760000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "unknown"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation",
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F15",
+    "label": "只有一个点",
+    "description": "仅标记位置，不画移动线或显示时长。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F16",
+    "label": "暂无记录",
+    "description": "空列表，不展示昨日线路。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [],
+    "expect": {
+      "kinds": [],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F17",
+    "label": "跨过零点",
+    "description": "前一天 23:59 的记录被排除，当天 00:00 的首点单独展示。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798041540000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798041600000,
+        "x": 25,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F18",
+    "label": "无查看资格",
+    "description": "模拟撤权后再次处理同一批点，结果不含位置和记录。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": false,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 6,
+        "y": -3,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 6,
+        "y": -8,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 1,
+        "y": -12,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": -5,
+        "y": -10,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": -7,
+        "y": -4,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": -2,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 5,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 7,
+        "y": -7,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 3,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798090860000,
+        "x": -4,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p11",
+        "at": 1798091160000,
+        "x": -7,
+        "y": -6,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p12",
+        "at": 1798091460000,
+        "x": -4,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p13",
+        "at": 1798091760000,
+        "x": 3,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p14",
+        "at": 1798092360000,
+        "x": 7,
+        "y": -5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p15",
+        "at": 1798092660000,
+        "x": 5,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F19",
+    "label": "乱序及重复",
+    "description": "点序颠倒，同一条重复返回。先去重和排序，回到相同位置的另一条记录仍保留。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p2",
+        "at": 1798088040000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p1",
+        "at": 1798087800000,
+        "x": 60,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087800000,
+        "x": 60,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F20",
+    "label": "零长度边",
+    "description": "相同坐标不同时间保留，两次采样之间不绘制零长度线。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087620000,
+        "x": 5,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087680000,
+        "x": 5,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798087740000,
+        "x": 25,
+        "y": 25,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F21",
+    "label": "低精度与断链",
+    "description": "低精度点排除，下一点仍引用已排除点。不能越过它猜测一条直线。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087620000,
+        "x": 200,
+        "y": 90,
+        "quality": "poor",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087860000,
+        "x": 10,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation",
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F22",
+    "label": "真实远行",
+    "description": "连续可信的远距离出行点不按距离删除。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 3200,
+        "y": 1500,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 6600,
+        "y": 3050,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F23",
+    "label": "对象隔离",
+    "description": "混有其他家人、其他家庭和未来的点。只返回当前成员当天可见的一个点。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 30,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m02",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 45,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "another",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798107560000,
+        "x": 75,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F24",
+    "label": "同一时刻冲突",
+    "description": "不同点 ID、同一时刻且坐标冲突，无法排序。暂时排除冲突点。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 23,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087860000,
+        "x": 100,
+        "y": 50,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088160000,
+        "x": 10,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "observation",
+        "observation"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F25",
+    "label": "有偏差的原路返回",
+    "description": "去程与返程相差约 2 米，已确认属于同一小段。保留两段各自坐标及方向，返程用第 2 档。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087710000,
+        "x": 40,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "segmentKey": "A"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087860000,
+        "x": 0,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "segmentKey": "A"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F26",
+    "label": "同一超市停留两小时",
+    "description": "同一小范围持续停留，25 个可信点，一次停留 2 小时。与 F04 走动对比。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 1,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 2,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 3,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": 4,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": 0,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 2,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 3,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 4,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798090560000,
+        "x": 0,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p11",
+        "at": 1798090860000,
+        "x": 1,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p12",
+        "at": 1798091160000,
+        "x": 2,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p13",
+        "at": 1798091460000,
+        "x": 3,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p14",
+        "at": 1798091760000,
+        "x": 4,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p15",
+        "at": 1798092060000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p16",
+        "at": 1798092360000,
+        "x": 1,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p15",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p17",
+        "at": 1798092660000,
+        "x": 2,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p16",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p18",
+        "at": 1798092960000,
+        "x": 3,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p17",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p19",
+        "at": 1798093260000,
+        "x": 4,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p18",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p20",
+        "at": 1798093560000,
+        "x": 0,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p19",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p21",
+        "at": 1798093860000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p20",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p22",
+        "at": 1798094160000,
+        "x": 2,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p21",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p23",
+        "at": 1798094460000,
+        "x": 3,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p22",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p24",
+        "at": 1798094760000,
+        "x": 4,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p23",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay"
+      ],
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F27",
+    "label": "小范围内连续绕行",
+    "description": "模拟一小时在距起点 22 米以内真实绕行，13 个有效点。返回原点仍保留全部 12 段。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 15,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": 15,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 0,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798090560000,
+        "x": 15,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p11",
+        "at": 1798090860000,
+        "x": 0,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p12",
+        "at": 1798091160000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "moving"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "move"
+      ],
+      "edgeCount": 12
+    }
+  },
+  {
+    "id": "F28",
+    "label": "停留中短暂外出",
+    "description": "原地两次停留之间往返 20 米，真实移动打断停留。两个地点名可以相同。",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088580000,
+        "x": 20,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088700000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798089600000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "kinds": [
+        "stay",
+        "move",
+        "stay"
+      ],
+      "edgeCount": 2
+    }
+  }
+]

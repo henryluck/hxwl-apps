@@ -192,7 +192,14 @@ ALTER TABLE messages ADD COLUMN template_version INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE messages ADD COLUMN reply_option_id TEXT NOT NULL DEFAULT ''
 """
 
-MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4)]
+# V5（2026-12-25 V4.12.3 今日轨迹专项）：location_points 加 motion 列——家长端每个定位点
+# 附带的运动证据（moving / quiet；空 = 旧版客户端未上报或无法判定）。轨迹投影（trajectory.py）
+# 优先用它判相邻点关系；缺失时退回坐标位移推断。ALTER ADD COLUMN 可在事务内执行。
+V5 = """
+ALTER TABLE location_points ADD COLUMN motion TEXT NOT NULL DEFAULT ''
+"""
+
+MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5)]
 # 需要在事务外执行的迁移版本（含 DROP 被外键引用的表；见 V2 注释）
 OFF_MIGRATIONS = {2}
 

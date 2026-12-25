@@ -29,7 +29,8 @@ async def test_track_only_for_parent_members(db):
             await location.track(db, owner, bad, NOW)
         assert ei.value.code == CODE_BUSINESS_INVALID
     assert await location.track(db, owner, parent, NOW) == {
-        "latest": None, "points": [], "segments": [], "stops": [], "serverTime": NOW}
+        "latest": None, "points": [], "segments": [], "stops": [], "serverTime": NOW,
+        "sections": [], "strokes": [], "breaks": [], "rejected": 0}
 
 
 async def test_track_returns_today_points_and_segments(db):
@@ -58,3 +59,75 @@ def test_track_over_http(family_app):
     grant(client, owner_token)
     r = call(client, "/api/v1/location/track", {"userId": parent_id}, token=owner_token).json()
     assert r["ok"] is True and r["result"]["points"] == [] and r["result"]["latest"] is None
+
+
+async def test_track_returns_v4123_projection(db):
+    """V4.12.3：track 返回 sections / strokes / breaks，与 points 同源；stops 由 stay 段派生。"""
+    owner, parent, fid = await family_with_parent(db)
+    # 在家停留 16 分钟（4 点，每 ~5 分钟一点，motion=quiet）→ 1 段 stay、0 条边
+    pts = [{"lat": 31.2301, "lng": 121.47, "acc": 8, "ts": T0 + i * 5 * 60_000, "motion": "quiet"}
+           for i in range(4)]
+    await location.report_points(db, parent, {"points": pts}, NOW)
+    r = await location.track(db, owner, parent, NOW)
+    assert [s["kind"] for s in r["sections"]] == ["stay"]
+    assert r["sections"][0]["durationMs"] == 15 * 60_000
+    assert r["strokes"] == [] and r["breaks"] == []
+    assert r["stops"][0]["arriveAt"] == T0 and r["stops"][0]["pointCount"] == 4
+    assert [p["ts"] for p in r["points"]] == [p["ts"] for p in pts]
+
+
+async def test_report_stores_motion_and_track_prefers_it(db):
+    """report 的 motion 落库；track 用 motion 判相邻关系（小位移 + motion=moving 仍是 move）。"""
+    owner, parent, fid = await family_with_parent(db)
+    # 位移仅 ~5 m，但 motion=moving → move 段 + 2 条边（坐标推断会判 quiet，motion 优先）
+    pts = [{"lat": 31.2301 + i * 0.00005, "lng": 121.47, "acc": 8, "ts": T0 + i * 60_000,
+            "motion": "moving"} for i in range(3)]
+    await location.report_points(db, parent, {"points": pts}, NOW)
+    r = await location.track(db, owner, parent, NOW)
+    assert [s["kind"] for s in r["sections"]] == ["move"] and len(r["strokes"]) == 2
+    row = await db.one("SELECT motion FROM location_points WHERE user_id = ? AND ts = ?",
+                       (parent, T0))
+    assert row["motion"] == "moving"
+
+
+async def test_report_invalid_motion_normalized_to_empty(db):
+    owner, parent, fid = await family_with_parent(db)
+    await location.report_points(db, parent, {"points": [{**_p(T0), "motion": "flying"}]}, NOW)
+    row = await db.one("SELECT motion FROM location_points WHERE user_id = ?", (parent,))
+    assert row["motion"] == ""
+
+
+async def test_track_returns_v4123_projection(db):
+    """V4.12.3：track 返回 sections / strokes / breaks，与 points 同源；stops 由 stay 段派生。"""
+    owner, parent, fid = await family_with_parent(db)
+    # 在家停留 16 分钟（4 点，每 ~5 分钟一点，motion=quiet）→ 1 段 stay、0 条边
+    pts = [{"lat": 31.2301, "lng": 121.47, "acc": 8, "ts": T0 + i * 5 * 60_000, "motion": "quiet"}
+           for i in range(4)]
+    await location.report_points(db, parent, {"points": pts}, NOW)
+    r = await location.track(db, owner, parent, NOW)
+    assert [s["kind"] for s in r["sections"]] == ["stay"]
+    assert r["sections"][0]["durationMs"] == 15 * 60_000
+    assert r["strokes"] == [] and r["breaks"] == []
+    assert r["stops"][0]["arriveAt"] == T0 and r["stops"][0]["pointCount"] == 4
+    assert [p["ts"] for p in r["points"]] == [p["ts"] for p in pts]
+
+
+async def test_report_stores_motion_and_track_prefers_it(db):
+    """report 的 motion 落库；track 用 motion 判相邻关系（小位移 + motion=moving 仍是 move）。"""
+    owner, parent, fid = await family_with_parent(db)
+    # 位移仅 ~5 m，但 motion=moving → move 段 + 2 条边（坐标推断会判 quiet，motion 优先）
+    pts = [{"lat": 31.2301 + i * 0.00005, "lng": 121.47, "acc": 8, "ts": T0 + i * 60_000,
+            "motion": "moving"} for i in range(3)]
+    await location.report_points(db, parent, {"points": pts}, NOW)
+    r = await location.track(db, owner, parent, NOW)
+    assert [s["kind"] for s in r["sections"]] == ["move"] and len(r["strokes"]) == 2
+    row = await db.one("SELECT motion FROM location_points WHERE user_id = ? AND ts = ?",
+                       (parent, T0))
+    assert row["motion"] == "moving"
+
+
+async def test_report_invalid_motion_normalized_to_empty(db):
+    owner, parent, fid = await family_with_parent(db)
+    await location.report_points(db, parent, {"points": [{**_p(T0), "motion": "flying"}]}, NOW)
+    row = await db.one("SELECT motion FROM location_points WHERE user_id = ?", (parent,))
+    assert row["motion"] == ""
