@@ -75,6 +75,28 @@ enum UITestSupport {
         state.payState = "subscribed"
     }
 
+    /// 测试反馈（12.24 表 row=21）验证夹具 `--ui-test-expired-token`：老用户（引导已完成）、
+    /// 设备已在夹具家庭、但 Keychain 里是一枚**过期令牌**——启动 bootstrap 桩按 requireToken
+    /// 回 9021，走「reestablish → 匿名登录 → 再拉快照」这条真实路径，用来录屏核对
+    /// 整段启动过程**不闪「创建我的家庭」首页**。须与 --reset-state 同用（先清后写）。
+    @MainActor
+    static func prepareExpiredTokenIfNeeded() {
+        guard isActive, ProcessInfo.processInfo.arguments.contains("--ui-test-expired-token") else { return }
+        UserDefaults.standard.set(true, forKey: "finishedOnboarding")
+        let state = StubURLProtocol.State.shared
+        state.familyName = "幸福一家"
+        state.familyCode = "123456"
+        state.ownerRole = "parent"
+        state.members = [StubURLProtocol.StubMember(id: 1, role: "parent", name: "妈妈"),
+                         StubURLProtocol.StubMember(id: 2, role: "child", name: "测试我")]
+        state.deviceMemberId = 2
+        state.deviceInFamily = true
+        state.payState = "subscribed"
+        // 关键：令牌与桩不一致 → 首次 bootstrap 9021。state.token 保持 reset 后的 nil。
+        state.token = nil
+        KeychainStore.set("expired-token-from-previous-install", for: SessionStore.tokenKey)
+    }
+
     /// 把名字映射成路由级弹层（RootView 在 bootState 进入 .main 时调用一次）
     @MainActor
     static func debugSheet(named name: String) -> AppSheet? {
