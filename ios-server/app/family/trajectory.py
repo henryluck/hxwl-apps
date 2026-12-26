@@ -16,9 +16,17 @@
   A. 交付包参考形态（每点带 id / quality / link{from,kind} / breakBefore）：只有 quality=ok
      参与；link.from 必须指向**前一有效点**的 id，否则断开（unconfirmed）；kind ∈
      moving/quiet/unknown，unknown 一律断开不猜；breakBefore=true 断开（interrupted）。
-  B. 生产形态（每点带 motion）：motion ∈ moving/quiet 直接采用；缺失时按位移/精度推断——
-     位移 ≥ MOTION_DISP_M 且 > 两点精度 → moving；位移 ≤ 精度量级 → quiet；其余 unknown。
+  B. 生产形态（每点带 motion）：motion ∈ moving/quiet 作为证据，但仍要过坐标合理性校验
+     （见 _motion_kind）；缺失时按位移/精度推断——位移 ≥ MOTION_DISP_M 且 > 两点精度 →
+     moving；位移 ≤ 精度量级 → quiet；其余 unknown。
 真实数据只有坐标（旧版家长端未上报 motion）时走 B 的推断分支，宁可保留观测不补路线。
+
+motion 证据不单独定案（2026-12-26 生产回归 row：轨迹「太密」成毛线球）：
+  真机静止时 CMMotionActivity 会零星吐 walking(low→medium)，且 kCLLocationAccuracyNearestTenMeters
+  下精度常在 20~50 m，两点间 10 秒「位移」28 m 实为定位抖动。生产库实测（user 6，11.8 h）：
+  373 点中 61% 相邻间隔 < 60 秒，间隔 < 10 秒的点对里 96 对标 moving 而中位位移仅 28 m。
+  若对 motion=moving 无条件信任，这些抖动全部变成已证实的移动边。因此 moving 必须同时满足
+  「位移 > 两点精度之和」，否则降级 unknown 断开；quiet 仍可直接采用（静止不画线，误判代价低）。
 
 生产形态的精度容差（仅 B 形态，不影响 A 形态对齐交付包）：
   真机静止时 GPS 在 ±(20~85) m 精度下坐标会漂 40~60 m，若严格按 30 m 固定中心切段，一位
@@ -39,6 +47,9 @@ LINE_WIDTH_PT = 3
 MOTION_KINDS = ("moving", "quiet")
 # 坐标位移推断 moving 的门槛（与客户端 LocationCadence.movingDistanceMeters 同值）
 MOTION_DISP_M = 25.0
+# 单点最大可信精度（米）：超过视为粗定位（WiFi/基站），不参与轨迹投影
+# 生产库实测最差 2000 m；100 m 以上的点画进轨迹只会把线拽偏
+MAX_ACC_M = 100.0
 EARTH_RADIUS_M = 6_371_000.0
 
 
@@ -62,13 +73,27 @@ def _quality_ok(p: dict) -> bool:
     return q is None or q == "ok"
 
 
+def _acc_ok(p: dict) -> bool:
+    """精度门槛：acc > MAX_ACC_M 的粗定位不参与投影（A 形态交付包 acc 恒 0，不受影响）。"""
+    return float(p.get("acc") or 0) <= MAX_ACC_M
+
+
 def _motion_kind(prev: dict, cur: dict) -> str:
-    """生产形态：motion 优先；缺失时按位移/精度推断（拿不准返回 unknown，不猜）。"""
-    motion = cur.get("motion")
-    if motion in MOTION_KINDS:
-        return motion
+    """生产形态：motion 作为证据但仍过坐标校验；缺失时按位移/精度推断（拿不准返回 unknown，不猜）。
+
+    motion=moving 必须同时满足「位移 > 两点精度之和」才采信——精度 20~50 m 时 10 秒
+    「位移」28 m 是定位抖动而非真实移动（见模块 docstring）。落在误差量级内的 moving
+    判为 **quiet** 而非 unknown：既不画线（抖动不出边），又保持时间连续（不制造断点），
+    后续真移动时该段自然收束成一次短暂 observation。quiet 误判代价低，直接采用。
+    """
     disp = distance_m(prev["lat"], prev["lng"], cur["lat"], cur["lng"])
     acc = max(float(prev.get("acc") or 0), float(cur.get("acc") or 0))
+    acc_sum = float(prev.get("acc") or 0) + float(cur.get("acc") or 0)
+    motion = cur.get("motion")
+    if motion == "quiet":
+        return "quiet"
+    if motion == "moving":
+        return "moving" if disp > acc_sum else "quiet"
     if disp >= MOTION_DISP_M and disp > acc:
         return "moving"
     if disp <= max(acc, 5.0):
@@ -127,6 +152,9 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
             continue
         if not _quality_ok(p):
             result["rejected"] += 1
+            continue
+        if not _acc_ok(p):
+            result["rejected"] += 1   # 粗定位（acc > 100 m）不参与投影
             continue
         same = by_ts.setdefault(p["ts"], [])
         if not any(q["lat"] == p["lat"] and q["lng"] == p["lng"] for q in same):

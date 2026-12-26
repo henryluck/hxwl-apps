@@ -77,17 +77,31 @@ async def test_track_returns_v4123_projection(db):
 
 
 async def test_report_stores_motion_and_track_prefers_it(db):
-    """report 的 motion 落库；track 用 motion 判相邻关系（小位移 + motion=moving 仍是 move）。"""
+    """report 的 motion 落库；track 用 motion 判相邻关系，但仍过坐标合理性校验。
+
+    2026-12-26 口径修正（轨迹「太密」回归）：位移 ~5 m、精度 8 m 时，位移远小于两点精度
+    之和 16 m，属定位抖动量级——即使 motion=moving 也不画边，归入同一段 observation。
+    真实移动（位移 > 精度之和）才采信 motion。"""
     owner, parent, fid = await family_with_parent(db)
-    # 位移仅 ~5 m，但 motion=moving → move 段 + 2 条边（坐标推断会判 quiet，motion 优先）
     pts = [{"lat": 31.2301 + i * 0.00005, "lng": 121.47, "acc": 8, "ts": T0 + i * 60_000,
             "motion": "moving"} for i in range(3)]
     await location.report_points(db, parent, {"points": pts}, NOW)
     r = await location.track(db, owner, parent, NOW)
-    assert [s["kind"] for s in r["sections"]] == ["move"] and len(r["strokes"]) == 2
+    assert [s["kind"] for s in r["sections"]] == ["observation"]
+    assert r["strokes"] == [] and r["breaks"] == []
     row = await db.one("SELECT motion FROM location_points WHERE user_id = ? AND ts = ?",
                        (parent, T0))
     assert row["motion"] == "moving"
+
+
+async def test_motion_moving_with_real_displacement_draws_edges(db):
+    """位移明显超出精度之和（~80 m，精度 8 m）：motion=moving 采信，正常出边。"""
+    owner, parent, fid = await family_with_parent(db)
+    pts = [{"lat": 31.2301 + i * 0.0008, "lng": 121.47, "acc": 8, "ts": T0 + i * 60_000,
+            "motion": "moving"} for i in range(3)]
+    await location.report_points(db, parent, {"points": pts}, NOW)
+    r = await location.track(db, owner, parent, NOW)
+    assert [s["kind"] for s in r["sections"]] == ["move"] and len(r["strokes"]) == 2
 
 
 async def test_report_invalid_motion_normalized_to_empty(db):
@@ -110,20 +124,6 @@ async def test_track_returns_v4123_projection(db):
     assert r["strokes"] == [] and r["breaks"] == []
     assert r["stops"][0]["arriveAt"] == T0 and r["stops"][0]["pointCount"] == 4
     assert [p["ts"] for p in r["points"]] == [p["ts"] for p in pts]
-
-
-async def test_report_stores_motion_and_track_prefers_it(db):
-    """report 的 motion 落库；track 用 motion 判相邻关系（小位移 + motion=moving 仍是 move）。"""
-    owner, parent, fid = await family_with_parent(db)
-    # 位移仅 ~5 m，但 motion=moving → move 段 + 2 条边（坐标推断会判 quiet，motion 优先）
-    pts = [{"lat": 31.2301 + i * 0.00005, "lng": 121.47, "acc": 8, "ts": T0 + i * 60_000,
-            "motion": "moving"} for i in range(3)]
-    await location.report_points(db, parent, {"points": pts}, NOW)
-    r = await location.track(db, owner, parent, NOW)
-    assert [s["kind"] for s in r["sections"]] == ["move"] and len(r["strokes"]) == 2
-    row = await db.one("SELECT motion FROM location_points WHERE user_id = ? AND ts = ?",
-                       (parent, T0))
-    assert row["motion"] == "moving"
 
 
 async def test_report_invalid_motion_normalized_to_empty(db):

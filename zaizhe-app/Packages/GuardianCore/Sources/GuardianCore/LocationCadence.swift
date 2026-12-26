@@ -5,9 +5,16 @@ import Foundation
 // 上报节奏判定（纯函数；CLLocationManager 只负责采样，入队与否全部在这里裁决）：
 //   - 首个点必报（服务端首个点只记围栏状态）；
 //   - 静止心跳：距上个入队点 ≥ 5 分钟必报（保证「刚刚更新」的鲜度）；
-//   - 移动：位移 ≥ 25 米立即报（与 CLLocationManager.distanceFilter 同值，双保险）；
-//   - 其余采样（GPS 抖动 < 25 米且不足 5 分钟）丢弃——单成员单日上限 2000 点
-//     （服务端 MAX_POINTS_PER_DAY），按 25 米/5 分钟口径移动一天最多约千余点。
+//   - 跳点过滤：折算速度 > maxPlausibleSpeedMps 的样本视为 GPS 飞点，不入队；
+//   - 移动：位移 ≥ max(25 米, 两点精度之和) 立即报（25 米与 CLLocationManager.distanceFilter
+//     同值，双保险）；
+//   - 其余采样丢弃——单成员单日上限 2000 点（服务端 MAX_POINTS_PER_DAY）。
+//
+// 位移门槛为什么要叠加精度（2026-12-26 生产回归「轨迹太密」）：
+//   kCLLocationAccuracyNearestTenMeters 下真机精度常在 20~50 m，静止时坐标会漂 20~30 m。
+//   若只按 25 米门槛放行，静止一小时能刷出上百个「移动」点——生产库实测 11.8 小时 373 点、
+//   61% 相邻间隔 < 60 秒，间隔 < 10 秒的点对里 96 对标 moving 而中位位移仅 28 m。
+//   把误差量级算进门槛后，这些抖动在入队前就被挡掉，不再污染服务端轨迹投影。
 
 /// 上报节奏判定与入队前过滤。
 public enum LocationCadence {
@@ -18,12 +25,22 @@ public enum LocationCadence {
     /// 移动上报的位移门槛（spec §5.6「距离过滤 25 米」；CLLocationManager.distanceFilter 同值）
     public static let movingDistanceMeters: Double = 25
 
+    /// 合理速度上限（米/秒，≈ 150 km/h）：超过视为 GPS 飞点。城市出行（含高架/高速乘车）
+    /// 不会超过此值；定位瞬断重连时系统偶发吐出跨越数公里的点，靠这道闸挡住。
+    public static let maxPlausibleSpeedMps: Double = 41.7
+
     /// 单点有效性过滤（入队前）：坐标有限且在合法域、精度 ≥ 0。
     /// 负精度（CLLocation.horizontalAccuracy < 0）= 定位无效，直接丢弃。
     public static func isValidSample(lat: Double, lng: Double, acc: Double) -> Bool {
         guard lat.isFinite, lng.isFinite, acc.isFinite else { return false }
         guard lat >= -90, lat <= 90, lng >= -180, lng <= 180 else { return false }
         return acc >= 0
+    }
+
+    /// 位移门槛：25 米与「两点精度之和」取大者。
+    /// 精度 20~50 m 时 25 米门槛挡不住定位抖动，必须把误差量级算进去。
+    public static func movingThresholdMeters(previousAcc: Double, sampleAcc: Double) -> Double {
+        max(movingDistanceMeters, previousAcc + sampleAcc)
     }
 
     /// 上报节奏判定：`sample` 是否应入队（`previous` = 上一个已入队的点，nil = 本会话首个点）。
@@ -35,9 +52,20 @@ public enum LocationCadence {
                                      isImmediate: Bool = false) -> Bool {
         if isImmediate { return true }
         guard let previous else { return true }
+        if isImplausibleJump(sample: sample, previous: previous) { return false }
         if sample.ts - previous.ts >= heartbeatMillis { return true }
         let distance = GeoMath.distanceMeters(aLat: previous.lat, aLng: previous.lng,
                                               bLat: sample.lat, bLng: sample.lng)
-        return distance >= movingDistanceMeters
+        return distance >= movingThresholdMeters(previousAcc: previous.acc, sampleAcc: sample.acc)
+    }
+
+    /// GPS 飞点判定：两点折算速度超过 maxPlausibleSpeedMps。时间间隔 ≤ 0 时不判为飞点
+    /// （同毫秒重复点交给后面的距离门槛处理，避免除零）。
+    public static func isImplausibleJump(sample: TrackPoint, previous: TrackPoint) -> Bool {
+        let dt = Double(sample.ts - previous.ts) / 1000
+        guard dt > 0 else { return false }
+        let distance = GeoMath.distanceMeters(aLat: previous.lat, aLng: previous.lng,
+                                              bLat: sample.lat, bLng: sample.lng)
+        return distance / dt > maxPlausibleSpeedMps
     }
 }

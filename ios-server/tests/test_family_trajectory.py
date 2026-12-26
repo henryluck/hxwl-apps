@@ -248,3 +248,63 @@ def test_link_form_radius_stays_strict_30m_regardless_of_accuracy():
              "quality": "ok", "link": {"from": "p1", "kind": "quiet"}}]
     r = tj.project(rows, BASE)
     assert r["breaks"] and r["breaks"][0]["reason"] == "outsideAnchor"
+
+
+# ---- motion 证据坐标校验（2026-12-26 生产回归：轨迹「太密」成毛线球） ----
+
+def test_moving_motion_within_accuracy_is_treated_as_quiet():
+    """两点都标 moving、但位移 28 m < 精度之和 60 m：这是精度 30 m 下的定位抖动。
+    既不能画成移动边，也不能断开成 unconfirmed（会切碎轨迹）——按 quiet 归入同一段。"""
+    rows = [{"ts": BASE - 600_000, "lat": 31.0, "lng": 121.0, "acc": 30, "motion": "moving"},
+            {"ts": BASE - 590_000, "lat": 31.0 + _m_to_deg(28), "lng": 121.0, "acc": 30,
+             "motion": "moving"}]
+    r = tj.project(rows, BASE)
+    assert r["breaks"] == [] and r["strokes"] == []
+    assert [s["kind"] for s in r["sections"]] == ["observation"]
+
+
+def test_moving_motion_beyond_accuracy_sum_stays_moving():
+    """位移明显超过精度之和（出门 200 m，精度 20 m）：motion=moving 照常采信。"""
+    rows = [{"ts": BASE - 600_000, "lat": 31.0, "lng": 121.0, "acc": 20, "motion": "moving"},
+            {"ts": BASE - 540_000, "lat": 31.0 + _m_to_deg(200), "lng": 121.0, "acc": 20,
+             "motion": "moving"}]
+    r = tj.project(rows, BASE)
+    assert r["breaks"] == [] and len(r["strokes"]) == 1
+
+
+def test_quiet_motion_still_trusted_without_displacement_check():
+    """quiet 误判代价低（不画线），仍直接采用：两 quiet 点不生成边、不因位移断开。"""
+    rows = [{"ts": BASE - 600_000, "lat": 31.0, "lng": 121.0, "acc": 30, "motion": "quiet"},
+            {"ts": BASE - 540_000, "lat": 31.0 + _m_to_deg(20), "lng": 121.0, "acc": 30,
+             "motion": "quiet"}]
+    r = tj.project(rows, BASE)
+    assert r["breaks"] == [] and r["strokes"] == []
+
+
+def test_coarse_accuracy_point_is_rejected():
+    """acc 2000 m 的粗定位（WiFi/基站）不参与投影，计入 rejected。"""
+    rows = [{"ts": BASE - 600_000, "lat": 31.0, "lng": 121.0, "acc": 10, "motion": "moving"},
+            {"ts": BASE - 540_000, "lat": 31.0 + _m_to_deg(50), "lng": 121.0, "acc": 2000,
+             "motion": "moving"},
+            {"ts": BASE - 480_000, "lat": 31.0 + _m_to_deg(100), "lng": 121.0, "acc": 10,
+             "motion": "moving"}]
+    r = tj.project(rows, BASE)
+    assert r["rejected"] == 1 and len(r["points"]) == 2
+
+
+def test_production_jitter_run_draws_no_strokes():
+    """生产库 user 6 的典型抖动序列：密集 moving 点、位移均小于精度之和 → 不出任何边。
+
+    实测口径：间隔 < 10 秒的点对里 96 对标 moving，中位位移 28 m，而精度 p50 17~30 m、
+    p90 52 m——位移落在定位误差量级内，不能证明真实移动。
+    """
+    base_lat, base_lng = 34.2051, 117.2158
+    raw = [(0, 0, 0, 30), (7_000, 20, 15, 35), (13_000, -5, -25, 32),
+           (20_000, -15, 10, 38), (27_000, 10, 30, 30), (35_000, -10, -15, 33)]
+    start = BASE - 3_600_000
+    rows = [{"ts": start + dt,
+             "lat": base_lat + _m_to_deg(dy),
+             "lng": base_lng + _m_to_deg(dx) / math.cos(math.radians(31.0)),
+             "acc": acc, "motion": "moving"} for dt, dy, dx, acc in raw]
+    r = tj.project(rows, start + 60_000)
+    assert r["strokes"] == [], "抖动序列不得画出任何移动边"

@@ -96,4 +96,64 @@ final class LocationCadenceTests: XCTestCase {
         XCTAssertEqual(LocationCadence.heartbeatMillis, 5 * 60_000, "spec §5.6：静止时每 5 分钟一次心跳点")
         XCTAssertEqual(LocationCadence.movingDistanceMeters, 25, "spec §5.6：距离过滤 25 米")
     }
+
+    // MARK: 位移门槛叠加精度（2026-12-26 生产回归：轨迹「太密」成毛线球）
+
+    func testThresholdTakesMaxOfDistanceAndAccuracySum() {
+        XCTAssertEqual(LocationCadence.movingThresholdMeters(previousAcc: 5, sampleAcc: 5), 25,
+                       "精度好时仍按 25 米门槛")
+        XCTAssertEqual(LocationCadence.movingThresholdMeters(previousAcc: 30, sampleAcc: 30), 60,
+                       "精度差时门槛抬到两点精度之和")
+    }
+
+    func testGpsJitterWithinAccuracyIsSkipped() {
+        // 生产实测典型抖动：精度 30 m、10 秒「位移」28 m——落在误差量级内，不是真实移动
+        let previous = point(0, lat: 30.0, lng: 120.0, acc: 30)
+        let sample = point(10_000, lat: 30.00025, lng: 120.0, acc: 30)   // ≈ 27.8 m
+        XCTAssertFalse(LocationCadence.shouldEnqueue(sample: sample, previous: previous),
+                       "位移 < 两点精度之和（60 m）→ 抖动，不入队")
+    }
+
+    func testRealMovementBeyondAccuracySumIsKept() {
+        // 真实移动：精度 30 m、位移 80 m > 精度之和 60 m → 入队
+        let previous = point(0, lat: 30.0, lng: 120.0, acc: 30)
+        let sample = point(30_000, lat: 30.00072, lng: 120.0, acc: 30)   // ≈ 80 m
+        XCTAssertTrue(LocationCadence.shouldEnqueue(sample: sample, previous: previous),
+                      "位移超出误差量级 → 真实移动，入队")
+    }
+
+    func testGoodAccuracyStillUsesTwentyFiveMeterGate() {
+        // 精度 8 m：门槛 = max(25, 16) = 25，位移 27 m 仍入队（不误杀真实慢走）
+        let previous = point(0, lat: 30.0, lng: 120.0, acc: 8)
+        let sample = point(60_000, lat: 30.00024, lng: 120.0, acc: 8)   // ≈ 26.7 m
+        XCTAssertTrue(LocationCadence.shouldEnqueue(sample: sample, previous: previous))
+    }
+
+    // MARK: GPS 飞点过滤
+
+    func testImplausibleJumpIsRejected() {
+        // 5 秒跨 2 km = 400 m/s（1440 km/h）：GPS 瞬断重连的飞点
+        let previous = point(0, lat: 30.0, lng: 120.0)
+        let sample = point(5_000, lat: 30.018, lng: 120.0)
+        XCTAssertGreaterThan(
+            GeoMath.distanceMeters(aLat: 30.0, aLng: 120.0, bLat: 30.018, bLng: 120.0) / 5,
+            LocationCadence.maxPlausibleSpeedMps)
+        XCTAssertFalse(LocationCadence.shouldEnqueue(sample: sample, previous: previous),
+                       "折算速度超上限 → 飞点，不入队")
+    }
+
+    func testPlausibleSpeedIsKept() {
+        // 60 秒跨 1.5 km = 25 m/s（90 km/h）：乘车正常速度
+        let previous = point(0, lat: 30.0, lng: 120.0)
+        let sample = point(60_000, lat: 30.0135, lng: 120.0)
+        XCTAssertTrue(LocationCadence.shouldEnqueue(sample: sample, previous: previous),
+                      "合理速度不触发飞点过滤")
+    }
+
+    func testSameMillisecondPointIsNotTreatedAsJump() {
+        // dt = 0 不做除法：交给距离门槛处理，不崩不误判
+        let previous = point(1_000, lat: 30.0, lng: 120.0)
+        let sample = point(1_000, lat: 30.0, lng: 120.0)
+        XCTAssertFalse(LocationCadence.isImplausibleJump(sample: sample, previous: previous))
+    }
 }
