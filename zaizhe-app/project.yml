@@ -39,9 +39,10 @@ targets:
       # FamilyAvatarCatalog.image(for:) 按 avatarId 加载；素材源自增量包 02-头像，原图不入包
       - path: Resources/FamilyAvatars.xcassets
       - path: Resources/PrivacyInfo.xcprivacy
-      # App 内协议页正文（folder reference：整目录原样拷进主包 Legal/ 子目录，
-      # LegalPageSheet 用 Bundle.main.url(forResource:withExtension:subdirectory:"Legal") 读；
-      # 正式法律文本上线前替换这两个 .md，见 docs/launch-checklist.md）
+      # App 内协议页离线兜底副本（folder reference：整目录原样拷进主包 Legal/ 子目录）。
+      # 2026-12-26 起正文以 server 在线 HTML 为唯一事实源（ios-server/app/static/zaizhe/
+      # {privacy,terms}.html，spec.json compliance.*_url 指向），LegalPageSheet 在线优先 +
+      # 磁盘缓存；这两个 html 是「无缓存且在线不可达」时的随包兜底，与服务端同名文件保持同步。
       - path: Resources/Legal
         type: folder
       # 动效物料（V4.11 马甲工厂动效版）：folder reference 整目录原样拷进主包 Motion/

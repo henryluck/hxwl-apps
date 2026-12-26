@@ -42,6 +42,14 @@ struct RootView: View {
             router: container.router,
             privacyURL: URL(string: container.spec.compliance?.privacy_url ?? "") ?? URL(fileURLWithPath: "/"),
             termsURL: URL(string: container.spec.compliance?.terms_url ?? "") ?? URL(fileURLWithPath: "/")))
+        // 协议页在线 HTML（2026-12-26）：登记 URL，LegalPageSheet 按「在线优先 + 缓存兜底」加载。
+        // UI 测试下不联网（线上波动会让用例漂移），只展示包内副本。
+        LegalDocuments.shared.configure(
+            privacyURL: URL(string: container.spec.compliance?.privacy_url ?? "")
+                ?? URL(fileURLWithPath: "/"),
+            termsURL: URL(string: container.spec.compliance?.terms_url ?? "")
+                ?? URL(fileURLWithPath: "/"),
+            remoteEnabled: !UITestMode.isActive)
     }
 
     var body: some View {

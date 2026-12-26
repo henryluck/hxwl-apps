@@ -66,11 +66,11 @@
 
 ## F. 内容与物料
 
-- [ ] 正式《隐私政策》《用户协议》全文 → 替换 `Resources/Legal/privacy.md` / `terms.md`（App 内页即生效；正文含「待替换为正式文本」占位字样时**禁止提审**——占位法条上线前必换，Task 43 登记项）
+- [ ] 正式《隐私政策》《用户协议》全文已上线（2026-12-26）：正文以 server 在线 HTML 为唯一事实源 `ios-server/app/static/zaizhe/{privacy,terms}.html`（线上 https://znwxdh.gzhuanxiwl.com/zaizhe/privacy.html / terms.html）。App 内协议页在线优先 + 磁盘缓存；`Resources/Legal/{privacy,terms}.html` 是随包离线兜底副本——**改法条时两处同步更新**（服务端部署 + App 包内副本随下个版本）
 - [ ] ASC「App 隐私」里的隐私政策 URL 与 App 内页文本一致
 - [ ] 工厂 V4.11 动效物料已接入：`Resources/Motion/` 5 段（splash / guide-01~03 / paywall，H.264 30fps 无音轨）；静图兜底 `SplashLoad`/`SplashStill`/`GuideFamily`/`GuideLocation`/`GuideCare`/`PaywallHeader`。工厂备选 `variants/guide-0x-intro.mp4`、`variants/paywall-clean.mp4`（无标签版）**未使用**——如需切换须同步替换并复测（订阅头图现用自带「已到家」「今日平安」标签与波纹的 `paywall.mp4`）
 - [ ] App 图标：已替换为工厂 V4.11 候选图标（`在这儿吗-马甲工厂-V4.11/assets/icon.png`，1024×1024 RGB，紫底白盾+心形）→ `Resources/Assets.xcassets/AppIcon.appiconset/icon.png`；**工厂标注为候选、商用授权待核**，提审前确认权属
-- [ ] spec.json `compliance.legal.*.html` 保持空串（App 内页以 Resources/Legal 为唯一承载；外链 URL 仅作 ASC 备案）
+- [ ] spec.json `compliance.privacy_url` / `terms_url` 指向 `https://znwxdh.gzhuanxiwl.com/zaizhe/{privacy,terms}.html`（App 协议页在线源 + ASC 备案同一地址）；`compliance.legal.*.html` 保持空串（未消费）
 - [ ] **关于我们入口关闭、客服邮箱留空**（工厂 V4.11）：客户端无「关于我们」入口（「我的」页仅保留客服反馈 / 版本信息），不展示客服邮箱；`spec.json compliance.support_email` 仅备案占位，客户端代码不读取
 - [ ] **ASC 商店文案（工厂 V4.11，默认简体中文；描述为待核稿，上架前在末尾加入有效隐私政策及使用条款地址）**：
   - 副标题：`和父母报平安，看今天的出行与问候`
