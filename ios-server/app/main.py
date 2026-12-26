@@ -70,12 +70,25 @@ async def lifespan(app: FastAPI):
         app.state.jobs_task = asyncio.create_task(
             jobs.run_forever(app.state.family_db, f"worker-{uuid.uuid4().hex[:8]}", app.state.jobs_stop,
                              notify.dispatcher(app.state)))
-        # APNs 直连：四项配置齐全才启用；未配置时 app.state.apns 为 None，推送为空操作
+        # APNs 直连：四项配置齐全才启用；未配置时 app.state.apns 为 None，推送为空操作。
+        # 2026-12-26（测试表 row=31 根因）：此前未配置时**静默**降级——客户端 willPresent
+        # 改了几轮都「验证不通过」，真因是从未有推送发出。这里显式告警，并把缺失项打全。
         if app.state.settings.apns_enabled:
             app.state.apns_http = httpx.AsyncClient(http2=True)
             app.state.apns = APNsClient(
                 app.state.apns_http, app.state.settings.apns_key_id, app.state.settings.apns_team_id,
                 Path(app.state.settings.apns_private_key_path).read_text(), app.state.settings.apns_topic)
+        else:
+            s = app.state.settings
+            missing = [name for name, value in (
+                ("APNS_KEY_ID", s.apns_key_id), ("APNS_TEAM_ID", s.apns_team_id),
+                ("APNS_PRIVATE_KEY_PATH", s.apns_private_key_path),
+                ("APNS_TOPIC", s.apns_topic)) if not value]
+            logger.warning(
+                "APNs NOT configured (missing: %s) — all push notifications are silently "
+                "dropped; clients will never receive sounds/banners for messages/SOS. "
+                "Create an APNs key at developer.apple.com (Keys, enable APNs) and set the "
+                "four APNS_* env vars, then redeploy.", ", ".join(missing) or "unknown")
         # 演示家庭（配置了 DEMO_FAMILY_CODE 才启用）
         await demo_family.ensure(app.state.family_db, app.state.settings.demo_family_code, now_ms())
     logger.info("edge started: env=%s base=%s docs=%s family=%s",

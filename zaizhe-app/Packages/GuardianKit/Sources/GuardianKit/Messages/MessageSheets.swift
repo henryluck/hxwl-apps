@@ -267,6 +267,8 @@ public struct ReplySheet: View {
     @State private var options: [ReplyOption] = []
     @State private var loading = true
     @State private var loadFailed = false
+    /// 服务端明确拒绝时的原文（9028 等；非网络故障，重试无意义）
+    @State private var serverErrorText: String?
     @State private var selectedOptionId: String?
     /// 已回复时服务端回读的回复正文
     @State private var loadedReply: String?
@@ -294,14 +296,43 @@ public struct ReplySheet: View {
                     Spacer()
                 }
                 .frame(minHeight: 150)
-            } else if loadFailed {
+            } else if let serverErrorText {
+                // 服务端明确拒绝：展示原文，不提供无效重试
                 VStack(spacing: 10) {
-                    Text("候选加载失败")
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.system(size: 28))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                    Text(serverErrorText)
                         .font(.system(size: 14))
                         .foregroundColor(GuardianTheme.textSecondary)
-                    Button("重试") { Task { await loadOptions() } }
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(GuardianTheme.primary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, minHeight: 150)
+            } else if loadFailed {
+                // 测试反馈（12.25 表 row=29）：「有时能回复有时不能」——候选拉取失败时
+                // 此前只有一行小字「候选加载失败」+ 细字「重试」，用户看不出这是可恢复的
+                // 瞬时故障，观感就是「这条回复不了」。改为明确的可重试提示 + 主按钮式重试。
+                VStack(spacing: 12) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .font(.system(size: 28))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                    Text("回复选项加载失败")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPrimary)
+                    Text("网络不稳定，重试即可回复")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                    Button {
+                        Task { await loadOptions() }
+                    } label: {
+                        Text("重新加载")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 42)
+                            .background(Capsule().fill(GuardianTheme.primary))
+                    }
+                    .accessibilityIdentifier("reply.retry")
                 }
                 .frame(maxWidth: .infinity, minHeight: 150)
             } else if options.isEmpty {
@@ -377,11 +408,17 @@ public struct ReplySheet: View {
     private func loadOptions() async {
         loading = true
         loadFailed = false
+        serverErrorText = nil
         do {
             let result = try await model.loadOptions(messageId: context.messageId)
             options = result.options
             loadedReply = result.reply
             selectedOptionId = nil   // 不预选
+        } catch let error as APIError {
+            // 服务端明确拒绝（9028「回复选项已更新，请重新打开」等）：不是网络问题，
+            // 重试同一条请求仍会失败——直接展示服务端原文，不走「重新加载」。
+            options = []
+            serverErrorText = error.message
         } catch {
             options = []
             loadFailed = true

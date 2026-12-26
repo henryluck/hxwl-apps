@@ -10,8 +10,14 @@ async def push(app_state, family_id: int, exclude=(), roles=None, only=None, *, 
                data: dict = None, interruption: str = "active") -> None:
     """给一个家庭的成员发推送。exclude / roles / only 见 apns.notify_members。"""
     try:
+        client = getattr(app_state, "apns", None)
+        if client is None:
+            # row=31 根因留痕：APNs 未配置时每次推送都被静默丢弃——此前完全无日志，
+            # 排查时只看到客户端「没有提示音」，误以为是前台呈现选项的问题。
+            logger.warning("push DROPPED (APNs not configured) family=%s title=%s", family_id, title)
+            return
         sent = await apns.notify_members(
-            app_state.family_db, getattr(app_state, "apns", None), family_id, title, body, data,
+            app_state.family_db, client, family_id, title, body, data,
             tuple(exclude), roles, interruption, only)
         logger.info("push family=%s title=%s accepted=%s", family_id, title, sent)
     except Exception:

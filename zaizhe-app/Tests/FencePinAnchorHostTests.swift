@@ -117,6 +117,59 @@ final class FencePinAnchorHostTests: XCTestCase {
         XCTAssertEqual(reported?.longitude ?? 0, annotation.coordinate.longitude, accuracy: 1e-9)
     }
 
+    /// **二次根因（2026-12-26）**：拖动结束后 SwiftUI 把新坐标回灌进 config 再触发
+    /// `apply`，此前会走「单钉 remove + re-add」。高德对同一 runloop 内 remove+add 的标注
+    /// 会把它放回**复用视图的旧 frame**——表现为钉子跳回原处 / 与手指落点错开。这与
+    /// centerOffset 无关（前几轮只改 centerOffset 故始终修不好）。
+    ///
+    /// 围栏钉的坐标由 SDK 经 `setCoordinate` 就地维护，`apply` 对 `.fence` 必须跳过重建。
+    func testFenceAnnotationIsNotRemovedAndReAddedAfterDrag() throws {
+        try skipIfSDKUnavailable()
+        let annotation = MapAnnotation(spec: fenceSpec)
+        mapView.addAnnotation(annotation)
+
+        // 模拟拖动结束：SDK 已把落点写进 annotation
+        let dragged = CLLocationCoordinate2D(latitude: 23.1400, longitude: 113.2700)
+        annotation.setCoordinate(dragged)
+        // SwiftUI 回灌：config 带新坐标 + 同一 id
+        var config = AMapMapConfig()
+        config.annotations = [MapAnnotationSpec(id: "fence-center",
+                                               coordinate: MapCoordinate(latitude: dragged.latitude,
+                                                                         longitude: dragged.longitude),
+                                               title: "围栏中心", pinStyle: .fence, draggable: true)]
+        coordinator.apply(config, to: mapView)
+
+        let survivors = (mapView.annotations ?? []).compactMap { $0 as? MapAnnotation }
+        XCTAssertEqual(survivors.count, 1, "围栏钉不得被 remove+re-add（会被放回旧 frame）")
+        XCTAssertTrue(survivors.first === annotation,
+                      "必须是同一个 annotation 实例——重建即触发高德旧 frame 回退")
+        let survivor: MapAnnotation = try XCTUnwrap(survivors.first)
+        XCTAssertEqual(survivor.coordinate.latitude, dragged.latitude, accuracy: 1e-9)
+        XCTAssertEqual(survivor.coordinate.longitude, dragged.longitude, accuracy: 1e-9)
+    }
+
+    /// 对照组：非围栏钉（成员钉）坐标变化仍走 remove+re-add——外部更新成员位置时
+    /// MAMapKit 没有「就地改坐标」通道（MAAnnotation.coordinate 只读、无 KVO）。
+    func testMemberAnnotationStillRebuildsOnCoordinateChange() throws {
+        try skipIfSDKUnavailable()
+        let annotation = MapAnnotation(spec: memberSpec)
+        mapView.addAnnotation(annotation)
+
+        var config = AMapMapConfig()
+        config.annotations = [MapAnnotationSpec(id: "member-7",
+                                               coordinate: MapCoordinate(latitude: 23.1500,
+                                                                         longitude: 113.2800),
+                                               title: "妈妈", pinStyle: .member, draggable: false,
+                                               memberUserId: 7)]
+        coordinator.apply(config, to: mapView)
+
+        let survivors = (mapView.annotations ?? []).compactMap { $0 as? MapAnnotation }
+        XCTAssertEqual(survivors.count, 1)
+        XCTAssertFalse(survivors.first === annotation, "成员钉坐标变化应重建（SDK 无就地更新通道）")
+        let rebuilt: MapAnnotation = try XCTUnwrap(survivors.first)
+        XCTAssertEqual(rebuilt.coordinate.latitude, 23.1500, accuracy: 1e-9)
+    }
+
     // MARK: 回归保护：到达点语义的钉不受影响
 
     func testMemberPinStillUsesBottomAnchoredPinView() throws {

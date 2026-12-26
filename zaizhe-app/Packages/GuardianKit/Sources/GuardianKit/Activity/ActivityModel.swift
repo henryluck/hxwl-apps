@@ -24,6 +24,12 @@ public final class ActivityModel: ObservableObject {
     @Published public private(set) var hasMore = false
     @Published public private(set) var loadingMore = false
     @Published public private(set) var loadFailed = false
+    /// 首屏历史是否已出结论（测试反馈 12.26 表 row=33）：`items` 初值就是空数组，
+    /// 若直接拿 `items.isEmpty` 判空态，进页首帧会先闪一下「暂无相关动态」再被数据替换。
+    /// 请求成功（含真空）或失败都置 true；只有「还没拿到任何结论」时才显示加载态。
+    @Published public private(set) var historyLoaded = false
+    /// 近 7 天概况是否已出结论（同 row=33 口径：`stats` 为 nil 时先转圈，不闪「暂无数据」）
+    @Published public private(set) var statsLoaded = false
 
     /// 刷新代际号（修复轮 I-1）：父母 / 筛选切换时 +1；在途请求写回 `@Published` 前校验，
     /// 过代际的响应（含失败）直接丢弃——晚到的旧请求不得覆盖新选择的数据。
@@ -61,6 +67,10 @@ public final class ActivityModel: ObservableObject {
         guard selectedParentId != userId else { return }
         selectedParentId = userId
         stats = nil   // 换人后旧概况不再属于当前父母（避免显示上一个人的数字；失败不回填）
+        statsLoaded = false
+        // row=33：换人后旧列表不再属于当前父母，历史回到「未出结论」态——避免新父母
+        // 的首帧短暂显示上一位父母的旧动态，或拿旧空列表闪空态。
+        historyLoaded = false
         startRefresh()
     }
 
@@ -121,9 +131,15 @@ public final class ActivityModel: ObservableObject {
             // 一次瞬时失败整个「近 7 天概况」卡片消失。改为失败保留旧值（与横幅 M-2 同口径）；
             // 切换父母时旧值在新值到达前短暂保留，由 selectedParentId 驱动的标题已先变。
             if let fresh { stats = fresh }
+            statsLoaded = true
+        } else if gen == generation {
+            statsLoaded = true   // 锁态：视为已出结论
         }
         if !historyLocked {
             await loadHistoryPage(reset: true, generation: gen)
+        } else if gen == generation {
+            // 锁态不发请求（LockBlockView 盖着列表）：视为已出结论，否则解锁前一直转圈
+            historyLoaded = true
         }
         await pendingTask
     }
@@ -157,6 +173,7 @@ public final class ActivityModel: ObservableObject {
             items = reset ? page : items + fresh
             hasMore = page.count >= Self.pageSize
             loadFailed = false
+            historyLoaded = true
         } catch is CancellationError {
             return   // 取消不计失败：保留旧列表与空态（HomeFeedModel 同口径）
         } catch let error as URLError where error.code == .cancelled {
@@ -165,6 +182,7 @@ public final class ActivityModel: ObservableObject {
             guard gen == generation else { return }   // 过代际的失败也不写（I-1）
             if reset { items = [] }
             loadFailed = true
+            historyLoaded = true   // 失败也是结论：显示「加载失败」而非加载态
         }
     }
 

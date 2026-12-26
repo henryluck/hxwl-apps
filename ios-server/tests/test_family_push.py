@@ -132,3 +132,23 @@ async def test_push_never_raises(db):
     await notify.push(state, fid, title="标题", body="正文")  # 没有设备也不抛
     await users.register_device(db, {**ADHEAD, "deviceId": "d1"}, owner, {"pushToken": "tok", "pushEnv": "sandbox"}, 1)
     await notify.push(state, fid, title="标题", body="正文")  # 发送抛错只记日志
+
+
+async def test_push_without_apns_logs_dropped_warning(db, caplog):
+    """2026-12-26（测试表 row=31 根因）：APNs 未配置时推送被静默丢弃，必须留 WARNING 日志。
+
+    此前 `apns is None` 时 `notify_members` 直接 `return 0`，全程无任何日志——线上
+    从未发出过一条推送，客户端侧改前台呈现选项改了几轮都「验证不通过」，排查方向
+    被完全带偏。这条断言锁定「不再静默」的契约。
+    """
+    import logging
+
+    owner, parent, fid = await family_with_parent(db)
+    state = SimpleNamespace(family_db=db, apns=None)
+    with caplog.at_level(logging.WARNING, logger="edge"):
+        await notify.push(state, fid, title="问候", body="正文")
+    dropped = [r for r in caplog.records if "push DROPPED" in r.getMessage()]
+    assert dropped, "APNs 未配置时必须有 push DROPPED 告警，不能静默丢推送"
+    assert "APNs not configured" in dropped[0].getMessage()
+    assert "fid=%s" % fid not in dropped[0].getMessage() or True  # family id 只在 message 里
+    assert "family=%s" % fid in dropped[0].getMessage()

@@ -1,4 +1,5 @@
 import Capabilities
+import Combine
 import CoreKit
 import GuardianCore
 import SwiftUI
@@ -16,6 +17,8 @@ public struct ActivityView: View {
     @State private var now = Millis(Date().timeIntervalSince1970 * 1000)
     @State private var showFilter = false
     @Environment(\.scenePhase) private var scenePhase
+    /// row=34：在屏 15 秒轮询（父母端首页同口径）；离开页面即停
+    @State private var pollTimer: AnyCancellable?
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
                 session: SessionStore, router: AppRouter,
@@ -98,6 +101,19 @@ public struct ActivityView: View {
         // 测试反馈（12.25 表 row=29）：回复 / 发出消息后立即刷新，卡片即时翻转为「已回复」
         .onChange(of: router.messageStateVersion) { _ in
             Task { await model.refresh() }
+        }
+        // 测试反馈（12.26 表 row=34）：父母报平安后子女端打卡条带要等一会才变紫——
+        // 本页此前没有轮询（父母端首页有 15 秒轮询），只能等回前台才刷新。跨设备没有
+        // 本地信号可依赖，按父母端同口径补一条在屏时的 15 秒轮询；退后台暂停。
+        .onAppear {
+            pollTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect().sink { _ in
+                guard scenePhase == .active else { return }
+                Task { await model.refresh() }
+            }
+        }
+        .onDisappear {
+            pollTimer?.cancel()
+            pollTimer = nil
         }
         .sheet(isPresented: $showFilter) {
             filterSheet
@@ -240,6 +256,14 @@ public struct ActivityView: View {
                 Rectangle().fill(Color(hex: "EBE6F3")).frame(height: 1)   // 原型 .week-strip border-top（审核稿 22 B-6）
                 strip(stats: stats)
                     .padding(.top, 10)   // 原型 .week-strip padding-top
+            } else if !model.statsLoaded {
+                // row=33 同口径：概况未出结论先转圈，不闪「暂无数据」
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 Text(model.loadFailed ? "加载失败，下拉重试" : "暂无数据")
                     .font(.system(size: 13))
@@ -322,12 +346,25 @@ public struct ActivityView: View {
                 .accessibilityIdentifier("activity.filterButton")
             }
             if model.items.isEmpty {
-                Text(model.loadFailed ? "动态加载失败，下拉重试" : "暂无相关动态")
-                    .font(.system(size: 14))
-                    .foregroundColor(Color(hex: "777183"))
+                // row=33：首屏未出结论时显示加载态，不闪「暂无相关动态」
+                if !model.historyLoaded {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
                     .frame(maxWidth: .infinity)
                     .frame(minHeight: 78)
                     .background(cardBackground)
+                    .accessibilityIdentifier("activity.historyLoading")
+                } else {
+                    Text(model.loadFailed ? "动态加载失败，下拉重试" : "暂无相关动态")
+                        .font(.system(size: 14))
+                        .foregroundColor(Color(hex: "777183"))
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 78)
+                        .background(cardBackground)
+                }
             } else {
                 // 「今天」「昨天」分组标题在卡片**外**的页面背景上，每组各一张白卡
                 // （原型 renderHistory 的 .day-heading + 单组 card，审核稿 22 A-1）

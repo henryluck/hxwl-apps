@@ -58,50 +58,66 @@ public struct ChildHomeView: View {
     private var isGuardianSelected: Bool { selected?.role == FamilyRole.parent.rawValue }
 
     public var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                header
-                if let member = selected {
-                    if isGuardianSelected {
-                        LockBlockView(lock: .childLocation, status: status, role: .child,
-                                      onTap: { router.presentPaywall(source: .block(.childLocation)) }) {
-                            locationCard(member)
-                        }
-                    } else {
-                        // child-sibling（日常快捷联系卡）的遮罩文案是同一区块（child_contact）
-                        // 在原型里的第二种文案（child.html:952「日常快捷联系 · 点击解锁」），
-                        // 不是 quick-card 的「快捷问候与通话 · 点击解锁」（Task 34 修复轮 I-3）
-                        LockBlockView(lock: .childContact, status: status, role: .child,
-                                      maskText: LockPolicy.siblingContactMaskText(status: status),
-                                      onTap: { router.presentPaywall(source: .block(.childContact)) }) {
-                            siblingCard(member)
+        // 测试反馈（12.26 表 row=32）：地图视野太少——此前整页一个 ScrollView，地图卡
+        // 固定 150pt 被下方动态挤成一条。改为「上地图 / 下动态」上下各占 1/2：上半是
+        // 地图区（含头栏与成员 chips，固定占可用高度一半），下半动态区独立滚动。
+        GeometryReader { proxy in
+            let half = proxy.size.height / 2
+            VStack(spacing: 0) {
+                // —— 上半：地图区（占 1/2）——
+                VStack(spacing: 12) {
+                    header
+                    if let member = selected {
+                        if isGuardianSelected {
+                            LockBlockView(lock: .childLocation, status: status, role: .child,
+                                          onTap: { router.presentPaywall(source: .block(.childLocation)) }) {
+                                locationCard(member, mapHeight: mapHeight(in: half))
+                            }
+                        } else {
+                            // child-sibling（日常快捷联系卡）的遮罩文案是同一区块（child_contact）
+                            // 在原型里的第二种文案（child.html:952「日常快捷联系 · 点击解锁」），
+                            // 不是 quick-card 的「快捷问候与通话 · 点击解锁」（Task 34 修复轮 I-3）
+                            LockBlockView(lock: .childContact, status: status, role: .child,
+                                          maskText: LockPolicy.siblingContactMaskText(status: status),
+                                          onTap: { router.presentPaywall(source: .block(.childContact)) }) {
+                                siblingCard(member)
+                            }
                         }
                     }
                 }
-                // R-rt-18（修复轮）：快捷卡只在选中父母时显示，与兄弟姐妹卡互斥
-                // （原型 child.html:1018–1019 `$('#quick-card').hidden=!isGuarded;
-                // $('#sibling-card').hidden=isGuarded||!current`；Task 34 起的无条件
-                // 渲染按原型订正）——选中子女成员时只显示兄弟姐妹卡。
-                if isGuardianSelected {
-                    LockBlockView(lock: .childContact, status: status, role: .child,
-                                  onTap: { router.presentPaywall(source: .block(.childContact)) }) {
-                        quickCard
+                .padding(.horizontal, GuardianTheme.hMargin)
+                .padding(.top, 4)
+                .frame(height: half, alignment: .top)
+                // —— 下半：动态区（占 1/2，独立滚动）——
+                ScrollView {
+                    VStack(spacing: 12) {
+                        // R-rt-18（修复轮）：快捷卡只在选中父母时显示，与兄弟姐妹卡互斥
+                        // （原型 child.html:1018–1019 `$('#quick-card').hidden=!isGuarded;
+                        // $('#sibling-card').hidden=isGuarded||!current`；Task 34 起的无条件
+                        // 渲染按原型订正）——选中子女成员时只显示兄弟姐妹卡。
+                        if isGuardianSelected {
+                            LockBlockView(lock: .childContact, status: status, role: .child,
+                                          onTap: { router.presentPaywall(source: .block(.childContact)) }) {
+                                quickCard
+                            }
+                        }
+                        urgentBanner
+                        LockBlockView(lock: .childFeed, status: status, role: .child,
+                                      onTap: { router.presentPaywall(source: .block(.childFeed)) }) {
+                            feedSection
+                        }
                     }
+                    .padding(.horizontal, GuardianTheme.hMargin)
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
                 }
-                urgentBanner
-                LockBlockView(lock: .childFeed, status: status, role: .child,
-                              onTap: { router.presentPaywall(source: .block(.childFeed)) }) {
-                    feedSection
-                }
+                // 简报裁定「刷新失败展示失败态文案并允许重试」：重试走下拉刷新（失败态文案见 feedSection）
+                // ——与父母端同款（Task 34 修复轮 I-1：上轮代码漏落，本条补上）。
+                // row=32 后整页不再是单一 ScrollView，下拉刷新挂到下半动态区。
+                .refreshable { await feedModel.refresh() }
             }
-            .padding(.horizontal, GuardianTheme.hMargin)
-            .padding(.top, 4)
-            .padding(.bottom, 20)
         }
         .background(GuardianTheme.background.ignoresSafeArea())
-        // 简报裁定「刷新失败展示失败态文案并允许重试」：重试走下拉刷新（失败态文案见 feedSection）
-        // ——与父母端同款（Task 34 修复轮 I-1：上轮代码漏落，本条补上）
-        .refreshable { await feedModel.refresh() }
         .safeAreaInset(edge: .bottom) {
             if LockPolicy.isLocked(.childLocation, status: status) {
                 BottomUnlockBar(status: status) {
@@ -270,7 +286,15 @@ public struct ChildHomeView: View {
 
     // MARK: 地图卡（原型 location card；地图经 MapViews.homeMiniMap）
 
-    private func locationCard(_ member: Member) -> some View {
+    /// 地图区可用高度（row=32）：上半区高度减去头栏与成员 chips 的固定占高，再减去
+    /// 卡片内边距与地址行，剩余全给地图——地图撑满上半区，不再被挤成 150pt 一条。
+    private func mapHeight(in halfHeight: CGFloat) -> CGFloat {
+        // 头栏（两行：家庭名 + chips）≈ 76；卡片内边距 14×2 + 地址行 30 + 间距 10
+        let chrome: CGFloat = 76 + 14 * 2 + 30 + 10
+        return max(120, halfHeight - chrome)
+    }
+
+    private func locationCard(_ member: Member, mapHeight: CGFloat) -> some View {
         VStack(spacing: 10) {
             ZStack(alignment: .topLeading) {
                 mapViews.homeMiniMap(
@@ -280,7 +304,7 @@ public struct ChildHomeView: View {
                     } ?? [],
                     onTapMember: { userId in selectedUserId = userId }
                 )
-                .frame(height: 150)
+                .frame(height: mapHeight)
                 .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay(alignment: .topLeading) {
                     Text(statusPill(member))

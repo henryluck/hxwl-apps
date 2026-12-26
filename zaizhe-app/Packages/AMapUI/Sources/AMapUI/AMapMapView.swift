@@ -174,6 +174,24 @@ struct AMapMapView: UIViewRepresentable {
                     let coordinateChanged = existing.coordinate.latitude != newCoordinate.latitude
                         || existing.coordinate.longitude != newCoordinate.longitude
                     let titleChanged = existing.title != spec.title
+                    // 测试反馈（12.24 表 row=28，二次根因）：围栏中心标**不走 remove + re-add**。
+                    // 拖动结束时 SDK 已经通过 setCoordinate 把落点就地写进 annotation，此时
+                    // 若 SwiftUI 把新坐标回灌进 config 再触发单钉重建，高德会把新建标注放回
+                    // 复用视图的旧 frame——表现为「钉子跳回原处 / 与手指落点错开」，与
+                    // centerOffset 无关（前几轮只改 centerOffset 故始终修不好）。
+                    // 围栏钉坐标已由 SDK 就地维护：外部只可能改拖拽开关，坐标差异直接跳过。
+                    if spec.pinStyle == .fence {
+                        if existing.specDraggable != spec.draggable {
+                            existing.specDraggable = spec.draggable
+                            if let unmanaged = view.perform(Selector(("viewForAnnotation:")),
+                                                            with: existing),
+                               let annotationView = unmanaged.takeUnretainedValue()
+                                   as? MAAnnotationView {
+                                annotationView.isDraggable = spec.draggable
+                            }
+                        }
+                        continue
+                    }
                     if coordinateChanged || titleChanged {
                         // 单钉移除 + 重新加入（新建对象带新坐标/标题/拖拽开关）
                         movedSpecIDs.insert(spec.id)
