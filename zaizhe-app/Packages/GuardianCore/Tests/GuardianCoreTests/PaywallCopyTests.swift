@@ -45,7 +45,7 @@ final class PaywallCopyTests: XCTestCase {
         XCTAssertEqual(display.currency, "¥")
         XCTAssertEqual(display.priceText, "48")
         XCTAssertEqual(display.periodText, " / 周")
-        XCTAssertEqual(display.noteText, "首周优惠¥8/ 周")
+        XCTAssertEqual(display.noteText, "首周优惠¥8")
         XCTAssertEqual(display.ctaText, "首周特惠订阅 · ¥8")
         XCTAssertFalse(display.isRecommended)
     }
@@ -75,7 +75,7 @@ final class PaywallCopyTests: XCTestCase {
     func testDisplayIgnoresStoreKitPriceEntirely() {
         let week = PaywallPlanPresenter.display(for: .week, config: config, introEligible: true)
         XCTAssertEqual(week.priceText, "48")
-        XCTAssertEqual(week.noteText, "首周优惠¥8/ 周")
+        XCTAssertEqual(week.noteText, "首周优惠¥8")
         XCTAssertEqual(week.ctaText, "首周特惠订阅 · ¥8")
         let lifetime = PaywallPlanPresenter.display(for: .lifetime, config: config, introEligible: true)
         XCTAssertEqual(lifetime.priceText, "198")

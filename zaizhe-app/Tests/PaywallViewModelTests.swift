@@ -96,6 +96,6 @@ final class PaywallViewModelTests: XCTestCase {
         let fake = FakePayService()
         let vm = makeVM(fake)
         XCTAssertEqual(vm.planDisplay(.lifetime).ctaText, "立即开通 · ¥198")
-        XCTAssertEqual(vm.planDisplay(.week).noteText, "首周优惠¥8/ 周")
+        XCTAssertEqual(vm.planDisplay(.week).noteText, "首周优惠¥8")
     }
 }

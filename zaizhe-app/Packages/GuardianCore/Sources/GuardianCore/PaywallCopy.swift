@@ -59,7 +59,7 @@ public struct PaywallPlanDisplay: Equatable {
     public let priceText: String
     /// 计费周期后缀（前导空格保留：`" / 周"`；终身买断无周期，空串）
     public let periodText: String
-    /// 卡片备注行（周卡=「首周优惠¥8/ 周」，终身卡=「一次购买，永久有效」）
+    /// 卡片备注行（周卡=「首周优惠¥8」，终身卡=「一次购买，永久有效」）
     public let noteText: String
     /// 推荐角标（仅终身卡 true，文案「推荐」由 PaywallView 写死）
     public let isRecommended: Bool
@@ -122,7 +122,7 @@ public enum PaywallPlanPresenter {
             if introEligible {
                 return PaywallPlanDisplay(
                     plan: plan, name: plan.name, currency: "¥", priceText: price,
-                    periodText: " / 周", noteText: "首周优惠¥\(intro)/ 周",
+                    periodText: " / 周", noteText: "首周优惠¥\(intro)",
                     isRecommended: false, ctaText: "首周特惠订阅 · ¥\(intro)")
             }
             // 无首购资格（自拟文案，任务报告列出）：卡片备注与按钮都按续费价口径
