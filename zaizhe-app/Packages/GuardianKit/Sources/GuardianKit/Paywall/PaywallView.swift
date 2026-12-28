@@ -113,11 +113,11 @@ public struct PaywallView: View {
     private var benefitsCard: some View {
         VStack(spacing: 0) {
             PaywallBenefitRow(icon: .pin, name: "实时位置共享", detail: "随时查看父母当前位置")
-            Divider().background(Color(hex: "F2EFF7")).padding(.leading, 49)   // 原型色，无对应令牌
+            benefitDivider
             PaywallBenefitRow(icon: .bell, name: "到家离开提醒", detail: "常用地点自动推送通知")
-            Divider().background(Color(hex: "F2EFF7")).padding(.leading, 49)   // 原型色，无对应令牌
+            benefitDivider
             PaywallBenefitRow(icon: .route, name: "今日轨迹回顾", detail: "查看当天的出行记录")
-            Divider().background(Color(hex: "F2EFF7")).padding(.leading, 49)   // 原型色，无对应令牌
+            benefitDivider
             PaywallBenefitRow(icon: .siren, name: "家人求助响应", detail: "向家人发出求助并查看位置")
         }
         .padding(.vertical, 2)
@@ -125,6 +125,13 @@ public struct PaywallView: View {
         .clipShape(RoundedRectangle(cornerRadius: GuardianTheme.cardCorner))
         .overlay(RoundedRectangle(cornerRadius: GuardianTheme.cardCorner)
             .stroke(GuardianTheme.separator, lineWidth: 1))
+    }
+
+    /// 权益行分隔线：从文字起、不穿过图标（缩进随行内边距走）
+    private var benefitDivider: some View {
+        Divider()
+            .background(Color(hex: "F2EFF7"))   // 原型色，无对应令牌
+            .padding(.leading, PaywallBenefitRow.dividerLeading)
     }
 
     // MARK: 套餐卡（两列 grid：周会员自动续期 / 终身会员一次买断）

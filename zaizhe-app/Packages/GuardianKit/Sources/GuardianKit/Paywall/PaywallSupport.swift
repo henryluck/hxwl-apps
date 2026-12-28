@@ -86,8 +86,14 @@ struct PaywallBenefitRow: View {
                 .foregroundColor(GuardianTheme.textSecondary)
             Spacer(minLength: 0)
         }
+        .padding(.horizontal, PaywallBenefitRow.hPadding)
         .frame(minHeight: 44)
     }
+
+    /// 行左右内边距（测试反馈 12.28：此前无内边距，图标直接压到卡片左边框上）
+    static let hPadding: CGFloat = 14
+    /// 行内分隔线缩进 = 左内边距 + 图标块宽 29 + 间距 10（分隔线从文字起、不穿过图标）
+    static var dividerLeading: CGFloat { hPadding + 29 + 10 }
 }
 
 /// 套餐卡（圆点选择器 + 套餐名 + 大价格 + 备注 + 推荐角标）
