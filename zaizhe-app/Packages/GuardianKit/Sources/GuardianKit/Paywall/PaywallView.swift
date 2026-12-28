@@ -37,34 +37,32 @@ public struct PaywallView: View {
                         .frame(width: proxy.size.width, height: proxy.size.height * 0.363)
                         .clipped()
                         .overlay(alignment: .top) { toolbar }
-                    ScrollView(showsIndicators: false) {
-                        // 测试反馈 12.28：按钮上方空白过大。此前 CTA 固定在底部，内容比可视区短时
-                        // 剩余空间全堆在按钮上方。现在 CTA 进内容流，多余高度用 Spacer(minLength:)
-                        // 均摊到「头图↔标题 / 标题↔权益卡 / 权益卡↔套餐卡 / 套餐卡↔CTA / CTA↔协议行」
-                        // 五段，各段最小值按视觉权重递进，整体均匀。
-                        VStack(spacing: 0) {
-                            Spacer(minLength: 10)
-                            Text(PaywallPlanPresenter.title)
-                                .font(.system(size: 24, weight: .medium))
-                                .foregroundColor(GuardianTheme.textPrimary)
-                                .accessibilityIdentifier("paywall.title")
-                            Spacer(minLength: 14)
-                            benefitsCard
-                            Spacer(minLength: 14)
-                            packageCards
-                            Spacer(minLength: 16)
-                            ctaButton
+                    // 测试反馈 12.28：按钮上方/下方空白分配。CTA + 协议行都进 ScrollView 内容流
+                    // 底部（两者间距固定 10pt，不再有空隙）；多余高度用 Spacer(minLength:) 均摊到
+                    // 「头图↔标题 / 标题↔权益卡 / 权益卡↔套餐卡」三段。内容 minHeight 直接取
+                    // GeometryReader 高度，精确铺满、无需估算协议行高度。
+                    GeometryReader { scrollProxy in
+                        ScrollView(showsIndicators: false) {
+                            VStack(spacing: 0) {
+                                Spacer(minLength: 10)
+                                Text(PaywallPlanPresenter.title)
+                                    .font(.system(size: 24, weight: .medium))
+                                    .foregroundColor(GuardianTheme.textPrimary)
+                                    .accessibilityIdentifier("paywall.title")
+                                Spacer(minLength: 14)
+                                benefitsCard
+                                Spacer(minLength: 14)
+                                packageCards
+                                ctaButton
+                                    .padding(.top, 14)
+                                agreementRow
+                                    .padding(.top, 10)
+                                    .padding(.bottom, 12)
+                            }
+                            .padding(.horizontal, GuardianTheme.hMargin)
+                            .frame(minHeight: scrollProxy.size.height, alignment: .bottom)
                         }
-                        .padding(.horizontal, GuardianTheme.hMargin)
-                        // 让 Spacer 能撑开：内容高度至少铺满滚动区可视高度
-                        .frame(minHeight: proxy.size.height * (1 - 0.363)
-                               - safeAreaBottom(proxy) - agreementRowHeight, alignment: .top)
                     }
-                    // 协议行固定底部
-                    agreementRow
-                        .padding(.top, 8)
-                        .padding(.bottom, 10)
-                        .padding(.horizontal, GuardianTheme.hMargin)
                 }
                 if let toast = viewModel.toast {
                     PaywallToast(text: toast)
@@ -173,13 +171,6 @@ public struct PaywallView: View {
     }
 
     // MARK: 转化区（pay.html `.conversion`：CTA + 协议行；CTA 在内容流里，协议行固定底部）
-
-    /// 协议行高度估算（12pt 字 + 按钮 14pt 图标，行高约 24；供 ScrollView minHeight 扣减用）
-    private var agreementRowHeight: CGFloat { 24 + 8 + 10 }
-
-    private func safeAreaBottom(_ proxy: GeometryProxy) -> CGFloat {
-        proxy.safeAreaInsets.bottom
-    }
 
     private var ctaButton: some View {
         Button {
