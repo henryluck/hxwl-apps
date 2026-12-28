@@ -172,6 +172,29 @@ pytest -q
 DEPLOY_HOST=<服务器公网IP> DEPLOY_DOMAIN=<生产域名> ./scripts/deploy_prod.sh
 ```
 
+## 备份
+
+生产机由 systemd timer `edge-api-backup.timer` 每天 **02:00**（Asia/Shanghai）触发 `scripts/backup_data.sh`，备份落在 `/opt/edge-api-backups/<YYYYMMDD-HHMM>/`，**滚动保留最近 3 天**。部署脚本会自动安装/刷新该 timer。
+
+| 内容 | 方式 |
+|---|---|
+| `data/*.db`（zaizhe.db / feedback.db） | `sqlite3.Connection.backup()` 一致性快照 + `integrity_check`（库是 WAL 模式，**不能直接 cp**） |
+| `data/avatars/`、`.env`、`keys/`、`data/paywall_strategy_map.json` | `files.tar.gz` |
+| 校验 | `SHA256SUMS`（`sha256sum -c SHA256SUMS`） |
+
+```bash
+# 服务器上
+systemctl list-timers edge-api-backup.timer              # 下次触发时间
+journalctl -u edge-api-backup.service --since today      # 运行日志
+sudo -u edgeapp /opt/edge-api/scripts/backup_data.sh     # 手动备份
+DRY_RUN=1 sudo -u edgeapp -E /opt/edge-api/scripts/backup_data.sh   # 只看将删哪些
+KEEP_DAYS=7 sudo -u edgeapp -E /opt/edge-api/scripts/backup_data.sh # 临时保留 7 天
+```
+
+**恢复**：`systemctl stop edge-api` → `cp <backup>/zaizhe.db /opt/edge-api/data/` → 删掉 `zaizhe.db-wal`/`-shm` → `tar xzf files.tar.gz -C /opt/edge-api` → `chown -R edgeapp:edgeapp /opt/edge-api/data` → `systemctl start edge-api`。
+
+> 备份目前只存本机，**磁盘挂了就一起没**。异地容灾（rsync 到 OSS / 另一台机）待接入。
+
 ## 客户端替换清单
 
 新 App 客户端内各 `@"xxx-URL"` 占位符替换为上表真实地址（前缀 `https://<你的域名>`）。

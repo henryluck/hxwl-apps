@@ -202,7 +202,7 @@ $SUDO id -u "$APP_USER" >/dev/null 2>&1 || \
 
 $SUDO mkdir -p "$APP_DIR/data"
 if [ -f "$APP_DIR/.env" ]; then
-    $SUDO cp -p "$APP_DIR/.env" "$APP_DIR/.env.bak.\$(date +%Y%m%d%H%M%S)"
+    $SUDO cp -p "$APP_DIR/.env" "$APP_DIR/.env.bak.$(date +%Y%m%d%H%M%S)"
 fi
 
 $SUDO tar xzf /tmp/edge-api-code.tar.gz -C "$APP_DIR"
@@ -266,6 +266,48 @@ ReadWritePaths=$APP_DIR/data
 [Install]
 WantedBy=multi-user.target
 UNIT
+
+# ---------------------------------------------------------------- D2. 每日备份 timer（02:00，保留 3 天滚动）
+echo "--- D2. 备份 timer ---"
+$SUDO chmod 755 "$APP_DIR/scripts/backup_data.sh"
+$SUDO mkdir -p /opt/edge-api-backups
+$SUDO chown "$APP_USER:$APP_USER" /opt/edge-api-backups
+$SUDO chmod 750 /opt/edge-api-backups
+
+$SUDO tee /etc/systemd/system/edge-api-backup.service >/dev/null <<UNIT
+[Unit]
+Description=Edge API daily data backup (SQLite snapshot + assets)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=$APP_USER
+Group=$APP_USER
+WorkingDirectory=$APP_DIR
+ExecStart=$APP_DIR/scripts/backup_data.sh
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+UNIT
+
+$SUDO tee /etc/systemd/system/edge-api-backup.timer >/dev/null <<UNIT
+[Unit]
+Description=Run Edge API backup daily at 02:00
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+# 机器在 02:00 关机/宕机 → 开机后补跑一次
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+$SUDO systemctl daemon-reload
+$SUDO systemctl enable --now edge-api-backup.timer >/dev/null 2>&1
+echo "备份 timer: $(systemctl is-active edge-api-backup.timer)  下次触发: $(systemctl show edge-api-backup.timer -p NextElapseUSecRealtime --value)"
 
 # ---------------------------------------------------------------- E. nginx（先 HTTP-only，HTTPS 由 certbot 注入）
 echo "--- E. nginx 站点 ---"
