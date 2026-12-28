@@ -133,9 +133,11 @@ struct PaywallPlanCard: View {
                         .font(.system(size: 13))
                         .foregroundColor(GuardianTheme.textSecondary)
                 }
-                Text(display.noteText)
+                Text(display.subtitleText)
                     .font(.system(size: 12))
                     .foregroundColor(GuardianTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,8 +154,8 @@ struct PaywallPlanCard: View {
             )
             .clipShape(RoundedRectangle(cornerRadius: GuardianTheme.cardCorner))
             .overlay(alignment: .topTrailing) {
-                if display.isRecommended {
-                    Text("推荐")
+                if let badge = display.badgeText {
+                    Text(badge)
                         .font(.system(size: 11))
                         .foregroundColor(.white)
                         .padding(.horizontal, 9)
@@ -165,7 +167,7 @@ struct PaywallPlanCard: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(display.plan == .week ? "paywall.weekCard" : "paywall.lifetimeCard")
+        .accessibilityIdentifier(display.plan == .week ? "paywall.weekCard" : "paywall.yearlyCard")
     }
 }
 

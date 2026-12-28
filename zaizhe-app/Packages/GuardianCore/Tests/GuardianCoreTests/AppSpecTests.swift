@@ -49,8 +49,9 @@ final class AppSpecTests: XCTestCase {
         "weekly_product_id": "com.hxwl.zaizem.weekly",
         "weekly_renew_price": 48,
         "weekly_intro_price": 8,
-        "lifetime_product_id": "com.hxwl.zaizem.unlimited",
-        "lifetime_price": 198
+        "yearly_product_id": "com.hxwl.zaizem.yearly",
+        "yearly_price": 198,
+        "lifetime_product_id": "com.hxwl.zaizem.unlimited"
       },
       "compliance": {
         "privacy_url": "https://TODO-PROD-HOST.example.com/privacy.html",
@@ -101,8 +102,9 @@ final class AppSpecTests: XCTestCase {
         XCTAssertEqual(money.weekly_product_id, "com.hxwl.zaizem.weekly")
         XCTAssertEqual(money.weekly_renew_price, 48)
         XCTAssertEqual(money.weekly_intro_price, 8, accuracy: 1e-9)
+        XCTAssertEqual(money.yearly_product_id, "com.hxwl.zaizem.yearly")
+        XCTAssertEqual(money.yearly_price, 198)
         XCTAssertEqual(money.lifetime_product_id, "com.hxwl.zaizem.unlimited")
-        XCTAssertEqual(money.lifetime_price, 198)
         let compliance = try XCTUnwrap(spec.compliance)
         XCTAssertEqual(compliance.privacy_url, "https://TODO-PROD-HOST.example.com/privacy.html")
         XCTAssertEqual(compliance.terms_url, "https://TODO-PROD-HOST.example.com/terms.html")

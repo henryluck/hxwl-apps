@@ -1,7 +1,9 @@
 """会员权益记录：由验单/恢复购买成功后写入；家庭业务据此做服务端门控。"""
 from app.family.db import Database
 
-# 终身会员（非消耗型买断）：交易无到期时间，落库统一记为永久有效（2100-01-01 UTC）
+# 历史终身会员（非消耗型买断，2026-12-28 起下架，新购不可得）：交易无到期时间，落库统一记为永久有效
+# （2100-01-01 UTC）。已购用户权益继续有效，勿删。
+# 年会员 com.hxwl.zaizem.yearly 为自动续期订阅（与周会员同组），走普通 expiresAtMs 路径，无需登记。
 LIFETIME_PRODUCT_IDS = {"com.hxwl.zaizem.unlimited"}
 LIFETIME_EXPIRES_AT_MS = 4_102_444_800_000
 

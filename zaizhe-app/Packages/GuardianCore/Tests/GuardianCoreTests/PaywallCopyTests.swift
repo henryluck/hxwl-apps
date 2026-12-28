@@ -1,18 +1,17 @@
 import XCTest
 @testable import GuardianCore
 
-/// Task 28：订阅页套餐文案与价格格式化（文案逐字 pay.html）
+/// Task 28：订阅页套餐文案与价格格式化（原型 6a89754f：周会员 / 年会员双订阅，三态展示）
 final class PaywallCopyTests: XCTestCase {
     private let config = PaywallPlanConfig(
         weeklyProductID: "com.hxwl.zaizem.weekly.test",
         weeklyRenewPrice: 48,
         weeklyIntroPrice: 8,
-        lifetimeProductID: "com.hxwl.zaizem.unlimited.test",
-        lifetimePrice: 198
-    )
+        yearlyProductID: "com.hxwl.zaizem.yearly.test",
+        yearlyPrice: 198)
 
-    func testDefaultPlanIsLifetime() {
-        XCTAssertEqual(PaywallPlanPresenter.defaultPlan, .lifetime)
+    func testDefaultPlanIsYearly() {
+        XCTAssertEqual(PaywallPlanPresenter.defaultPlan, .yearly)
     }
 
     func testAmountTextStripsCurrencyAndTrailingZeros() {
@@ -32,54 +31,61 @@ final class PaywallCopyTests: XCTestCase {
         XCTAssertEqual(PaywallPlanPresenter.amountText(from: 198), "198")
     }
 
-    func testPriceTextAlwaysUsesConfig() {
-        XCTAssertEqual(PaywallPlanPresenter.priceText(fallback: 48), "48")
-        XCTAssertEqual(PaywallPlanPresenter.priceText(fallback: 198), "198")
+    func testMonthlyEquivalent() {
+        XCTAssertEqual(PaywallPlanPresenter.monthlyEquivalent(ofYearly: 198), "16.5")
+        XCTAssertEqual(PaywallPlanPresenter.monthlyEquivalent(ofYearly: 138), "11.5")
+        XCTAssertEqual(PaywallPlanPresenter.monthlyEquivalent(ofYearly: 120), "10")
     }
 
+    /// 新人态（原型右上）：周卡主价 = 首周价、角标「首周优惠」、副标题「次周起 ¥48 / 周」
     func testWeekDisplayWithIntroEligible() {
         let display = PaywallPlanPresenter.display(
             for: .week, config: config, introEligible: true)
         XCTAssertEqual(display.plan, .week)
         XCTAssertEqual(display.name, "周会员")
+        XCTAssertEqual(display.badgeText, "首周优惠")
         XCTAssertEqual(display.currency, "¥")
-        XCTAssertEqual(display.priceText, "48")
-        XCTAssertEqual(display.periodText, " / 周")
-        XCTAssertEqual(display.noteText, "首周优惠¥8")
-        XCTAssertEqual(display.ctaText, "首周特惠订阅 · ¥8")
-        XCTAssertFalse(display.isRecommended)
+        XCTAssertEqual(display.priceText, "8")
+        XCTAssertEqual(display.periodText, "")
+        XCTAssertEqual(display.subtitleText, "次周起 ¥48 / 周")
+        XCTAssertEqual(display.renewalNote, "新人优惠首周¥8，次周起¥48/周，可随时取消")
+        XCTAssertEqual(display.ctaText, "继续")
     }
 
+    /// 标准价（原型右下）：周卡主价 = 续费价带周期、无角标
     func testWeekDisplayWithoutIntroEligibilityShowsRenewPrice() {
         let display = PaywallPlanPresenter.display(
             for: .week, config: config, introEligible: false)
-        XCTAssertEqual(display.noteText, "¥48 / 周，到期自动续费")
-        XCTAssertEqual(display.ctaText, "立即订阅 · ¥48 / 周")
+        XCTAssertNil(display.badgeText)
+        XCTAssertEqual(display.priceText, "48")
+        XCTAssertEqual(display.periodText, " / 周")
+        XCTAssertEqual(display.subtitleText, "按周订阅，灵活安排")
+        XCTAssertEqual(display.renewalNote, "每周自动续订 ¥48，可随时取消")
+        XCTAssertEqual(display.ctaText, "继续")
     }
 
-    func testLifetimeDisplay() {
+    /// 年会员（原型左下默认选中）：角标「年付更省」、折合月价
+    func testYearlyDisplay() {
         let display = PaywallPlanPresenter.display(
-            for: .lifetime, config: config, introEligible: true)
-        XCTAssertEqual(display.plan, .lifetime)
-        XCTAssertEqual(display.name, "终身会员")
+            for: .yearly, config: config, introEligible: true)
+        XCTAssertEqual(display.plan, .yearly)
+        XCTAssertEqual(display.name, "年会员")
+        XCTAssertEqual(display.badgeText, "年付更省")
         XCTAssertEqual(display.currency, "¥")
         XCTAssertEqual(display.priceText, "198")
-        XCTAssertEqual(display.periodText, "")
-        XCTAssertEqual(display.noteText, "一次购买，永久有效")
-        XCTAssertEqual(display.ctaText, "立即开通 · ¥198")
-        XCTAssertTrue(display.isRecommended)
+        XCTAssertEqual(display.periodText, " / 年")
+        XCTAssertEqual(display.subtitleText, "折合每月仅 ¥16.5")
+        XCTAssertEqual(display.renewalNote, "每年一次性支付 ¥198，自动续订，可随时取消")
+        XCTAssertEqual(display.ctaText, "继续")
     }
 
     /// 2026-12-28 产品裁定：价格写死人民币配置价，不随 StoreKit 店面切换。
     /// 回归：沙盒美区店面曾把 ¥6.99 / ¥0.99 / ¥29.99 显示到订阅页。
     func testDisplayIgnoresStoreKitPriceEntirely() {
         let week = PaywallPlanPresenter.display(for: .week, config: config, introEligible: true)
-        XCTAssertEqual(week.priceText, "48")
-        XCTAssertEqual(week.noteText, "首周优惠¥8")
-        XCTAssertEqual(week.ctaText, "首周特惠订阅 · ¥8")
-        let lifetime = PaywallPlanPresenter.display(for: .lifetime, config: config, introEligible: true)
-        XCTAssertEqual(lifetime.priceText, "198")
-        XCTAssertEqual(lifetime.ctaText, "立即开通 · ¥198")
+        XCTAssertEqual(week.priceText, "8")
+        let yearly = PaywallPlanPresenter.display(for: .yearly, config: config, introEligible: true)
+        XCTAssertEqual(yearly.priceText, "198")
     }
 
     func testFixedCopyMatchesPrototype() {
@@ -108,6 +114,6 @@ final class PaywallCopyTests: XCTestCase {
 
     func testPlanProductIDLookup() {
         XCTAssertEqual(PaywallPlan.week.productID(in: config), "com.hxwl.zaizem.weekly.test")
-        XCTAssertEqual(PaywallPlan.lifetime.productID(in: config), "com.hxwl.zaizem.unlimited.test")
+        XCTAssertEqual(PaywallPlan.yearly.productID(in: config), "com.hxwl.zaizem.yearly.test")
     }
 }

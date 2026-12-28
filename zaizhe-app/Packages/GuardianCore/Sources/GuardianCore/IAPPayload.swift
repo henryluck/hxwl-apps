@@ -103,7 +103,7 @@ public enum IAPPayload {
     }
 
     /// /store/restore 请求：orderInfoList（Transaction.all 里本产品全部已验证交易）+ 权益字段取
-    /// 主记录（终身买断优先，否则到期最晚的一笔；服务端一人一条权益记录，见
+    /// 主记录（无到期时间的历史终身买断优先，否则到期最晚的一笔；服务端一人一条权益记录，见
     /// app/family/entitlement.py）。orders 为空时返回只带空 orderInfoList 的请求。
     public static func restore(orders: [RestoreOrder]) -> StoreRestoreRequest {
         let primary = primaryEntitlementFacts(in: orders)
@@ -119,8 +119,8 @@ public enum IAPPayload {
         )
     }
 
-    /// 选权益主记录：非消耗型（终身买断，无到期时间）优先——它永久有效，覆盖订阅；
-    /// 否则取到期最晚的一笔自动续期订阅。恢复后补验单也用同一口径。
+    /// 选权益主记录：无到期时间的非消耗型（历史终身买断）优先——它永久有效，覆盖订阅；
+    /// 否则取到期最晚的一笔自动续期订阅（周/年同组，到期最晚者即当前档）。恢复后补验单也用同一口径。
     public static func primaryEntitlementFacts(in orders: [RestoreOrder]) -> IAPTransactionFacts? {
         if let lifetime = orders.first(where: { $0.facts.expiresAtMs == nil }) {
             return lifetime.facts

@@ -237,12 +237,14 @@ final class AppContainer: ObservableObject {
             : StoreKitPayService(
                 zhongtai: zhongtai,
                 weeklyProductID: spec.monetization?.weekly_product_id ?? "",
-                lifetimeProductID: spec.monetization?.lifetime_product_id ?? "")
+                yearlyProductID: spec.monetization?.yearly_product_id ?? "",
+                legacyLifetimeProductID: spec.monetization?.lifetime_product_id ?? "")
         #else
         let payService: any PayService = StoreKitPayService(
             zhongtai: zhongtai,
             weeklyProductID: spec.monetization?.weekly_product_id ?? "",
-            lifetimeProductID: spec.monetization?.lifetime_product_id ?? "")
+            yearlyProductID: spec.monetization?.yearly_product_id ?? "",
+                legacyLifetimeProductID: spec.monetization?.lifetime_product_id ?? "")
         #endif
         self.payService = payService
         // 先落局部量再赋属性：familyService 构造要传 EntitlementStore（存储属性 entitlement
@@ -383,8 +385,8 @@ final class AppContainer: ObservableObject {
                         weeklyProductID: spec.monetization?.weekly_product_id ?? "",
                         weeklyRenewPrice: spec.monetization?.weekly_renew_price ?? 48,
                         weeklyIntroPrice: spec.monetization?.weekly_intro_price ?? 8,
-                        lifetimeProductID: spec.monetization?.lifetime_product_id ?? "",
-                        lifetimePrice: spec.monetization?.lifetime_price ?? 198),
+                        yearlyProductID: spec.monetization?.yearly_product_id ?? "",
+                        yearlyPrice: spec.monetization?.yearly_price ?? 198),
                     onOutcome: onOutcome))
         }
         router.onPaywallFinished = { [weak self] outcome in

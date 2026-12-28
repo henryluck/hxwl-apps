@@ -41,8 +41,9 @@
     "weekly_product_id": "com.hxwl.zaizem.weekly",
     "weekly_renew_price": 48,
     "weekly_intro_price": 8,
-    "lifetime_product_id": "com.hxwl.zaizem.unlimited",
-    "lifetime_price": 198
+    "yearly_product_id": "com.hxwl.zaizem.yearly",
+    "yearly_price": 198,
+    "lifetime_product_id": "com.hxwl.zaizem.unlimited"
   },
   "compliance": {
     "privacy_url": "https://znwxdh.gzhuanxiwl.com/zaizhe/privacy.html",

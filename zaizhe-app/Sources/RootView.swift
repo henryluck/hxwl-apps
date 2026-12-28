@@ -349,7 +349,8 @@ struct RootView: View {
                     SubscriptionManageSheet(
                         pay: container.payService,
                         weeklyProductID: container.spec.monetization?.weekly_product_id ?? "",
-                        lifetimeProductID: container.spec.monetization?.lifetime_product_id ?? "",
+                        yearlyProductID: container.spec.monetization?.yearly_product_id ?? "",
+                        legacyLifetimeProductID: container.spec.monetization?.lifetime_product_id ?? "",
                         onClose: { router.dismissSheet() },
                         onOpenFailed: { router.showToast("未能打开订阅管理，请稍后重试") })
                         // 高度贴合内容：detent 由 SubscriptionManageSheet 内的 sheetFitContentHeight 声明

@@ -1,41 +1,42 @@
 import Foundation
 
 // MARK: - 订阅页套餐文案与价格格式化（spec §5.5 尾段 + 原型 pay.html；Task 28）
+// 2026-12-28 产品裁定：终身买断下架，改为「周会员 / 年会员」双自动续期订阅（原型 6a89754f）。
 
 /// 套餐价格配置（值来自 spec.json `monetization`；壳层 AppSpec 解码后组装传入）。
-/// StoreKit 商品加载失败/非中国店面时的展示兜底。
+/// 订阅页价格**固定**取这里（人民币写死），不读 StoreKit displayPrice。
 public struct PaywallPlanConfig: Equatable {
-    /// 周卡 ASC 商品 id（StoreKit displayPrice 的兜底来源）
+    /// 周卡 ASC 商品 id（自动续期订阅，首周优惠）
     public let weeklyProductID: String
     /// 周卡续费价（元）
     public let weeklyRenewPrice: Double
     /// 周卡首期优惠价（元，首周）
     public let weeklyIntroPrice: Double
-    /// 终身会员（非消耗型买断）ASC 商品 id
-    public let lifetimeProductID: String
-    /// 终身会员一口价（元）
-    public let lifetimePrice: Double
+    /// 年会员 ASC 商品 id（自动续期订阅，与周卡同一订阅组）
+    public let yearlyProductID: String
+    /// 年会员年价（元）
+    public let yearlyPrice: Double
 
     public init(weeklyProductID: String, weeklyRenewPrice: Double, weeklyIntroPrice: Double,
-                lifetimeProductID: String, lifetimePrice: Double) {
+                yearlyProductID: String, yearlyPrice: Double) {
         self.weeklyProductID = weeklyProductID
         self.weeklyRenewPrice = weeklyRenewPrice
         self.weeklyIntroPrice = weeklyIntroPrice
-        self.lifetimeProductID = lifetimeProductID
-        self.lifetimePrice = lifetimePrice
+        self.yearlyProductID = yearlyProductID
+        self.yearlyPrice = yearlyPrice
     }
 }
 
-/// 套餐档位（两张 radio 卡：周会员自动续期 / 终身会员一次买断）
+/// 套餐档位（两张 radio 卡：周会员 / 年会员，均为自动续期订阅）
 public enum PaywallPlan: String, CaseIterable, Equatable {
     case week
-    case lifetime
+    case yearly
 
     /// 卡片套餐名
     public var name: String {
         switch self {
         case .week: return "周会员"
-        case .lifetime: return "终身会员"
+        case .yearly: return "年会员"
         }
     }
 
@@ -43,7 +44,7 @@ public enum PaywallPlan: String, CaseIterable, Equatable {
     public func productID(in config: PaywallPlanConfig) -> String {
         switch self {
         case .week: return config.weeklyProductID
-        case .lifetime: return config.lifetimeProductID
+        case .yearly: return config.yearlyProductID
         }
     }
 }
@@ -51,33 +52,38 @@ public enum PaywallPlan: String, CaseIterable, Equatable {
 /// 一张套餐卡的展示产物（PaywallView 直接绑定渲染）
 public struct PaywallPlanDisplay: Equatable {
     public let plan: PaywallPlan
-    /// 套餐名（「周会员」/「终身会员」）
+    /// 套餐名（「周会员」/「年会员」）
     public let name: String
-    /// 货币符号（pay.html `price .currency`）
+    /// 右上角角标（周卡有首周资格时「首周优惠」；年卡恒「年付更省」；周卡无资格时 nil）
+    public let badgeText: String?
+    /// 货币符号
     public let currency: String
-    /// 金额文本（pay.html price 主数字，去尾零；如 "48" / "198"）
+    /// 金额文本（主数字，去尾零；如 "48" / "138"）
     public let priceText: String
-    /// 计费周期后缀（前导空格保留：`" / 周"`；终身买断无周期，空串）
+    /// 计费周期后缀（`" / 周"` / `" / 年"`）
     public let periodText: String
-    /// 卡片备注行（周卡=「首周优惠¥8」，终身卡=「一次购买，永久有效」）
-    public let noteText: String
-    /// 推荐角标（仅终身卡 true，文案「推荐」由 PaywallView 写死）
-    public let isRecommended: Bool
-    /// 订阅按钮文案（随选中套餐变化）
+    /// 价格下方副标题（周卡有资格「次周起 ¥48 / 周」；周卡无资格「按周订阅，灵活安排」；年卡「折合每月仅 ¥11.5」）
+    public let subtitleText: String
+    /// 卡片下方居中的续订说明（随选中套餐变化；见 `renewalNote(for:)`）
+    public let renewalNote: String
+    /// 订阅按钮文案（原型三种态均为「继续」）
     public let ctaText: String
 }
 
 /// 套餐文案与价格格式化纯函数（价格固定取 spec 配置价，不读 StoreKit——
 /// PaywallViewModel 每次渲染时调用）
 public enum PaywallPlanPresenter {
-    /// 默认选中（终身会员：一次购买永久有效，作为推荐档）
-    public static let defaultPlan: PaywallPlan = .lifetime
+    /// 默认选中（原型 6a89754f：「年会员｜默认选中」）
+    public static let defaultPlan: PaywallPlan = .yearly
+
+    /// CTA 按钮文案（原型三态统一「继续」，与 pay.html 一致）
+    public static let ctaContinue = "继续"
 
     // MARK: 价格文本
 
     /// StoreKit displayPrice（如 "¥18.00" / "US$ 1.99"）→ 纯金额文本。
     /// 取数字与小数点（丢弃货币符号/千分位逗号/空格），再去小数尾零（"48.00"→"48"，"8.00"→"8"）。
-    /// 无数字时返回 nil（调用方回退 spec 配置价）。
+    /// 无数字时返回 nil。
     public static func amountText(fromDisplayPrice displayPrice: String?) -> String? {
         guard let displayPrice, !displayPrice.isEmpty else { return nil }
         var digits = ""
@@ -95,16 +101,15 @@ public enum PaywallPlanPresenter {
         return digits.isEmpty ? nil : digits
     }
 
-    /// Double 价格 → 展示文本（去尾零；48 → "48"，8 → "8"，198 → "198"）
+    /// Double 价格 → 展示文本（去尾零；48 → "48"，8 → "8"，138 → "138"）
     public static func amountText(from value: Double) -> String {
         amountText(fromDisplayPrice: String(value)) ?? String(value)
     }
 
-    /// 卡片主价格：固定用 spec 配置价（人民币写死）。
-    /// 2026-12-28 产品裁定：**不再采信 StoreKit displayPrice**——沙盒/外区店面下 StoreKit 返回的
-    /// 是美区美元价（¥6.99 / ¥0.99 / ¥29.99），按店面区域码兜底不可靠，曾在线上显示错误价格。
-    public static func priceText(fallback: Double) -> String {
-        amountText(from: fallback)
+    /// 年价折合月价（元，保留 1 位小数；138 → "11.5"）
+    public static func monthlyEquivalent(ofYearly yearly: Double) -> String {
+        let m = (yearly / 12 * 10).rounded() / 10
+        return amountText(from: m)
     }
 
     // MARK: 套餐卡展示
@@ -115,28 +120,31 @@ public enum PaywallPlanPresenter {
     ///     周卡必须按续费价展示——首期价对无资格用户不成立，实扣≠展示即误导）
     public static func display(for plan: PaywallPlan, config: PaywallPlanConfig,
                                introEligible: Bool) -> PaywallPlanDisplay {
+        let renew = amountText(from: config.weeklyRenewPrice)
         switch plan {
         case .week:
-            let price = priceText(fallback: config.weeklyRenewPrice)
-            let intro = amountText(from: config.weeklyIntroPrice)
             if introEligible {
+                // 新人态（原型右上）：主价 = 首周价，角标「首周优惠」
+                let intro = amountText(from: config.weeklyIntroPrice)
                 return PaywallPlanDisplay(
-                    plan: plan, name: plan.name, currency: "¥", priceText: price,
-                    periodText: " / 周", noteText: "首周优惠¥\(intro)",
-                    isRecommended: false, ctaText: "首周特惠订阅 · ¥\(intro)")
+                    plan: plan, name: plan.name, badgeText: "首周优惠", currency: "¥", priceText: intro,
+                    periodText: "", subtitleText: "次周起 ¥\(renew) / 周",
+                    renewalNote: "新人优惠首周¥\(intro)，次周起¥\(renew)/周，可随时取消",
+                    ctaText: ctaContinue)
             }
-            // 无首购资格（自拟文案，任务报告列出）：卡片备注与按钮都按续费价口径
+            // 标准价（原型右下）：主价 = 续费价带周期，无角标
             return PaywallPlanDisplay(
-                plan: plan, name: plan.name, currency: "¥", priceText: price,
-                periodText: " / 周", noteText: "¥\(price) / 周，到期自动续费",
-                isRecommended: false, ctaText: "立即订阅 · ¥\(price) / 周")
-        case .lifetime:
-            // 终身会员（非消耗型买断）：无续费、无首期优惠；一次性展示价
-            let price = priceText(fallback: config.lifetimePrice)
+                plan: plan, name: plan.name, badgeText: nil, currency: "¥", priceText: renew,
+                periodText: " / 周", subtitleText: "按周订阅，灵活安排",
+                renewalNote: "每周自动续订 ¥\(renew)，可随时取消",
+                ctaText: ctaContinue)
+        case .yearly:
+            let price = amountText(from: config.yearlyPrice)
             return PaywallPlanDisplay(
-                plan: plan, name: plan.name, currency: "¥", priceText: price,
-                periodText: "", noteText: "一次购买，永久有效",
-                isRecommended: true, ctaText: "立即开通 · ¥\(price)")
+                plan: plan, name: plan.name, badgeText: "年付更省", currency: "¥", priceText: price,
+                periodText: " / 年", subtitleText: "折合每月仅 ¥\(monthlyEquivalent(ofYearly: config.yearlyPrice))",
+                renewalNote: "每年一次性支付 ¥\(price)，自动续订，可随时取消",
+                ctaText: ctaContinue)
         }
     }
 

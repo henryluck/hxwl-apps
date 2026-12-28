@@ -393,8 +393,10 @@ final class StubURLProtocol: URLProtocol {
     private static func entitlementJSON() -> JSONValue {
         switch State.shared.payState {
         case "subscribed":
-            return .object(["state": .string("active"), "expiresAt": .number(4_102_444_800_000),
-                            "productId": .string("com.hxwl.zaizem.unlimited")])
+            // 年会员（自动续期）：到期时间取 now+300 天（在服务端 400 天上限内）
+            return .object(["state": .string("active"),
+                            "expiresAt": .number(Date().addingTimeInterval(300 * 86400).timeIntervalSince1970 * 1000),
+                            "productId": .string("com.hxwl.zaizem.yearly")])
         case "expired":
             return .object(["state": .string("expired"), "expiresAt": .number(1_700_000_000_000),
                             "productId": .string("com.hxwl.zaizem.weekly")])

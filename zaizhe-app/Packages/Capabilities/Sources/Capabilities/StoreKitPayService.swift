@@ -8,8 +8,8 @@ import UIKit
 // Task 25 已定义 storeCatalog/storeOrder/storeVerify/storeRestore/storeState（-c3.md Step 7），
 // 本类不直连 EncryptedAPIClient，也不自己拼天枢载荷）
 //
-// 商品：周会员（自动续期订阅，首周优惠）+ 终身会员（非消耗型买断，无到期时间）；
-// 权益、验单、恢复、补单对两者一视同仁（终身会员无到期时间，服务端按商品 id 记永久有效）。
+// 商品：周会员 + 年会员（均为自动续期订阅，同一订阅组；2026-12-28 终身买断下架）；
+// 历史终身买断（非消耗型）用户的权益仍识别为永久有效，不下架权益。
 //
 // 流程对照（spec §5.5）：
 //  1. zhongtai.storeCatalog（自动续期 + 一次性买断）→ iosProductId → Product.products(for:)
@@ -43,8 +43,10 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     /// 天枢客户端（store 五接口与埋点；identifier 取 zhongtai.userId）
     private let zhongtai: any ZhongtaiService
     private let weeklyProductID: String
-    /// 终身会员（非消耗型买断）ASC 商品 id
-    private let lifetimeProductID: String
+    /// 年会员（自动续期订阅）ASC 商品 id
+    private let yearlyProductID: String
+    /// 历史终身买断（非消耗型，已下架）ASC 商品 id；空串 = 不识别
+    private let legacyLifetimeProductID: String
 
     // MARK: 内部状态
 
@@ -57,18 +59,22 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     /// Transaction.updates 常驻监听任务
     private var updatesTask: Task<Void, Never>?
 
-    /// 本产品可购商品全集：周会员（自动续期订阅）+ 终身会员（非消耗型买断）
+    /// 本产品权益商品全集：周会员 + 年会员（在售）+ 历史终身买断（已下架，仅识别）
     /// （放权/验单/恢复/补单的过滤集合）
     private var ownedProductIDs: Set<String> {
-        [weeklyProductID, lifetimeProductID]
+        Set([weeklyProductID, yearlyProductID, legacyLifetimeProductID].filter { !$0.isEmpty })
     }
+    /// 在售商品（loadProducts 拉取集合）
+    private var purchasableProductIDs: [String] { [weeklyProductID, yearlyProductID] }
 
     public init(zhongtai: any ZhongtaiService,
                 weeklyProductID: String,
-                lifetimeProductID: String) {
+                yearlyProductID: String,
+                legacyLifetimeProductID: String = "") {
         self.zhongtai = zhongtai
         self.weeklyProductID = weeklyProductID
-        self.lifetimeProductID = lifetimeProductID
+        self.yearlyProductID = yearlyProductID
+        self.legacyLifetimeProductID = legacyLifetimeProductID
         super.init()
         // spec §5.5 第 5 条：updates 常驻监听（续费/退款/降级 → 再验单 → 更新权益）
         updatesTask = Task { [weak self] in
@@ -109,7 +115,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         guard !productsLoading else { return }
         productsLoading = true
         defer { productsLoading = false }
-        let ids = [weeklyProductID, lifetimeProductID]
+        let ids = purchasableProductIDs
         var fetched: [Product] = []
         do {
             fetched = try await Product.products(for: ids)
@@ -147,18 +153,18 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
 
     public func refreshEntitlement() async {
         var hasValid = false
-        var lifetimeOwned = false
+        var legacyLifetimeOwned = false
         var latestExpiry: Date?
         var latestProductID: String?
         // currentEntitlements 含有效自动续期订阅（subscribed/inGracePeriod/inBillingRetry）与
-        // 非消耗型买断（终身会员，无 expirationDate）；不再对 expirationDate>now 过滤——
+        // 非消耗型买断（历史终身会员，无 expirationDate）；不再对 expirationDate>now 过滤——
         // 账单重试期的交易到期时间可能已过但仍算已订阅（spec §5.4）
         for await result in Transaction.currentEntitlements {
             guard let t = try? Self.checkVerified(result) else { continue }
             guard t.revocationDate == nil, ownedProductIDs.contains(t.productID) else { continue }
-            if t.productID == lifetimeProductID {
-                // 终身买断：无到期时间，永久有效；优先级高于周订阅
-                lifetimeOwned = true
+            if !legacyLifetimeProductID.isEmpty, t.productID == legacyLifetimeProductID {
+                // 历史终身买断：无到期时间，永久有效；优先级高于订阅
+                legacyLifetimeOwned = true
                 continue
             }
             hasValid = true
@@ -167,9 +173,9 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
                 latestProductID = t.productID
             }
         }
-        if lifetimeOwned {
+        if legacyLifetimeOwned {
             isSubscribed = true
-            currentProductID = lifetimeProductID
+            currentProductID = legacyLifetimeProductID
         } else {
             isSubscribed = hasValid
             currentProductID = hasValid ? (latestProductID ?? weeklyProductID) : nil
@@ -205,8 +211,10 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     public func purchase(_ productID: String) async throws -> Bool {
         guard !purchaseInProgress else { return false }
         // 已订阅时 StoreKit 的 purchase() 不弹支付框直接返回现有交易，会被误判为新购买——短路。
-        // 例外：周会员有效期内允许购买终身会员（升级买断）；终身会员已拥有则任何商品都短路
-        if isSubscribed, currentProductID == lifetimeProductID || productID == weeklyProductID {
+        // 周/年同订阅组：有效期内买另一档走 StoreKit 升降级（会弹确认框，不算误判）；
+        // 历史终身买断已拥有则任何商品都短路；买当前已持有的同一商品短路。
+        if isSubscribed, currentProductID == productID
+            || (!legacyLifetimeProductID.isEmpty && currentProductID == legacyLifetimeProductID) {
             return true
         }
         purchaseInProgress = true
@@ -270,9 +278,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         if Self.isGrantable(transaction, productIDs: ownedProductIDs) {
             isSubscribed = true
             isEntitlementReady = true
-            if transaction.productID == lifetimeProductID {
-                currentProductID = lifetimeProductID
-            }
+            currentProductID = transaction.productID
         }
         // transactionId ↔ orderId 本地映射（跨启动补单自愈时也能回查订单号）
         if let orderId {
@@ -462,7 +468,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
     // MARK: 天枢下单与商品映射（best-effort：未配置/失败 fail-open，权益以 StoreKit 为准）
 
     /// zhongtai.storeCatalog → iosProductId → commodityId 映射（一次进程一次）。
-    /// 同时拉自动续期（周会员）与一次性买断（终身会员，天枢归 TYPE_COMSUMABLE 目录）两类；
+    /// 同时拉自动续期（周/年会员）与一次性买断（历史终身会员，天枢归 TYPE_COMSUMABLE 目录）两类；
     /// 任一类型失败不影响另一类，下单时 commodityMap 缺项按未配置跳过（fail-open）。
     private func ensureCommodityMap() async {
         guard commodityMap.isEmpty else { return }

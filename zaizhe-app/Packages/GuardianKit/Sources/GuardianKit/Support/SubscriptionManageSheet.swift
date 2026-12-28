@@ -8,7 +8,8 @@ import UIKit   // UIApplication.shared / UIWindowScene（GuardianKit 允许 UIKi
 
 /// 订阅管理弹层（已订阅态）：当前套餐（PayService.currentProductID 推导）+
 /// 「管理订阅」按钮 → 系统 `AppStore.showManageSubscriptions`（iOS 15+）。
-/// 终身会员（非消耗型买断）无自动续订，不提供系统订阅管理入口，改为展示「一次购买，无需续订」说明。
+/// 周会员/年会员均为自动续订，统一提供「管理订阅」入口；历史终身买断（已下架）用户无续订项，
+/// 改为展示「一次购买，无需续订」说明。
 /// 原型已订阅文案是审核占位话术（R-wrap-4），不实现；真实行为即本弹层
 ///（自拟标签，见自拟清单）。
 public struct SubscriptionManageSheet: View {
@@ -17,17 +18,21 @@ public struct SubscriptionManageSheet: View {
     //（UnjoinedFlowModel 的 objectWillChange 转发同款语义）
     private let pay: any PayService
     private let weeklyProductID: String
-    private let lifetimeProductID: String
+    private let yearlyProductID: String
+    /// 历史终身买断商品 id（空串 = 不识别）
+    private let legacyLifetimeProductID: String
     private let onClose: () -> Void
     private let onOpenFailed: () -> Void
     @State private var opening = false
     @State private var payChangeTick = 0
 
-    public init(pay: any PayService, weeklyProductID: String, lifetimeProductID: String,
+    public init(pay: any PayService, weeklyProductID: String, yearlyProductID: String,
+                legacyLifetimeProductID: String = "",
                 onClose: @escaping () -> Void, onOpenFailed: @escaping () -> Void) {
         self.pay = pay
         self.weeklyProductID = weeklyProductID
-        self.lifetimeProductID = lifetimeProductID
+        self.yearlyProductID = yearlyProductID
+        self.legacyLifetimeProductID = legacyLifetimeProductID
         self.onClose = onClose
         self.onOpenFailed = onOpenFailed
     }
@@ -62,14 +67,14 @@ public struct SubscriptionManageSheet: View {
                     .foregroundColor(GuardianTheme.textPrimary)
             }
             .padding(.horizontal, 17)
-            if isLifetime {
+            if isLegacyLifetime {
                 Text("终身会员一次购买，无需管理续订")
                     .font(.system(size: 14))
                     .foregroundColor(GuardianTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 17)
                     .padding(.bottom, 24)
-                    .accessibilityIdentifier("manage.lifetimeNote")
+                    .accessibilityIdentifier("manage.legacyLifetimeNote")
             } else {
                 Button {
                     openManageSubscriptions()
@@ -107,15 +112,18 @@ public struct SubscriptionManageSheet: View {
     private var derivedPlanName: String {
         SubscriptionPlanName.name(currentProductID: pay.currentProductID,
                                   weeklyProductID: weeklyProductID,
-                                  lifetimeProductID: lifetimeProductID)
+                                  yearlyProductID: yearlyProductID)
     }
 
-    /// 终身会员（买断）没有可管理的自动续订项
-    private var isLifetime: Bool { derivedPlanName == SubscriptionPlanName.lifetime }
+    /// 历史终身买断（非消耗型）没有可管理的自动续订项
+    private var isLegacyLifetime: Bool {
+        !legacyLifetimeProductID.isEmpty && pay.currentProductID == legacyLifetimeProductID
+    }
 
     private var planName: String {
+        if isLegacyLifetime { return "终身会员" }
         let product = pay.currentProductID.flatMap { pay.product(id: $0) }
-        // StoreKit 本地化名优先（与商店一致）；未加载时回退周/终身推导
+        // StoreKit 本地化名优先（与商店一致）；未加载时回退周/年推导；历史终身买断强制用推导名（商品已下架拉不到）
         if let displayName = product?.displayName, !displayName.isEmpty,
            derivedPlanName != SubscriptionPlanName.fallback {
             return displayName

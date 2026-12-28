@@ -71,10 +71,13 @@ public struct AppSpec: Decodable, Equatable {
         public let weekly_renew_price: Double
         /// 首周优惠价（元）
         public let weekly_intro_price: Double
-        /// 终身会员（非消耗型买断）ASC 商品 id
-        public let lifetime_product_id: String
-        /// 终身会员一口价（元）
-        public let lifetime_price: Double
+        /// 年会员（自动续期订阅，与周卡同订阅组）ASC 商品 id
+        public let yearly_product_id: String
+        /// 年会员年价（元）
+        public let yearly_price: Double
+        /// 终身会员（非消耗型买断，2026-12-28 起下架）ASC 商品 id——保留供历史买断用户权益识别；
+        /// 缺省为空串。
+        public let lifetime_product_id: String?
     }
 
     public struct LegalDoc: Decodable, Equatable {

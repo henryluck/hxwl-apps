@@ -1,18 +1,18 @@
 import XCTest
 @testable import GuardianCore
 
-/// 订阅管理弹层的当前套餐名（自拟兜底「当前会员」；周/终身判断按 spec 商品 id）
+/// 订阅管理弹层的当前套餐名（自拟兜底「当前会员」；周/年判断按 spec 商品 id）
 final class SubscriptionPlanNameTests: XCTestCase {
-    func testWeeklyLifetimeAndFallback() {
+    func testWeeklyYearlyAndFallback() {
         XCTAssertEqual(SubscriptionPlanName.name(currentProductID: "com.hxwl.zaizem.weekly",
                                                  weeklyProductID: "com.hxwl.zaizem.weekly",
-                                                 lifetimeProductID: "com.hxwl.zaizem.unlimited"), "周会员")
-        XCTAssertEqual(SubscriptionPlanName.name(currentProductID: "com.hxwl.zaizem.unlimited",
+                                                 yearlyProductID: "com.hxwl.zaizem.yearly"), "周会员")
+        XCTAssertEqual(SubscriptionPlanName.name(currentProductID: "com.hxwl.zaizem.yearly",
                                                  weeklyProductID: "com.hxwl.zaizem.weekly",
-                                                 lifetimeProductID: "com.hxwl.zaizem.unlimited"), "终身会员")
+                                                 yearlyProductID: "com.hxwl.zaizem.yearly"), "年会员")
         XCTAssertEqual(SubscriptionPlanName.name(currentProductID: nil,
-                                                 weeklyProductID: "w", lifetimeProductID: "l"), "当前会员")
+                                                 weeklyProductID: "w", yearlyProductID: "y"), "当前会员")
         XCTAssertEqual(SubscriptionPlanName.name(currentProductID: "other",
-                                                 weeklyProductID: "w", lifetimeProductID: "l"), "当前会员")
+                                                 weeklyProductID: "w", yearlyProductID: "y"), "当前会员")
     }
 }

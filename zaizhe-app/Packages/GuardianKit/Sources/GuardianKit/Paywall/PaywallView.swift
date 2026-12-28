@@ -134,18 +134,26 @@ public struct PaywallView: View {
             .padding(.leading, PaywallBenefitRow.dividerLeading)
     }
 
-    // MARK: 套餐卡（两列 grid：周会员自动续期 / 终身会员一次买断）
+    // MARK: 套餐卡（两列 grid：周会员 / 年会员，均为自动续期订阅）+ 卡片下方续订说明
 
     private var packageCards: some View {
-        HStack(spacing: 10) {
-            PaywallPlanCard(
-                display: viewModel.planDisplay(.week),
-                selected: viewModel.selectedPlan == .week,
-                action: { viewModel.selectPlan(.week) })
-            PaywallPlanCard(
-                display: viewModel.planDisplay(.lifetime),
-                selected: viewModel.selectedPlan == .lifetime,
-                action: { viewModel.selectPlan(.lifetime) })
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                PaywallPlanCard(
+                    display: viewModel.planDisplay(.week),
+                    selected: viewModel.selectedPlan == .week,
+                    action: { viewModel.selectPlan(.week) })
+                PaywallPlanCard(
+                    display: viewModel.planDisplay(.yearly),
+                    selected: viewModel.selectedPlan == .yearly,
+                    action: { viewModel.selectPlan(.yearly) })
+            }
+            // 原型 6a89754f：卡片下方居中一行续订说明，随选中套餐变化
+            Text(viewModel.planDisplay(viewModel.selectedPlan).renewalNote)
+                .font(.system(size: 12.5))
+                .foregroundColor(GuardianTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("paywall.renewalNote")
         }
     }
 
