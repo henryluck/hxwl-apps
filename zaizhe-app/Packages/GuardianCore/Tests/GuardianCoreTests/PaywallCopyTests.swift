@@ -32,14 +32,14 @@ final class PaywallCopyTests: XCTestCase {
         XCTAssertEqual(PaywallPlanPresenter.amountText(from: 198), "198")
     }
 
-    func testPriceTextFallsBackToConfigWhenStorePriceMissing() {
-        XCTAssertEqual(PaywallPlanPresenter.priceText(storeDisplayPrice: nil, fallback: 48), "48")
-        XCTAssertEqual(PaywallPlanPresenter.priceText(storeDisplayPrice: "¥198.00", fallback: 198), "198")
+    func testPriceTextAlwaysUsesConfig() {
+        XCTAssertEqual(PaywallPlanPresenter.priceText(fallback: 48), "48")
+        XCTAssertEqual(PaywallPlanPresenter.priceText(fallback: 198), "198")
     }
 
     func testWeekDisplayWithIntroEligible() {
         let display = PaywallPlanPresenter.display(
-            for: .week, config: config, storeDisplayPrice: nil, storeIntroPrice: nil, introEligible: true)
+            for: .week, config: config, introEligible: true)
         XCTAssertEqual(display.plan, .week)
         XCTAssertEqual(display.name, "周会员")
         XCTAssertEqual(display.currency, "¥")
@@ -52,23 +52,14 @@ final class PaywallCopyTests: XCTestCase {
 
     func testWeekDisplayWithoutIntroEligibilityShowsRenewPrice() {
         let display = PaywallPlanPresenter.display(
-            for: .week, config: config, storeDisplayPrice: nil, storeIntroPrice: nil, introEligible: false)
+            for: .week, config: config, introEligible: false)
         XCTAssertEqual(display.noteText, "¥48 / 周，到期自动续费")
         XCTAssertEqual(display.ctaText, "立即订阅 · ¥48 / 周")
     }
 
-    func testWeekDisplayPrefersStoreKitPrices() {
-        let display = PaywallPlanPresenter.display(
-            for: .week, config: config,
-            storeDisplayPrice: "¥50.00", storeIntroPrice: "¥6.80", introEligible: true)
-        XCTAssertEqual(display.priceText, "50")
-        XCTAssertEqual(display.noteText, "首周优惠¥6.8/ 周")
-        XCTAssertEqual(display.ctaText, "首周特惠订阅 · ¥6.8")
-    }
-
     func testLifetimeDisplay() {
         let display = PaywallPlanPresenter.display(
-            for: .lifetime, config: config, storeDisplayPrice: nil, storeIntroPrice: nil, introEligible: true)
+            for: .lifetime, config: config, introEligible: true)
         XCTAssertEqual(display.plan, .lifetime)
         XCTAssertEqual(display.name, "终身会员")
         XCTAssertEqual(display.currency, "¥")
@@ -79,13 +70,16 @@ final class PaywallCopyTests: XCTestCase {
         XCTAssertTrue(display.isRecommended)
     }
 
-    func testLifetimeDisplayPrefersStoreKitPriceAndIgnoresIntroOffer() {
-        let display = PaywallPlanPresenter.display(
-            for: .lifetime, config: config,
-            storeDisplayPrice: "¥198.00", storeIntroPrice: "¥99.00", introEligible: true)
-        XCTAssertEqual(display.priceText, "198")
-        XCTAssertEqual(display.noteText, "一次购买，永久有效")
-        XCTAssertEqual(display.ctaText, "立即开通 · ¥198")
+    /// 2026-12-28 产品裁定：价格写死人民币配置价，不随 StoreKit 店面切换。
+    /// 回归：沙盒美区店面曾把 ¥6.99 / ¥0.99 / ¥29.99 显示到订阅页。
+    func testDisplayIgnoresStoreKitPriceEntirely() {
+        let week = PaywallPlanPresenter.display(for: .week, config: config, introEligible: true)
+        XCTAssertEqual(week.priceText, "48")
+        XCTAssertEqual(week.noteText, "首周优惠¥8/ 周")
+        XCTAssertEqual(week.ctaText, "首周特惠订阅 · ¥8")
+        let lifetime = PaywallPlanPresenter.display(for: .lifetime, config: config, introEligible: true)
+        XCTAssertEqual(lifetime.priceText, "198")
+        XCTAssertEqual(lifetime.ctaText, "立即开通 · ¥198")
     }
 
     func testFixedCopyMatchesPrototype() {

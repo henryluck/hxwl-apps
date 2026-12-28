@@ -67,8 +67,8 @@ public struct PaywallPlanDisplay: Equatable {
     public let ctaText: String
 }
 
-/// 套餐文案与价格格式化纯函数（价格优先 StoreKit displayPrice，
-/// 缺商品/解析失败回退 spec 配置价——PaywallViewModel 每次渲染时调用）
+/// 套餐文案与价格格式化纯函数（价格固定取 spec 配置价，不读 StoreKit——
+/// PaywallViewModel 每次渲染时调用）
 public enum PaywallPlanPresenter {
     /// 默认选中（终身会员：一次购买永久有效，作为推荐档）
     public static let defaultPlan: PaywallPlan = .lifetime
@@ -100,28 +100,25 @@ public enum PaywallPlanPresenter {
         amountText(fromDisplayPrice: String(value)) ?? String(value)
     }
 
-    /// 卡片主价格：优先 StoreKit 展示价，缺商品/解析失败回退 spec 配置价
-    /// （参考工程同口径：非中国店面 displayPrice 是外币，回退配置价统一显示 ¥）
-    public static func priceText(storeDisplayPrice: String?, fallback: Double) -> String {
-        amountText(fromDisplayPrice: storeDisplayPrice) ?? amountText(from: fallback)
+    /// 卡片主价格：固定用 spec 配置价（人民币写死）。
+    /// 2026-12-28 产品裁定：**不再采信 StoreKit displayPrice**——沙盒/外区店面下 StoreKit 返回的
+    /// 是美区美元价（¥6.99 / ¥0.99 / ¥29.99），按店面区域码兜底不可靠，曾在线上显示错误价格。
+    public static func priceText(fallback: Double) -> String {
+        amountText(from: fallback)
     }
 
     // MARK: 套餐卡展示
 
-    /// 组装一张套餐卡的展示产物。
+    /// 组装一张套餐卡的展示产物（价格全部来自 `config`，不读 StoreKit）。
     /// - Parameters:
-    ///   - storeDisplayPrice: 该商品 StoreKit `displayPrice`（未加载/非中国店面传 nil）
-    ///   - storeIntroPrice: 该商品 StoreKit `subscription.introductoryOffer.displayPrice`
-    ///     （终身买断无首期优惠，恒 nil）
     ///   - introEligible: StoreKit `isEligibleForIntroOffer`（订阅组级；false=用过首期价，
     ///     周卡必须按续费价展示——首期价对无资格用户不成立，实扣≠展示即误导）
     public static func display(for plan: PaywallPlan, config: PaywallPlanConfig,
-                               storeDisplayPrice: String?, storeIntroPrice: String?,
                                introEligible: Bool) -> PaywallPlanDisplay {
         switch plan {
         case .week:
-            let price = priceText(storeDisplayPrice: storeDisplayPrice, fallback: config.weeklyRenewPrice)
-            let intro = amountText(fromDisplayPrice: storeIntroPrice) ?? amountText(from: config.weeklyIntroPrice)
+            let price = priceText(fallback: config.weeklyRenewPrice)
+            let intro = amountText(from: config.weeklyIntroPrice)
             if introEligible {
                 return PaywallPlanDisplay(
                     plan: plan, name: plan.name, currency: "¥", priceText: price,
@@ -135,7 +132,7 @@ public enum PaywallPlanPresenter {
                 isRecommended: false, ctaText: "立即订阅 · ¥\(price) / 周")
         case .lifetime:
             // 终身会员（非消耗型买断）：无续费、无首期优惠；一次性展示价
-            let price = priceText(storeDisplayPrice: storeDisplayPrice, fallback: config.lifetimePrice)
+            let price = priceText(fallback: config.lifetimePrice)
             return PaywallPlanDisplay(
                 plan: plan, name: plan.name, currency: "¥", priceText: price,
                 periodText: "", noteText: "一次购买，永久有效",

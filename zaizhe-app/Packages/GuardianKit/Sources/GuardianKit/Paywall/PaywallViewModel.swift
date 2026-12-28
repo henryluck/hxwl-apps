@@ -51,14 +51,11 @@ final class PaywallViewModel: ObservableObject {
 
     deinit { toastTask?.cancel() }
 
-    // MARK: 套餐展示（价格优先 StoreKit displayPrice，缺商品回退 spec 配置价）
+    // MARK: 套餐展示（价格固定 spec 配置价；2026-12-28 起不读 StoreKit displayPrice）
 
     func planDisplay(_ plan: PaywallPlan) -> PaywallPlanDisplay {
-        let info = pay.product(id: plan.productID(in: config))
-        return PaywallPlanPresenter.display(
+        PaywallPlanPresenter.display(
             for: plan, config: config,
-            storeDisplayPrice: info?.displayPrice,
-            storeIntroPrice: info?.introDisplayPrice,
             introEligible: pay.isEligibleForIntroOffer)
     }
 
