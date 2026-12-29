@@ -278,52 +278,38 @@ public struct ActivityView: View {
         .accessibilityIdentifier("activity.weekCard")
     }
 
-    /// 每日报平安打卡条带（原型 week-strip / week-days：7 格；勾选日 = 浅紫实底胶囊 +
-    /// 深紫勾、≥2 人实底紫 + 白勾、未勾选浅灰胶囊（.day-dot/.one/.two，审核稿 22 B-4））
-    ///
-    /// 测试反馈（12.28 表 row=37 第 1 条）：「每次进来应选中当天，即使当天没有数据」——
-    /// 原型只有打卡态没有「今天」选中态；按反馈给今天格加浅紫底 + 紫描边（无论有无记录），
-    /// 有记录时沿用打卡配色、只补描边；标签「今天」同色。
+    /// 每日报平安打卡条带（7 格；产品裁定 12.29：**紫底白 ✓** = 当天已报平安（不分次数），
+    /// **浅灰底 —** = 当天暂无记录；「今天」仅靠标签标识，不再额外描边/改底色）。
     private func strip(stats: StatsResult) -> some View {
-        let todayKey = TimeText.dayKey(now)
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("每日报平安记录")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Spacer()
-                Text("— 暂无记录")   // 常驻图例（原型 child.html:817 无条件写入——「—」格的说明，非空态提示；修复轮 M-5）
+                Text("— 暂无记录")   // 常驻图例
                     .font(.system(size: 12))
-                    .foregroundColor(Color(hex: "777183"))
+                    .foregroundColor(Color(hex: "777183"))   // 原型色，无对应令牌
             }
             HStack(spacing: 5) {
                 ForEach(stats.daily, id: \.date) { day in
-                    let isToday = day.date == todayKey
+                    let reported = day.peaceCount > 0
                     VStack(spacing: 3) {
-                        Text(day.peaceCount > 0 ? "✓" : "—")
+                        Text(reported ? "✓" : "—")
                             .font(.system(size: 12))
-                            .foregroundColor(day.peaceCount == 0
-                                             ? (isToday ? GuardianTheme.textPurple : Color(hex: "777082"))
-                                             : (day.peaceCount == 1 ? Color(hex: "5D488D") : .white))   // 原型色，无对应令牌
+                            .foregroundColor(reported ? .white : Color(hex: "777082"))   // 原型色，无对应令牌
                             .frame(maxWidth: .infinity)
                             .frame(height: 20)
                             .background(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(day.peaceCount == 0
-                                          ? (isToday ? GuardianTheme.lightPurple : Color(hex: "F6F3FA"))   // 原型色，无对应令牌
-                                          : (day.peaceCount == 1 ? Color(hex: "E4DCF4")   // 原型色，无对应令牌
-                                                                : GuardianTheme.primary))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .stroke(isToday ? GuardianTheme.primary.opacity(0.55) : .clear, lineWidth: 1)
+                                    .fill(reported ? GuardianTheme.primary : Color(hex: "F6F3FA"))   // 原型色，无对应令牌
                             )
                         Text(TimeText.stripDayLabel(dateKey: day.date, now: now))
                             .font(.system(size: 11))
-                            .foregroundColor(isToday ? GuardianTheme.textPurple : GuardianTheme.textSecondary)
+                            .foregroundColor(GuardianTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier(isToday ? "activity.strip.today" : "activity.strip.\(day.date)")
+                    .accessibilityLabel("\(TimeText.stripDayLabel(dateKey: day.date, now: now))，\(reported ? "已报平安" : "暂无报平安记录")")
                 }
             }
         }
