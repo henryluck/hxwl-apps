@@ -80,15 +80,16 @@ public struct ParentHomeView: View {
     }
 
     /// 一次刷新（轮询节拍 / 回前台补刷 / 下拉共用）：成员最新位置（sessionBootstrap）
-    /// + feed 刷新（首页 15 秒口径 = bootstrap + feed 刷新，与 ChildHomeView 同款）
-    /// + `now` 老化。在途未完成则跳过本拍；取消不计失败（HomeFeedModel 内部口径）。
+    /// + feed 刷新 + `now` 老化。在途未完成则跳过本拍；取消不计失败（HomeFeedModel 内部口径）。
+    /// 测试反馈（12.29 表 row=52）：父母端首页今日动态改**全量**（refreshAll，limit 100）、
+    /// 时间倒序、不再有「查看全部」——此前 limit 3 + 「查看全部」按钮，老人要多点一步。
     private func refreshHome() async {
         guard !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
         now = Int64(Date().timeIntervalSince1970 * 1000)
         await familyService.sessionBootstrap()
-        await feedModel.refresh()
+        await feedModel.refreshAll()
     }
 
     public var body: some View {
@@ -130,8 +131,7 @@ public struct ParentHomeView: View {
         .accessibilityIdentifier("parent.root")
         .task {
             if selectedUserId == nil { selectedUserId = otherMembers.first?.userId }
-            now = Int64(Date().timeIntervalSince1970 * 1000)
-            await feedModel.refresh()
+            await refreshHome()
         }
         // 「now」分钟节拍：状态胶囊的「N 分钟前更新」随在屏时间推进，不冻结（审查 M-8；
         // Task 38 的 15 秒位置轮询落地后会顺带带动刷新，本条先保证独立不冻结）。
@@ -499,6 +499,8 @@ public struct ParentHomeView: View {
 
     // MARK: 今日动态（原型 pe-feed-section：标题 + 查看全部 → ParentFeedView）
 
+    /// 今日动态（测试反馈 12.29 表 row=52）：父母端首页展示**完整**当天动态、时间倒序、
+    /// 不再有「查看全部」按钮——首页直接就是全部，老人不用再点一层。
     private var feedSection: some View {
         VStack(spacing: 7) {
             HStack {
@@ -506,27 +508,19 @@ public struct ParentHomeView: View {
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Spacer()
-                Button {
-                    router.homePath.append(HomeRoute.parentFeed)
-                } label: {
-                    Text("查看全部")
-                        .font(.system(size: 13))
-                        .foregroundColor(GuardianTheme.textPurple)
-                }
-                .accessibilityIdentifier("parent.feedMore")
             }
             feedList
         }
-        // R-48-15：容器收拢必须显式 .contain，否则「查看全部」按钮对读屏与 XCUITest
-        // 不可见（parent.feedMore 标识符被容器顶掉——ChildHomeView.feedSection 同款口径）
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("parent.feedSection")
     }
 
-    /// 动态列表（原型 pe-feed-list；空态「暂无家庭动态，家人加入后将同步显示」；失败态自拟 + 下拉重试）
+    /// 动态列表（空态「暂无家庭动态，家人加入后将同步显示」；失败态自拟 + 下拉重试）。
+    /// row=52：待响应 SOS 仍置顶（FeedMerge.home 口径），其余按 updatedAt 倒序。
     var feedList: some View {
         VStack(spacing: 0) {
-            if let items = feedModel.feed?.items, !items.isEmpty {
+            let items = sortedFeedItems
+            if !items.isEmpty {
                 ForEach(items, id: \.id) { item in
                     feedRow(item)
                 }
@@ -583,10 +577,19 @@ public struct ParentHomeView: View {
                 }
             }
             .padding(.vertical, 12)
-            if item.id != feedModel.feed?.items.last?.id {
+            if item.id != sortedFeedItems.last?.id {
                 Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)   // 原型色，无对应令牌
             }
         }
+    }
+
+    /// 展示顺序：待响应 SOS 置顶，其余按事件发生时间 at 倒序（row=52「按照时间倒叙排列」；与 ChildHomeView / 服务端 feed.home 同口径）
+    private var sortedFeedItems: [FeedItem] {
+        guard let items = feedModel.feed?.items else { return [] }
+        let pending = items.filter { $0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending" }
+        let rest = items.filter { !($0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending") }
+            .sorted { $0.at > $1.at }
+        return pending + rest
     }
 
     /// 问候/报平安的回复上下文（查看者是收件人且未回复 → canReply；口径同

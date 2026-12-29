@@ -55,6 +55,19 @@ async def test_compose_uses_first_person_and_recipient_wording(db):
     assert owner_items[f"sos-{sid}"]["canRespond"] is True
 
 
+async def test_home_orders_today_by_event_time_not_updated(db):
+    """12.29 表 row=46：当天部分按事件发生时间 at 倒序——SOS 被响应后 updated 跳到最前，
+    不能把它排到真正更新的报平安前面（守护页「排序不对」根因）。"""
+    owner, parent, fid, sid = await _seed(db)
+    await sos.respond(db, owner, sid, NOW)   # 响应后该 SOS updated = NOW（最晚）
+    await messages.send(db, parent, {"toUserId": owner, "text": "今天挺好的"}, T0 + 400_000)   # 父母 → peace
+    kinds = [(i["kind"], i["at"]) for i in (await feed.home(db, owner, NOW, 50))["items"]]
+    # at 倒序：peace(T0+400s) > sos(T0+300s) > inactivity(T0+240s) > greet(T0+120s) > place(T0+60s)
+    # ——已响应的 SOS 虽 updated 最晚（NOW），仍按发起时间排在中间，不被顶到最前
+    assert [k for k, _ in kinds] == ["peace", "sos", "inactivity", "greet", "place"]
+    assert [a for _, a in kinds] == sorted([a for _, a in kinds], reverse=True)
+
+
 async def test_home_only_loads_todays_items(db, monkeypatch):
     """首页动态：非 SOS 部分只加载北京时间当天（不再回看 90 天）；更早的待响应 SOS 仍置顶。"""
     owner, parent, fid, sid = await _seed(db)

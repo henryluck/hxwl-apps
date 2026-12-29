@@ -131,6 +131,9 @@ public struct InactivityView: View {
                 Text("自定义消息内容")
                     .font(.system(size: 13))
                     .foregroundColor(GuardianTheme.textSecondary)
+                // 测试反馈（12.29 表 row=48）：① 截图框出的「输入框」与「预览框」样式分不清——
+                // 输入框加高到与预览气泡同高（72）、白底 + 紫描边，明确是可编辑区；
+                // ② 预览盒禁灰（浅灰底 + 灰字、不可输入的观感）；③ 快捷语显示完整不截断。
                 TextField("输入想对父母说的温暖话语…", text: Binding(
                     get: { message },
                     set: { message = String($0.prefix(InactivityForm.messageLimit)) }
@@ -140,25 +143,33 @@ public struct InactivityView: View {
                 .foregroundColor(GuardianTheme.textPrimary)
                 .lineLimit(1)
                 .padding(.horizontal, 13)
-                // 测试反馈（12.22 表 row=26，二轮裁定）：改单行输入、文字垂直居中
-                .frame(height: 48)
-                .background(fieldBackground)
+                .frame(height: 72)   // row=48：与预览气泡同高，输入/预览一眼可辨
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(GuardianTheme.card)
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(Color(hex: "B7A4E0"), lineWidth: 1.5))   // 原型色，无对应令牌；可编辑强调边
+                )
                 .accessibilityIdentifier("inactivity.messageField")
                 if isCreator && enabled && sendMessage {
-                    // 快捷话术纵向单列（原型 .chip-grid wrap 后一行一条，每条超出截断为…；
-                    // 审核稿 25 B-1——改版前的单行三列折行排布已按裁定废弃）
+                    // 快捷话术纵向单列（原型 .chip-grid wrap 后一行一条；审核稿 25 B-1）。
+                    // row=48 第 3 条：内容完整显示、不再 `…` 截断——胶囊随文字自适应宽度，
+                    // 过长时自然换行（lineLimit 去掉），不改 chip 的单行居中布局。
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(InactivityForm.warmMessages.enumerated()), id: \.offset) { _, tpl in
                             Button {
                                 message = tpl
                             } label: {
-                                Text(InactivityForm.warmChipLabel(tpl))
+                                Text(tpl)
                                     .font(.system(size: 12.5))
                                     .foregroundColor(GuardianTheme.textPurple)
-                                    .lineLimit(1)
+                                    .multilineTextAlignment(.leading)
                                     .padding(.horizontal, 12)
-                                    .frame(minHeight: 30)
-                                    .background(Capsule().fill(Color(hex: "F6F3FC")))
+                                    .padding(.vertical, 6)
+                                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                            .fill(Color(hex: "F6F3FC")))
                             }
                             .accessibilityIdentifier("inactivity.warm")
                         }
@@ -170,21 +181,24 @@ public struct InactivityView: View {
                         .foregroundColor(GuardianTheme.textPurple)
                     // 测试反馈（12.22 表 row=11）：自定义消息在预览框内应垂直居中，此前贴顶
                     // ——给气泡 minHeight 并居中对齐。
+                    // row=48 第 1 条：预览盒禁灰——浅灰底 + 灰字，呈「只读、不可输入」观感，
+                    // 与上方白底紫边输入框区分。
                     Text(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                          ? InactivityForm.emptyPreviewText
                          : message.trimmingCharacters(in: .whitespacesAndNewlines))
                         .font(.system(size: 13.5))
-                        .foregroundColor(GuardianTheme.textPrimary)
+                        .foregroundColor(GuardianTheme.textSecondary)
                         .lineSpacing(3)
                         .multilineTextAlignment(.center)
                         .padding(11)
                         .frame(maxWidth: .infinity, minHeight: 72, alignment: .center)
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(GuardianTheme.card)
+                                .fill(Color(hex: "F3F1F6"))   // 原型色，无对应令牌；禁灰只读底
                                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .stroke(Color(hex: "E5DDF4"), lineWidth: 1))
                         )
+                        .accessibilityIdentifier("inactivity.previewBubble")
                 }
                 .padding(12)
                 .background(
@@ -257,13 +271,6 @@ public struct InactivityView: View {
         } catch {
             router.showToast("网络不给力，请稍后重试")   // 自拟
         }
-    }
-
-    private var fieldBackground: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color(hex: "F8F5FD"))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color(hex: "E1D8F2"), lineWidth: 1))
     }
 
     private var cardBackground: some View {

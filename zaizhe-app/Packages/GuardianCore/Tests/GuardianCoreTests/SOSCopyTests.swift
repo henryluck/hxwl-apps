@@ -49,4 +49,19 @@ final class SOSCopyTests: XCTestCase {
         XCTAssertEqual(SOSCopy.headerLine(createdAt: at, isPending: false, responderName: nil),
                        "16:02 发起 · 家人已响应", "响应人缺失回退「家人」（原型 `e.responder||'家人'`）")
     }
+
+    /// 12.29 表 row=53：非当天发起的 SOS 抬头要带日期，否则「16:11 发起」会被读成今天
+    func testHeaderLineCarriesDateWhenNotToday() {
+        let at = bjt(2026, 12, 28, 16, 11)
+        let now = bjt(2026, 12, 29, 16, 34)
+        XCTAssertEqual(SOSCopy.headerLine(createdAt: at, isPending: false, responderName: "小雨", now: now),
+                       "昨天 16:11 发起 · 小雨已响应")
+        let older = bjt(2026, 12, 20, 9, 5)
+        XCTAssertEqual(SOSCopy.headerLine(createdAt: older, isPending: true, responderName: nil, now: now),
+                       "12月20日 09:05 发起 · 待响应")
+        // 当天：仍只显示时钟
+        XCTAssertEqual(SOSCopy.headerLine(createdAt: bjt(2026, 12, 29, 15, 20), isPending: true,
+                                           responderName: nil, now: now),
+                       "15:20 发起 · 待响应")
+    }
 }

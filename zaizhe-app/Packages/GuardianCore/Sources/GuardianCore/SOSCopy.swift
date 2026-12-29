@@ -34,9 +34,13 @@ public enum SOSCopy {
         incoming ? alertTitle : "\(whoName)的 SOS 求助"
     }
 
-    /// 抬头行（原型 `clock+' 发起 · '+(pending ? '待响应' : (responder||'家人')+'已响应')`）
-    public static func headerLine(createdAt: Millis, isPending: Bool, responderName: String?) -> String {
-        let clock = TimeText.clock(createdAt)
+    /// 抬头行（原型 `clock+' 发起 · '+(pending ? '待响应' : (responder||'家人')+'已响应')`）。
+    /// 测试反馈（12.29 表 row=53）：非当天发起的 SOS 只写「HH:mm」会误导读成今天——
+    /// `now > 0` 时按 TimeText.feedTime 口径带日期（昨天 →「昨天 HH:mm」，更早 →「M月d日 HH:mm」）；
+    /// `now == 0` 保持原型纯时钟（旧调用方/测试兼容）。
+    public static func headerLine(createdAt: Millis, isPending: Bool, responderName: String?,
+                                  now: Millis = 0) -> String {
+        let clock = now > 0 ? TimeText.feedTime(createdAt, now: now) : TimeText.clock(createdAt)
         if isPending { return "\(clock) 发起 · 待响应" }
         let responder = (responderName?.isEmpty == false ? responderName : nil) ?? "家人"
         return "\(clock) 发起 · \(responder)已响应"

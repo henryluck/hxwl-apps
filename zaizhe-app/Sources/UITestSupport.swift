@@ -329,6 +329,7 @@ final class StubURLProtocol: URLProtocol {
         } catch let error as StubError {
             envelope = ["ok": false, "code": error.code, "message": error.message]
         } catch {
+            Log.warn("[Stub] 桩后端内部错误 path=\(url.path) error=\(error)")
             envelope = ["ok": false, "code": 9000, "message": "桩后端内部错误"]
         }
         let cipher = (try? TianxAES.encryptToBase64(envelope, key: Self.aesKey, iv: Self.aesIv)) ?? ""
@@ -393,9 +394,12 @@ final class StubURLProtocol: URLProtocol {
     private static func entitlementJSON() -> JSONValue {
         switch State.shared.payState {
         case "subscribed":
-            // 年会员（自动续期）：到期时间取 now+300 天（在服务端 400 天上限内）
+            // 年会员（自动续期）：到期时间取 now+300 天（在服务端 400 天上限内）。
+            // 取整：Double 带小数时客户端 Int64(Millis) 解码必败（bootstrap 9000 → 永停加载页，
+            // UI 测试偶发「导览后 guest.createButton 不出现」的根因，2026-12-30）。
+            let expires = Int64(Date().addingTimeInterval(300 * 86400).timeIntervalSince1970 * 1000)
             return .object(["state": .string("active"),
-                            "expiresAt": .number(Date().addingTimeInterval(300 * 86400).timeIntervalSince1970 * 1000),
+                            "expiresAt": .number(Double(expires)),
                             "productId": .string("com.hxwl.zaizem.yearly")])
         case "expired":
             return .object(["state": .string("expired"), "expiresAt": .number(1_700_000_000_000),

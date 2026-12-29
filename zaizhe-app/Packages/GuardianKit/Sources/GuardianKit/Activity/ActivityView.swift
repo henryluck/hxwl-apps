@@ -447,9 +447,12 @@ public struct ActivityView: View {
         .buttonStyle(.plain)
     }
 
-    /// 状态行颜色：SOS 红；「待你回复」（服务端 state 字面，用户需操作）紫链接色；其余灰
+    /// 状态行颜色：SOS 待响应红、「已响应」灰（12.29 表 row=45 第 3 条：已响应降重要度，
+    /// 与待响应差别化）；「待你回复」（服务端 state 字面，用户需操作）紫链接色；其余灰
     private func stateTextColor(_ item: FeedItem, state: String) -> Color {
-        if item.kind == FeedItemKind.sos.rawValue { return Color(hex: "C23838") }
+        if item.kind == FeedItemKind.sos.rawValue {
+            return item.sosState == "pending" ? Color(hex: "C23838") : GuardianTheme.textSecondary
+        }
         if state == "待你回复" { return GuardianTheme.textPurple }
         return GuardianTheme.textSecondary
     }

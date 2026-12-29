@@ -23,7 +23,11 @@ public final class HomeFeedModel: ObservableObject {
         self.entitlement = entitlement
     }
 
-    /// 首页口径刷新（limit 3，前缀截断）。
+    /// 首页口径刷新。
+    /// 测试反馈（12.29 表 row=45 / 46）：此前 limit 3 + `prefix(3)` 前缀截断——多条待响应 SOS
+    /// 置顶后把报平安/问候全挤出 3 条，守护页「今日动态」只剩 SOS（动态页却完整）；
+    /// 且被截断的条目在 SOS 响应后顺序漂移，看起来「排序不对」。改为与父母端首页同口径：
+    /// 全量当天动态（服务端 home 已限定当天 + 待响应 SOS 置顶），不再前缀截断。
     public func refresh() async {
         // 锁态门：LockPolicy.isLocked 对所有区块同判（status != .subscribed），`.childFeed`
         // 只表意「这是首页动态区块」；父母端共用本模型时语义不变（审查 M-9：参数不分行注释说明）。
@@ -32,10 +36,9 @@ public final class HomeFeedModel: ObservableObject {
         refreshing = true
         defer { refreshing = false }
         do {
-            let result = try await familyService.feedList(limit: 3)
+            let result = try await familyService.feedList(limit: 100)
             let merged = FeedMerge.home(items: result.items, pendingSosIds: result.pendingSos)
-            feed = HomeFeedMerge(items: Array(merged.items.prefix(3)),
-                                 pendingSosIds: merged.pendingSosIds)
+            feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds)
             loadFailed = false
         } catch is CancellationError {
             return   // 视图消失/下拉取消不算失败，保留空态或旧数据（审查 M-1）

@@ -294,11 +294,13 @@ public struct TrackView: View {
     }
 
     /// 最新位置所在地点名（latest = nil → 「位置待设置」；placeName 为空 = 在所有围栏之外 →
-    /// 回退「家」名，「家」待设置时空串不渲染）
+    /// 显示「在外」）。
+    /// 测试反馈（12.29 表 row=49 第 2 条）：此前在外时回退「家」名——测试员把家围栏设在西安、
+    /// 父母在徐州，面板却写「家」+ 徐州地址，自相矛盾。围栏外就是「在外」，不再借用家名。
     private var placeLine: String {
         guard let latest = model.result?.latest else { return "位置待设置" }
         if !latest.placeName.isEmpty { return latest.placeName }
-        return homePlace?.name ?? ""
+        return "在外"
     }
 
     /// 地址行（围栏内 = 服务端 placeName；围栏外 = 客户端逆地理地址；都没有 → 空串不渲染）

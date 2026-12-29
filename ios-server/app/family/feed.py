@@ -226,11 +226,17 @@ async def _pending_sos_items(db: Database, user_id: int, m: dict) -> list:
 
 
 async def home(db: Database, user_id: int, now: int, limit: int = HOME_LIMIT) -> dict:
-    """首页动态：待响应 SOS（任意日期）置顶 + 北京时间当天的动态，最多 limit 条。"""
+    """首页动态：待响应 SOS（任意日期）置顶 + 北京时间当天的动态，最多 limit 条。
+
+    测试反馈（12.29 表 row=45/46）：当天部分按**事件发生时间**（at）倒序，不按 updated——
+    SOS 被响应 / 问候被回复后 updated 跳到最前，会把真正的最新动态挤到后面，
+    守护页看起来「排序不对」。history 页的游标仍是 updated（不动）。
+    """
     m = await families.require_membership(db, user_id)
     pending = await _pending_sos_items(db, user_id, m)
     rest = await _items(db, user_id, m, timeutil.bjt_day_start_ms(now), None, None)
     rest = [i for i in rest if not (i["kind"] == "sos" and i["sosState"] == "pending")]
+    rest.sort(key=lambda i: (i["at"], i["id"]), reverse=True)
     limit = max(1, min(_opt_int(limit) or HOME_LIMIT, HISTORY_MAX))
     return {"items": (pending + rest)[:limit], "pendingSos": [i["sosId"] for i in pending],
             "serverTime": now}

@@ -142,13 +142,46 @@ public final class LocationPermissionCoordinator: ObservableObject {
     }
 
     /// App 回前台：第二步计数（grantedWhenInUse 且第二次 → 预说明）。--ui-test 下短路（I-2）。
+    /// 测试反馈（12.29 表 row=51 第 2 条）：父母端进入 App 时若定位权限未开，弹提醒去设置
+    /// ——与 R-rt-15 不冲突（不弹系统授权框，只弹普通 alert）。每次会话只提醒一次：
+    /// 用户点「稍后」后本次运行不再打扰，下次冷启动再提醒。
     public func onForeground() {
         guard !uiTestActive else { return }
         let action = machine.foregrounded()
         if case .showExplain(let step) = action {
             router.present(sheet: .locationExplain(step))
+            save()
+            return
         }
         save()
+        remindIfLocationOff()
+    }
+
+    /// 本会话是否已提醒过（用户点「稍后」后不再重复弹）
+    private var remindedThisSession = false
+
+    /// 父母 ∧ 定位权限未开（拒绝/受限/未询问且预说明阶段已过）→ 弹「去开启定位」提醒。
+    private func remindIfLocationOff() {
+        guard !remindedThisSession else { return }
+        guard case .inFamily(let role) = session.state, role == .parent else { return }
+        guard router.presentedSheet == nil, router.presentedPaywall == nil, router.sosAlert == nil else { return }
+        let status = locationService.refreshAuthorizationStatus()
+        guard !(status == .whenInUse || status == .always) else { return }
+        // 预说明弹层正在等用户决策（awaitingExplain）时不叠加提醒
+        if case .awaitingExplain = machine.stage { return }
+        remindedThisSession = true
+        router.showLocationPermissionReminder("定位权限未开启，家人将看不到你的位置。请到系统设置中开启定位。")
+    }
+
+    /// 用户在提醒 alert 上点了「去设置」：跳系统设置并清提醒。
+    public func locationReminderOpenSettings() {
+        router.locationPermissionReminder = nil
+        openSystemSettings()
+    }
+
+    /// 用户点了「稍后」：只清提醒，本会话不再弹。
+    public func locationReminderDismissed() {
+        router.locationPermissionReminder = nil
     }
 
     /// 授权状态变化：推进状态机 + 服务启停。--ui-test 下短路（I-2 同口径）：UI 测试模式

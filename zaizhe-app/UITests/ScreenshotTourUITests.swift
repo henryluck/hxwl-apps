@@ -386,15 +386,9 @@ final class ScreenshotTourUITests: XCTestCase {
         snap("14-父母端守护首页")
         scrollAndSnap(app, "14-父母端守护首页-下")
 
-        // 父母端 · 全部动态。R-48-15 落地后 feedSection 容器已显式 .contain 收拢，
-        // 「查看全部」按钮以自己的 parent.feedMore 标识符暴露（改回直接点按钮）。
-        let feedMore = app.buttons["parent.feedMore"]
-        XCTAssertTrue(feedMore.waitForExistence(timeout: 5), "「查看全部」")
-        feedMore.tap()
-        XCTAssertTrue(app.buttons["parentfeed.back"].waitForExistence(timeout: 8))
-        snap("15-父母端 · 全部动态")
+        // 父母端 · 全部动态。测试反馈（12.29 表 row=52）：首页今日动态已改为全量展示、
+        // 不再有「查看全部」入口——首页滚到底即是全部动态，此处只补一张下半屏截图。
         scrollAndSnap(app, "15-父母端 · 全部动态-下")
-        app.buttons["parentfeed.back"].tap()
 
         // X：报平安弹层（联系卡「报平安」；不点发送，下滑收起）
         let peace = app.buttons["parent.greetButton"]

@@ -167,6 +167,17 @@ struct RootView: View {
                 container.locationCoordinator.onForeground()
             }
         }
+        // 测试反馈（12.29 表 row=51 第 2 条）：父母端定位未开启时的进 App 提醒（普通 alert，
+        // 非系统授权框——R-rt-15 口径不变）；协调器每次会话触发一次。
+        .alert("开启定位", isPresented: Binding(
+            get: { router.locationPermissionReminder != nil },
+            set: { if !$0 { container.locationCoordinator.locationReminderDismissed() } }
+        )) {
+            Button("去设置") { container.locationCoordinator.locationReminderOpenSettings() }
+            Button("稍后", role: .cancel) { container.locationCoordinator.locationReminderDismissed() }
+        } message: {
+            Text(router.locationPermissionReminder ?? "")
+        }
         // Task 42：通知编排 handlers 接线（呈现计划/点击跳转/顶层刷新回壳层；幂等——
         // RootView 是根视图，.task 只在首次出现时执行一次）。
         .task {
@@ -639,7 +650,14 @@ struct RootView: View {
                               router: router,
                               onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                               onOpenSettings: { router.homePath.append(HomeRoute.familySettings) },
-                              onOpenProfile: { router.selectedTab = .profile })
+                              onOpenProfile: { router.selectedTab = .profile },
+                              // row=51 第 1 条：父母端静止时每 5 分钟上报一次心跳点（spec §5.6），
+                              // 最新位置超过 10 分钟没更新即视为「定位已关闭/无上报」，子女端挂提示。
+                              guardianLocationStale: { member in
+                                  guard let latest = member.latest else { return true }
+                                  let now = Int64(Date().timeIntervalSince1970 * 1000)
+                                  return now - latest.ts > 10 * 60_000
+                              })
             }
         case .activity:
             if session.snapshot.map({ $0.members.count <= 1 }) ?? true {
@@ -806,20 +824,21 @@ struct RootView: View {
     #endif
 }
 
-/// 轻提示条（纯白圆角；4 秒自动消失由 RootView 的 task 控制）。
+/// 轻提示条（半透明黑底白字；4 秒自动消失由 RootView 的 task 控制）。
+/// 测试反馈（12.29 表 row=39）：此前纯白底 + 深色字，与 App 浅底色融为一体看不见；
+/// 改为 72% 黑底白字（iOS 系统 HUD 口径），任何页面底色上都能看清。
 struct ToastBannerView: View {
     let text: String
 
     var body: some View {
         Text(text)
             .font(.system(size: 14))
-            .foregroundColor(GuardianTheme.textPrimary)
+            .foregroundColor(.white)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(GuardianTheme.card)
-                    .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+                    .fill(Color.black.opacity(0.72))
             )
             .padding(.bottom, 48)
             .accessibilityElement(children: .contain)

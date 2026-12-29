@@ -82,9 +82,11 @@ public struct SOSDetailView: View {
                 Text(item.userName)
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
+                // row=53：非当天发起带日期（昨天 / M月d日），避免「16:11 发起」被误读成今天
                 Text(SOSCopy.headerLine(createdAt: item.createdAt,
                                         isPending: item.state == "pending",
-                                        responderName: item.responderName))
+                                        responderName: item.responderName,
+                                        now: Int64(Date().timeIntervalSince1970 * 1000)))
                     .font(.system(size: 13))
                     .foregroundColor(GuardianTheme.textSecondary)
             }

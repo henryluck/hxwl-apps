@@ -206,6 +206,17 @@ public final class AppRouter: ObservableObject {
         interactionToast = NoticeContext(title: title, message: message, seq: noticeSeq)
     }
 
+    /// 父母端「定位未开启」提醒（测试反馈 12.29 表 row=51 第 2 条）：父母进 App 时若定位
+    /// 权限未开（拒绝/受限/从未询问且已走过预说明），弹系统 alert 提醒去设置开启——
+    /// 不再是系统授权框（R-rt-15：declined 后不重弹系统授权框），只是普通 alert + 跳设置。
+    /// RootView 用 `.alert` 呈现；协调器每次会话（冷启动后首次回前台）触发一次。
+    @Published public var locationPermissionReminder: String?
+
+    /// 触发「定位未开启」提醒（LocationPermissionCoordinator 调用；非父母 / 已授权不触发）
+    public func showLocationPermissionReminder(_ text: String) {
+        locationPermissionReminder = text
+    }
+
     /// 点通知直达原事件的待打开消息 ID（V4.12.2：M01–M06 点开原问候 → 回复弹层）。
     /// 首页/动态页观察到非 nil 即拉取该消息并打开回复弹层，随后清空。
     @Published public var pendingOpenMessageId: Int?
