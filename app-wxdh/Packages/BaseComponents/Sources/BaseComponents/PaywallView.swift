@@ -956,6 +956,11 @@ public struct PaywallView: View {
     /// StoreKit 实价优先，但零价 / 外币串 / 空串一律回退配置价，避免页面出现「0.00」。
     private func storeKitPrice(_ raw: String?, fallback: String) -> String {
         guard let raw, !PaywallPlanCopyResolver.isZeroPrice(raw) else { return fallback }
+        // 【2026-12-29 用户反馈】StoreKit 实价串形如「¥58.00」「¥188.00」——页面价格
+        // 统一去尾零（整数不带小数点、小数保留有效位）；拿不到数字时才原样透传
+        if let digits = PaywallPlanCopyResolver.priceDigits(raw) {
+            return PaywallPlanCopyResolver.withYuan(digits)
+        }
         return raw
     }
 

@@ -48,10 +48,12 @@ public struct NavRootView: View {
             #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: .permissionFlowDidFinish)) { _ in
-            // 宿主权限流程（ATT → 通知）走完且订阅页/挽留页已消失 → 此时才弹定位授权。
-            // 需求：定位权限等订阅页面完全消失之后再弹；已授权/已拒绝时 requestAuthorization
-            // 内部短路不弹，只有 notDetermined 才会弹系统窗。
-            model.location.requestAuthorization()
+            // 宿主权限流程（ATT → 通知）走完且订阅页/挽留页已消失 → 此时才允许弹定位授权。
+            // 【2026-12-29 用户反馈】不在这里直接弹：本通知在引导末页订阅页关闭的同一帧到达，
+            // 主界面刚淡入、引导层还在收尾，系统窗视觉上压在引导页上。改为置标记，
+            // 由首页（NavigateHomeView）在真正可见时执行请求；首页已在屏上则立即请求。
+            model.locationPermissionAllowed = true
+            if model.tab == .navigate && model.flow == .home { model.requestLocationPermissionIfNeeded() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .presentPaywall)) { _ in
             // 【Bug 行11】「我的」是本视图的 sheet，宿主的订阅页是 fullScreenCover：

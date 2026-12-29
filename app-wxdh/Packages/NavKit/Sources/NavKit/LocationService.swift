@@ -63,6 +63,16 @@ public final class LocationService: NSObject, ObservableObject {
 
     // MARK: - 权限
 
+    /// 当前是否已持有定位授权（静态读取，供 MKMapView 等无条件索权的系统组件做门控：
+    /// 权限未决时开 showsUserLocation 会让 MapKit 自己弹系统窗）。
+    public static var isAuthorized: Bool {
+        guard CLLocationManager.locationServicesEnabled() else { return false }
+        switch CLLocationManager().authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: return true
+        default: return false
+        }
+    }
+
     public func refreshAuthState() {
         guard CLLocationManager.locationServicesEnabled() else {
             authState = .servicesOff

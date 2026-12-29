@@ -17,10 +17,34 @@ final class PaywallPlanCopyTests: XCTestCase {
                                                    eligible: true,
                                                    storeKitIntro: nil, storeKitRenew: nil,
                                                    fallbackIntro: "¥5.8", fallbackRenew: "¥58")
-        XCTAssertEqual(copy.title, "限时特惠")
+        // 【2026-12-29】卡标题不再透传服务端 cardTitle（与角标重复），统一内置「首周优惠」
+        XCTAssertEqual(copy.title, "首周优惠")
         XCTAssertEqual(copy.subtitle, "之后¥48/周自动续费")
-        XCTAssertEqual(copy.price, "限时特惠首周¥1.8，之后¥48/周")
+        // 价格大字只取金额（服务端价格行「限时特惠首周¥1.8，之后¥48/周」→「¥1.8」）
+        XCTAssertEqual(copy.price, "¥1.8")
         XCTAssertEqual(copy.tag, "限时")
+    }
+
+    /// 【2026-12-29 用户反馈】服务端 cardTitle「新人优惠首周」+ tag「新人优惠」不得重复出现；
+    /// 价格不得带小数尾零（StoreKit「¥58.00」→「¥58」）
+    func testNoDuplicateNewcomerCopyAndNoTrailingZeros() {
+        let server = TianxuPaywallCopy(launch_price_line: "新人优惠首周¥5.8，之后¥58/周",
+                                       card_title: "新人优惠首周",
+                                       card_desc: "之后¥58/周自动续费",
+                                       tag: "新人优惠")
+        let plan = WeeklyPlanDisplay(planKey: "B", productID: "x.weekly",
+                                     intro: 5.8, renew: 58)
+        let copy = PaywallPlanCopyResolver.resolve(plan: plan, serverCopy: server,
+                                                   eligible: true,
+                                                   storeKitIntro: "¥5.80", storeKitRenew: "¥58.00",
+                                                   fallbackIntro: "¥5.8", fallbackRenew: "¥58")
+        XCTAssertEqual(copy.title, "首周优惠")          // 不再是「新人优惠首周」
+        XCTAssertEqual(copy.tag, "新人优惠")
+        XCTAssertNotEqual(copy.title, copy.tag)
+        XCTAssertEqual(copy.price, "¥5.8")
+        XCTAssertFalse(copy.price.contains(".00"))
+        XCTAssertFalse(copy.price.contains(".80"))
+        XCTAssertEqual(copy.subtitle, "之后¥58/周自动续费")
     }
 
     func testTemplateFallbackWhenNoServerCopy() {
@@ -94,7 +118,8 @@ final class PaywallPlanCopyTests: XCTestCase {
                                                    fallbackIntro: "¥5.8", fallbackRenew: "¥58")
         // 【2026-12-05】价格大字口径「¥8」（去「首周」加货币符号）
         XCTAssertEqual(copy.price, "¥8")
-        XCTAssertEqual(copy.subtitle, "之后 ¥48.00/周，自动续费")
+        // 【2026-12-29】续费价去尾零：StoreKit「¥48.00」→ 副标题显示「¥48」
+        XCTAssertEqual(copy.subtitle, "之后 ¥48/周，自动续费")
     }
 
     // MARK: - 冻结语义（I-1：已渲染页不热切换）

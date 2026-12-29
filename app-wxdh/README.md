@@ -43,7 +43,7 @@ python3 factory.py build-source --source .
 | 网络 | 无弹窗 | iOS 无「网络权限」API；国内设备联网弹窗由系统在首次网络请求时自动触发，蜂窝数据开关在系统设置 |
 | ATT（跨 App 追踪） | 订阅页/挽留页完全消失后 | `ATTrackingManager.requestTrackingAuthorization`，Info.plist 已配 `NSUserTrackingUsageDescription`；归因上报 `phoneId` 仍传空（工厂未接归因 SDK，读 IDFA 需后续接入） |
 | 通知 | ATT 之后立刻（串行） | `UNUserNotificationCenter.requestAuthorization([.alert, .sound, .badge])`；系统一次只显示一个权限弹窗，`PermissionFlowController` 内部 await 排队保证不叠弹 |
-| 定位 | 权限流程（ATT+通知）走完、订阅页面彻底消失后 | 宿主发 `.permissionFlowDidFinish` 通知 → `NavKit/NavRootView` 监听 → `LocationService.requestAuthorization()`（`requestWhenInUseAuthorization`） |
+| 定位 | 权限流程（ATT+通知）走完、订阅页面彻底消失后、**首页真正可见时** | 宿主发 `.permissionFlowDidFinish` 通知 → `NavKit/NavRootView` 监听，仅置 `locationPermissionAllowed` 标记；`NavigateHomeView.onAppear` 调 `requestLocationPermissionIfNeeded()` 才真正 `requestWhenInUseAuthorization`。**首页 `MKMapView` 的 `showsUserLocation` 必须按已授权门控**（`NavMapView.makeUIView` / `NavigateHomeView` 均判 `authState.isUsable`）：未授权时开它 MapKit 会自己弹系统定位窗，而首页地图在引导期间是透明预热的（`preloadedTabs`），弹窗会压在引导页上（2026-12-29 修复） |
 
 关键约束：
 

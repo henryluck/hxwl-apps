@@ -157,7 +157,11 @@ public struct NavMapView: UIViewRepresentable {
         map.delegate = context.coordinator
         map.showsCompass = false
         map.showsScale = false
-        map.showsUserLocation = showsUserLocation
+        // 【2026-12-29 用户反馈】定位权限 notDetermined 时绝不能开 showsUserLocation：
+        // MKMapView 会自己触发系统定位弹窗——首页地图在引导期间被透明预热（ShellRootView
+        // preloadedTabs），弹窗就会在引导页上冒出来。改为「已授权才开」，授权后的开启
+        // 由 updateUIView 随 showsUserLocation 参数驱动（NavigateHomeView 传入）。
+        map.showsUserLocation = showsUserLocation && LocationService.isAuthorized
         map.isRotateEnabled = true
         map.isPitchEnabled = true
         map.pointOfInterestFilter = .excludingAll
@@ -175,7 +179,8 @@ public struct NavMapView: UIViewRepresentable {
             MapBranding.apply(to: map)
         }
         if map.showsUserLocation != showsUserLocation {
-            map.showsUserLocation = showsUserLocation
+            // 未授权时保持关闭（原因见 makeUIView），已授权后由调用方按权限状态传入 true
+            map.showsUserLocation = showsUserLocation && LocationService.isAuthorized
         }
     }
 

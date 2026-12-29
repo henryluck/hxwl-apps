@@ -17,7 +17,9 @@ struct NavigateHomeView: View {
         ZStack(alignment: .top) {
             NavMapView(controller: model.mapController,
                        satellite: model.satellite,
-                       showsUserLocation: true)
+                       // 已授权才显示用户位置：未授权时开 showsUserLocation 会让 MKMapView
+                       // 自己弹系统定位窗（引导期间地图预热时就会冒出来）
+                       showsUserLocation: model.location.authState.isUsable)
                 .ignoresSafeArea()
 
             // 顶部提亮：卫星底图上仍保证深绿标题/白胶囊可读（原型 h1 白色 text-shadow）
@@ -63,6 +65,9 @@ struct NavigateHomeView: View {
             // 【Bug 行43·行51】首页地图不承载规划线：规划/导航残留的 overlay 一律清掉
             // （此前导航结束切 tab 回首页会看到上次导航线路）
             model.mapController.clearRoute()
+            // 【2026-12-29】定位授权窗在首页真正可见时才弹（权限流程已走完才会真的弹）。
+            // 引导期间首页只是透明预热，locationPermissionAllowed 尚未置位，这里不会触发。
+            model.requestLocationPermissionIfNeeded()
         }
     }
 

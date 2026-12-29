@@ -91,6 +91,14 @@ public final class NavAppModel: ObservableObject {
     }
     @Published public var showProfile = false
 
+    // 定位权限时机
+    /// 宿主权限流程（ATT → 通知）已走完、订阅链路已结束 → 允许向用户索要定位授权。
+    /// 由 NavRootView 收 `.permissionFlowDidFinish` 置位；真正的请求在首页可见时执行
+    ///（见 requestLocationPermissionIfNeeded），避免弹窗压在引导页末尾上。
+    @Published public internal(set) var locationPermissionAllowed = false
+    /// 本会话是否已主动弹过定位授权窗（防重复触发）
+    private var didRequestLocationPermission = false
+
     // 地图
     @Published public var satellite = true
     @Published public var locating = false
@@ -212,6 +220,16 @@ public final class NavAppModel: ObservableObject {
 
     public var devicePlace: Place? {
         location.snapshot?.place
+    }
+
+    /// 首页可见时请求定位授权（只在 allowed 标记已置位且权限未决时弹一次）。
+    /// 已授权/已拒绝时 LocationService.requestAuthorization 内部短路，不弹系统窗。
+    public func requestLocationPermissionIfNeeded() {
+        guard locationPermissionAllowed, !didRequestLocationPermission else { return }
+        location.refreshAuthState()
+        guard location.authState == .notDetermined else { return }
+        didRequestLocationPermission = true
+        location.requestAuthorization()
     }
 
     public var locationChip: (text: String, ok: Bool) {

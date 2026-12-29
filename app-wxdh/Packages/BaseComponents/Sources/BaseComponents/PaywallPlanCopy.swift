@@ -42,6 +42,25 @@ public enum PaywallPlanCopyResolver {
         String(format: "%g", value)
     }
 
+    /// StoreKit 价格串 → 展示串：去货币符号、去尾零（"¥58.00"→"58"、"¥5.80"→"5.8"）。
+    /// 订阅页价格大字 / 卡标题 / 续费副标题统一走这里，避免页面出现「¥58.00」。
+    public static func priceDigits(_ raw: String?) -> String? {
+        guard let raw, !isZeroPrice(raw) else { return nil }
+        var amount = raw.replacingOccurrences(of: "¥", with: "")
+            .replacingOccurrences(of: "￥", with: "")
+            .trimmingCharacters(in: .whitespaces)
+        if amount.contains(".") {
+            while amount.hasSuffix("0") { amount.removeLast() }
+            if amount.hasSuffix(".") { amount.removeLast() }
+        }
+        return amount.isEmpty ? nil : amount
+    }
+
+    /// 价格展示串加货币符号（已带符号的原样返回）
+    public static func withYuan(_ digits: String) -> String {
+        digits.hasPrefix("¥") || digits.hasPrefix("￥") ? digits : "¥\(digits)"
+    }
+
     /// StoreKit 零价/无效价判定。
     /// 免费试用商品的 introductoryOffer 会给出 "¥0.00"，商品未就绪或非中国店面也可能给出
     /// 外币串/空串；这些价格若直接进「首周 X」文案就会显示「首周 0.00」。
@@ -71,8 +90,9 @@ public enum PaywallPlanCopyResolver {
                                fallbackIntro: String,
                                fallbackRenew: String) -> PaywallPlanCopy {
         // 零价（免费试用 intro ¥0.00 / 商品未就绪 / 外币串）一律不当作可用价
-        let skIntro = isZeroPrice(storeKitIntro) ? nil : storeKitIntro
-        let skRenew = isZeroPrice(storeKitRenew) ? nil : storeKitRenew
+        // 【2026-12-29】可用价同时去尾零（StoreKit「¥58.00」→「¥58」），页面不出现 .00
+        let skIntro = isZeroPrice(storeKitIntro) ? nil : storeKitIntro.flatMap(priceDigits).map(withYuan)
+        let skRenew = isZeroPrice(storeKitRenew) ? nil : storeKitRenew.flatMap(priceDigits).map(withYuan)
 
         // 无资格（曾订阅）：客户端硬口径，统一「周会员」形态，不吃服务端 cardTitle/cardDesc
         guard eligible else {
@@ -97,12 +117,17 @@ public enum PaywallPlanCopyResolver {
         let trialDays = plan?.trialDays ?? 0
 
         // 一级：服务端 copy 逐字段兜底（tag 特殊：服务端 copy 在场时空 tag = 明确不显示）
+        // 【2026-12-29 用户反馈】卡标题不再透传服务端 cardTitle：角标已写「新人优惠」，
+        // 标题再写「新人优惠首周」即重复，统一用内置「首周优惠」（服务端文案只管
+        // 副标题与价格行）。价格大字统一走 priceDigits 规整（去 ¥58.00 的尾零）。
         if let s = serverCopy {
-            let title = s.card_title?.isEmpty == false ? s.card_title! : defaultTitle(isTrial: isTrial, trialDays: trialDays, intro: introText)
             let subtitle = s.card_desc?.isEmpty == false ? s.card_desc! : defaultSubtitle(renewText: renewText)
             let price = s.launch_price_line?.isEmpty == false ? s.launch_price_line! : defaultPrice(isTrial: isTrial, trialDays: trialDays, intro: introText, renewText: renewText)
             let tag: String? = s.tag?.isEmpty == false ? s.tag! : nil   // 空 tag = 明确不显示
-            return PaywallPlanCopy(title: title, subtitle: subtitle, price: price, tag: tag)
+            return PaywallPlanCopy(title: defaultTitle(isTrial: isTrial, trialDays: trialDays, intro: introText),
+                                   subtitle: subtitle,
+                                   price: normalizedPrice(price, isTrial: isTrial),
+                                   tag: tag)
         }
 
         // 二级：内置模板插值
@@ -113,6 +138,19 @@ public enum PaywallPlanCopyResolver {
     }
 
     // MARK: - 内置模板
+
+    /// 价格大字规整：非试用套餐若串里含「¥数字」，统一成「¥<去尾零数字>」。
+    /// 服务端 launchPriceLine 形如「新人优惠首周¥5.8，之后¥58/周」——价格大字位置只应
+    /// 显示金额，取首期金额去尾零加货币符号（「¥5.8」）。
+    static func normalizedPrice(_ raw: String, isTrial: Bool) -> String {
+        guard !isTrial else { return raw }
+        // 取首个「¥/￥ + 数字」段作为首期价
+        if let r = raw.range(of: "[¥￥]?[0-9]+(\\.[0-9]+)?", options: .regularExpression) {
+            let digits = priceDigits(String(raw[r]))
+            if let digits { return withYuan(digits) }
+        }
+        return raw
+    }
 
     /// 【R-075-04】对齐 v0.34 确认图：周卡标题「首周优惠」（试用套餐仍为「新人0元试用」）
     static func defaultTitle(isTrial: Bool, trialDays: Int, intro: String) -> String {
