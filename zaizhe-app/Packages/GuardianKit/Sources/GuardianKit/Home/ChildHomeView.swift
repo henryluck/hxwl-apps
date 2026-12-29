@@ -28,6 +28,11 @@ public struct ChildHomeView: View {
     @State private var pollTimer: AnyCancellable?
     /// 已见过的待响应 SOS id（前台轮询兜底弹警示层用；测试反馈 12.23 row=16）
     @State private var seenPendingSosIds: Set<Int>?
+    /// 测试反馈（12.29 截图）：地图卡地址行被下半「快速联系」卡压住——上半区固定高 `half`，
+    /// 而 `mapHeight` 的 chrome 是手算估算（header 76），实测 header ≈ 88（家庭名行 44 + chips 32
+    /// + 间距 4 + 上下 padding 8），再加半区顶部 4 与 header↔卡间距 12 都没算进去，卡片底部
+    /// 溢出中线约 28pt 被下半 ScrollView 盖住。改为实测 header 高度，地图精确填满剩余空间。
+    @State private var headerHeight: CGFloat = 0
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
                 mapViews: any MapViews, router: AppRouter,
@@ -67,6 +72,7 @@ public struct ChildHomeView: View {
                 // —— 上半：地图区（占 1/2）——
                 VStack(spacing: 12) {
                     header
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
                     if let member = selected {
                         if isGuardianSelected {
                             LockBlockView(lock: .childLocation, status: status, role: .child,
@@ -108,10 +114,10 @@ public struct ChildHomeView: View {
                         }
                     }
                     .padding(.horizontal, GuardianTheme.hMargin)
-                    // 测试反馈（12.28 表 row=35 第 1 条）：「快速联系家人」太靠上——上半地图卡
-                    // 与下半快捷卡之间只有 12pt（与卡片内部行距相同），视觉上两张卡贴在一起。
-                    // 上半区固定高、地图撑满底边，分隔只能由下半区顶部留白承担：12 → 22。
-                    .padding(.top, 22)
+                    // 测试反馈（12.28 row=35 / 12.29 截图）：此前地图卡底部溢出中线被此处盖住，
+                    // 误以为是间距问题加了 22；根因修在 mapHeight（实测 header 高度）后，
+                    // 上半卡底边贴中线，此处留 16 作两卡分隔即可。
+                    .padding(.top, 16)
                     .padding(.bottom, 20)
                 }
                 // 简报裁定「刷新失败展示失败态文案并允许重试」：重试走下拉刷新（失败态文案见 feedSection）
@@ -292,9 +298,11 @@ public struct ChildHomeView: View {
     /// 地图区可用高度（row=32）：上半区高度减去头栏与成员 chips 的固定占高，再减去
     /// 卡片内边距与地址行，剩余全给地图——地图撑满上半区，不再被挤成 150pt 一条。
     private func mapHeight(in halfHeight: CGFloat) -> CGFloat {
-        // 头栏（两行：家庭名 + chips）≈ 76；卡片内边距 14×2 + 地址行 30 + 间距 10
-        let chrome: CGFloat = 76 + 14 * 2 + 30 + 10
-        return max(120, halfHeight - chrome)
+        // 上半区：顶部 4 + header（实测；未测到前按 88 兜底）+ header↔卡间距 12
+        // 卡内：内边距 14×2 + 地图↔地址行间距 10 + 地址行 30（「查看轨迹」按钮 minHeight）
+        let outerChrome: CGFloat = 4 + (headerHeight > 0 ? headerHeight : 88) + 12
+        let cardChrome: CGFloat = 14 * 2 + 10 + 30
+        return max(120, halfHeight - outerChrome - cardChrome)
     }
 
     private func locationCard(_ member: Member, mapHeight: CGFloat) -> some View {
