@@ -114,6 +114,9 @@ targets:
         NSMotionUsageDescription: "用于识别你是在行走还是静止，让家人看到的今日轨迹更准确。详见隐私政策。"
         # ATT 文案（巨量/广点通归因 SDK 采 IDFA 需授权后 enableIdfa）
         NSUserTrackingUsageDescription: "为了向你提供更合适的内容与服务，是否允许使用广告标识符？拒绝不影响正常使用"
+        # 出口合规：仅使用 HTTPS / 系统加密（CryptoKit、Keychain），属豁免范围。
+        # 缺此键 ASC 会在版本页追问「出口合规信息」，提审被挡（ITMS-90xxx Invalid Binary 族）
+        ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [location, remote-notification]
         NSAppTransportSecurity:
           # 数盟 SDK 要求放开 ATS（文档 8.3）；不得再加 NSAllowsLocalNetworking——
@@ -161,7 +164,7 @@ targets:
         # ⚠️ 版本号真相源：本文件 MARKETING_VERSION/CURRENT_PROJECT_VERSION 与 spec.json
         #    identity.version/build 两处同步（CURRENT_PROJECT_VERSION 必须字符串）。
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "12"
+        CURRENT_PROJECT_VERSION: "13"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 真实签名团队 ID 上线前由用户填入此处（占位留空）；本地构建用
         # CODE_SIGNING_ALLOWED=NO（scripts/build.sh 已带），模拟器不签名可编译。

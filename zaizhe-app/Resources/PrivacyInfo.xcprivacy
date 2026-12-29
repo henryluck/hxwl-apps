@@ -2,9 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- 审计结论（收尾 Task 44）：第一方只触 UserDefaults（CA92.1）；文件时间戳/系统
-	     启动时间/磁盘空间均未使用，不申报。高德为静态库并入主二进制——其内部 API 使用
-	     按 ASC 上传反馈为准（见 docs/launch-checklist.md「隐私清单」节）。 -->
+	<!-- 审计结论（收尾 Task 44）：第一方只触 UserDefaults（CA92.1）。高德为静态库并入主
+	     二进制——12-28 build 12 提审被驳回「二进制文件无效」，二进制内扫出 stat/fstat/
+	     systemUptime 三类 Required Reason API（来自高德 SDK），此前未申报。以下按 Apple
+	     推荐的「App 自身容器内文件」+「测量耗时」口径补齐；如 ASC 邮件给出 ITMS-91053
+	     并点名其他类别，在此继续追加。 -->
 	<!-- App 使用 IDFA 做广告归因（ATT），属 Apple 定义的 Tracking -->
 	<key>NSPrivacyTracking</key>
 	<true/>
@@ -82,10 +84,30 @@
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
-				<!-- CA92.1：仅访问 App 自身容器内的 UserDefaults 数据 -->
-				<string>CA92.1</string>
-			</array>
-		</dict>
+			<!-- CA92.1：仅访问 App 自身容器内的 UserDefaults 数据 -->
+			<string>CA92.1</string>
+		</array>
+	</dict>
+	<dict>
+		<key>NSPrivacyAccessedAPIType</key>
+		<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+		<key>NSPrivacyAccessedAPITypeReasons</key>
+		<array>
+			<!-- C617.1：仅访问 App 自身容器内文件的修改/创建时间戳（SQLite/高德 SDK 内部
+			     使用 stat/fstat/lstat，范围都在沙盒内） -->
+			<string>C617.1</string>
+		</array>
+	</dict>
+	<dict>
+		<key>NSPrivacyAccessedAPIType</key>
+		<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+		<key>NSPrivacyAccessedAPITypeReasons</key>
+		<array>
+			<!-- 35F9.1：仅用于测量 App 内事件之间的耗时（ProcessInfo.systemUptime /
+			     mach_continuous_time 做计时基准，不用于设备指纹） -->
+			<string>35F9.1</string>
+		</array>
+	</dict>
 	</array>
 </dict>
 </plist>
