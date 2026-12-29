@@ -316,6 +316,15 @@ public struct OnboardingFlow: View {
             }
         }
         .background(theme.colors.bgPage.ignoresSafeArea())
+        #if DEBUG
+        // 联调：ONBOARDING_DEBUG_AUTO_FINISH=1 落到订阅页 2s 后自动关闭（模拟用户点「下一步」走完引导）
+        .task {
+            if ProcessInfo.processInfo.environment["ONBOARDING_DEBUG_AUTO_FINISH"] == "1", isPaywallPage {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                onFinish()
+            }
+        }
+        #endif
     }
 
     private func pageView(_ image: String) -> some View {

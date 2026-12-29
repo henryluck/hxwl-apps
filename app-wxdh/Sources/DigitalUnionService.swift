@@ -104,9 +104,13 @@ public final class DigitalUnionService {
 
     // MARK: - CDID（digitalUnionId）
 
-    /// 取 CDID：先读缓存，未命中异步取号（有界超时）
+    /// 取 CDID：先读缓存，未命中异步取号（有界超时）。
+    /// 【2026-12-29 真机定位弹窗根因之一】隐私同意前（prepareIfNeeded 未跑）直接返回 nil：
+    /// `DUEntry.sharedInstance()` + `getQueryID` 会隐式初始化 SDK 并采集设备信息（含定位），
+    /// 引导页期间的中台 `reportDigitalUnion` 不得把它拉起来。同意后预热写入缓存，这里即命中。
     public func cdid() async -> String? {
         if let cachedCdid, !cachedCdid.isEmpty { return cachedCdid }
+        guard prepared else { return nil }
         #if canImport(du)
         guard let entry = DUEntry.sharedInstance() else { return nil }
         let value: String? = await withCheckedContinuation { cont in
@@ -139,6 +143,7 @@ public final class DigitalUnionService {
 
     public func idfa() async -> String? {
         if let cachedIdfa, !cachedIdfa.isEmpty { return cachedIdfa }
+        guard prepared else { return nil }   // 同 cdid()：同意前不隐式初始化 SDK
         #if canImport(du)
         guard let entry = DUEntry.sharedInstance() else { return nil }
         let value: String? = await withCheckedContinuation { cont in
@@ -167,6 +172,7 @@ public final class DigitalUnionService {
 
     public func deviceLabel() async -> String? {
         if let cachedLabel, !cachedLabel.isEmpty { return cachedLabel }
+        guard prepared else { return nil }   // 同 cdid()：同意前不隐式初始化 SDK
         #if canImport(du)
         guard let entry = DUEntry.sharedInstance() else { return nil }
         // 文档 §8.3 示例用 DU_LABEL_UNIVERSAL（=1）

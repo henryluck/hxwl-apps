@@ -32,8 +32,12 @@ public final class BDASignalService {
     }
 
     /// 隐私协议同意后调用（老用户主界面出现 / 新用户走完引导）：允许数据上报。
+    /// 新用户冷启时 FactoryApp.init 跳过了 initialize（引导页期间不得初始化 SDK），
+    /// 这里先补 initialize 再放行上传，保证「同意 → init → startSending」一次到位。
     public func startSendingIfNeeded() {
-        guard initialized, !sendingStarted, BDASignalAdapter.isAvailable else { return }
+        guard !sendingStarted, BDASignalAdapter.isAvailable else { return }
+        if !initialized { initialize() }
+        guard initialized else { return }
         sendingStarted = true
         BDASignalAdapter.startSendingEvents()
         Log.info("[BDASignal] 隐私已同意，数据上报已放行")
@@ -64,5 +68,13 @@ public final class BDASignalService {
     }
 
     /// 归因请求可注入的 clickid（巨量采集到时带上）。
-    public var clickID: String? { BDASignalAdapter.isAvailable ? BDASignalAdapter.clickID : nil }
+    /// 读取巨量 clickid（中台归因注入用）。
+    /// 【2026-12-29 真机定位弹窗根因】SDK 的 `getClickId()` 内部会走 `+[BDASignalManager sharedInstance]`
+    /// **隐式初始化**（建 WKWebView + 采集设备信息，含触发系统定位弹窗）。引导页期间 SDK 尚未
+    /// initialize，这里直接返回 nil，绝不在隐私同意前把它拉起来；归因请求缺 clickid 可接受
+    ///（无 deeplink 时本来就为空）。SDK 初始化后 `clickID` 才透传。
+    public var clickID: String? {
+        guard BDASignalAdapter.isAvailable, initialized else { return nil }
+        return BDASignalAdapter.clickID
+    }
 }

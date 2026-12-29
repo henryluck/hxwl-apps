@@ -15,13 +15,16 @@ struct ShellRootView: View {
     private let gdtConversion: GDTConversionService
     /// 巨量引擎归因服务（文档 361-645）：隐私同意后放行上报、ATT 后开 IDFA、Deeplink 采集
     private let bdaSignal: BDASignalService
+    /// 数盟：隐私同意后预热（新用户引导完成时补调，与 bda 同一时机）
+    private let digitalUnion: DigitalUnionService
 
     init(spec: AppSpec, capabilities: CapabilitySet, gdtConversion: GDTConversionService,
-         bdaSignal: BDASignalService) {
+         bdaSignal: BDASignalService, digitalUnion: DigitalUnionService) {
         self.spec = spec
         self.capabilities = capabilities
         self.gdtConversion = gdtConversion
         self.bdaSignal = bdaSignal
+        self.digitalUnion = digitalUnion
     }
 
     @AppStorage("hasSeenWelcomePaywall") private var seenPaywall = false
@@ -162,6 +165,8 @@ struct ShellRootView: View {
             if !needsOnboarding { gdtConversion.startIfNeeded() }
             // 巨量引擎：老用户已同意隐私 → 放行采集数据上报
             if !needsOnboarding { bdaSignal.startSendingIfNeeded() }
+            // 数盟：老用户已同意隐私 → 预热取号（新用户在引导完成时补）
+            if !needsOnboarding { digitalUnion.prepareIfNeeded() }
             // 百度 SDK（AR 导航）：老用户/无引导配置的冷启补位——FactoryApp.init 已按
             // hasFinishedOnboarding 判过一次，这里幂等兜底（无引导页配置但标志为 false 时，
             // 主界面仍会出现 AR Tab，SDK 必须就绪，否则建图即崩）
@@ -261,6 +266,8 @@ struct ShellRootView: View {
             if done { gdtConversion.startIfNeeded() }
             // 巨量引擎：新用户走完引导（隐私同意完成）→ 放行采集数据上报
             if done { bdaSignal.startSendingIfNeeded() }
+            // 数盟：新用户走完引导（隐私同意完成）→ 预热取号
+            if done { digitalUnion.prepareIfNeeded() }
             // 【崩溃修复 2026-12-04】百度 SDK 必须**当场**补启：冷启时 hasFinishedOnboarding
             // 还是 false，FactoryApp.init 的隐私门控没放行；不在这里补，用户切到 AR Tab 时
             // BMKMapView 会在未初始化的引擎上创建 → SwiftUI 挂载该 platform view 时
@@ -447,6 +454,10 @@ struct ShellRootView: View {
     /// 或时序上抢在订阅页前弹（观感即"没拉起"）。改用链路状态判断：
     /// didTriggerPaywall=true 表示订阅墙已在本轮启动弹出，必须等订阅链路走完（seenPaywall）。
     private func tryTriggerPermissionFlow() {
+        // 【2026-12-29 真机复现根因】引导页还在显示时绝不跑权限流程（ATT/通知/定位都不得
+        // 压在引导页或引导末页的订阅页上）。此前只门控订阅链路，splash 结束通知一到就跑，
+        // 引导期间定位弹窗直接叠在订阅页上。引导完成后 onChange(finishedOnboarding) 会再调。
+        if needsOnboarding { return }
         // 本轮启动已拉起订阅墙但链路未走完（订阅页/挽留页还在）→ 等后续关闭回调再触发
         if didTriggerPaywall && !seenPaywall { return }
         // 挽留页正在展示 → 等

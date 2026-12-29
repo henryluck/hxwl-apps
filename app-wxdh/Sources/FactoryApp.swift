@@ -79,15 +79,22 @@ struct FactoryApp: App {
         // 广点通转化服务：先建共享实例（ShellRootView 同意后初始化 + 归因/购买注入）
         let gdtConversion = GDTConversionService()
         self.gdtConversion = gdtConversion
-        // 巨量引擎：启动即初始化（延时上报，隐私同意后由 ShellRootView 放行）
+        // 巨量引擎：**隐私同意后**才初始化（延时上报，同意后由 ShellRootView 放行上传）。
+        // 【2026-12-29 真机复现】此前在 App init 无条件 initialize —— 新用户引导页期间 SDK 已在跑，
+        // 其内部会创建 CLLocationManager 并触发系统定位弹窗（压在引导页上）。老用户（已同意）
+        // 冷启直接 init；新用户由 ShellRootView 引导完成时补调 startIfNeeded。
         let bdaSignal = BDASignalService()
         self.bdaSignal = bdaSignal
-        bdaSignal.initialize()
-        // 数盟：隐私同意后预热（bootstrapZhongtai 的数盟上报前调）
+        if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
+            bdaSignal.initialize()
+        }
+        // 数盟：**隐私同意后**预热（bootstrapZhongtai 的数盟上报前调）。同理不在引导页期间采集。
         let digitalUnion = DigitalUnionService()
         self.digitalUnion = digitalUnion
-        // 预热即取号（异步；结果缓存供 device/union 与归因用）
-        digitalUnion.prepareIfNeeded()
+        if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
+            // 预热即取号（异步；结果缓存供 device/union 与归因用）
+            digitalUnion.prepareIfNeeded()
+        }
         // 高德 iOS SDK：地图/搜索/导航统一用高德，Key 从 spec.integrations.amap 注入。
         // 必须在任何 SDK 接口调用前设置（路径规划、POI 检索都校验 Key）。
         if let amapKey = spec.integrations?.amap?.key, !amapKey.isEmpty {
@@ -427,7 +434,7 @@ struct FactoryApp: App {
         WindowGroup {
             ZStack {
                 ShellRootView(spec: spec, capabilities: capabilities, gdtConversion: gdtConversion,
-                              bdaSignal: bdaSignal)
+                              bdaSignal: bdaSignal, digitalUnion: digitalUnion)
                     .environmentObject(pay)
                     .environment(\.paywallStrategy, strategyStore)
                     .environment(\.weeklyPlanDisplays, planDisplays)

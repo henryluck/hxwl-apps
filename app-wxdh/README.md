@@ -47,7 +47,8 @@ python3 factory.py build-source --source .
 
 关键约束：
 
-- **订阅页期间绝不弹权限**：权限弹窗与订阅墙同屏会打断转化链路。`ShellRootView.tryTriggerPermissionFlow()` 门控 `showPaywall || showRetention`，只有订阅链路彻底结束（订阅页关闭且无挽留页 / 挽留页关闭 / 引导末页订阅页关闭）才执行。
+- **订阅页期间绝不弹权限**：权限弹窗与订阅墙同屏会打断转化链路。`ShellRootView.tryTriggerPermissionFlow()` 门控 `needsOnboarding`（引导未走完不跑）+ `showPaywall || showRetention`，只有引导完成且订阅链路彻底结束（订阅页关闭且无挽留页 / 挽留页关闭 / 引导末页订阅页关闭）才执行。
+- **三方 SDK 一律隐私同意后初始化**：巨量 `BDASignalService.initialize()`、数盟 `DigitalUnionService.prepareIfNeeded()` 在 `FactoryApp.init` 只对老用户（`hasFinishedOnboarding`）调，新用户由 `ShellRootView` 引导完成时补。巨量 SDK 的 `getClickId()` / 数盟 `DUEntry.sharedInstance()` + `getQueryID` 都会**隐式初始化 SDK**（巨量内部建 WKWebView 采集设备指纹），所以 `clickID` / `cdid()` / `idfa()` / `deviceLabel()` 全部按 `initialized` / `prepared` 门控，同意前返回 nil，不让中台归因请求把 SDK 拉起来。
 - **只弹一次**：`PermissionFlowController` 用 UserDefaults 标记 `hasCompleted`，后续冷启动静默跳过（已拒绝的用户不会被打扰；功能触发时 `LocationService` 仍会按需引导去设置页）。
 - **非 notDetermined 短路**：所有请求 API 内部先读当前状态，已授权/已拒绝直接返回，不重复弹窗。
 
@@ -85,7 +86,8 @@ python3 factory.py build-source --source .
 - ASC 后台需同时创建上述两个商品并随版本提交，否则沙盒下点购买会提示「商品信息未加载」
 
 调试入口：启动环境变量 `SIMCTL_CHILD_NAV_DEBUG_SCREEN=<home|nearby|plan|navigating|compass|altitude|weather>`、`SIMCTL_CHILD_NAV_DEBUG_NEARBY_CATEGORY=<charger|fishingSpot|tackleShop|hospital|gym|park>`（nearby 落点分类，验证分类条自动滚动用 gym/park）、`SIMCTL_CHILD_NAV_DEBUG_UNLOCK=1`、`SIMCTL_CHILD_COMPASS_DEBUG_HELP=1`（罗盘使用说明弹窗直接展开，截图用）、`SIMCTL_CHILD_PAY_DEBUG_NO_WALL=1`（抑制冷启动订阅墙，功能页截图用）（仅 DEBUG 生效）。
-订阅页调试：`SIMCTL_CHILD_PAY_DEBUG_OPEN=1` 直接拉起订阅页；`SIMCTL_CHILD_PAY_DEBUG_VARIANT=startup|unlock` 指定变体（默认 unlock）；`SIMCTL_CHILD_PAY_DEBUG_ELIGIBILITY=available|unavailable|unknown` 固定首期资格（四场景截图用）；`SIMCTL_CHILD_ONBOARDING_DEBUG_PAGE=3` 直接落到引导第 4 页；`SIMCTL_CHILD_ONBOARDING_DEBUG_DONE=1` 模拟引导已完成的老用户（验证冷启动订阅墙）。
+订阅页调试：`SIMCTL_CHILD_PAY_DEBUG_OPEN=1` 直接拉起订阅页；`SIMCTL_CHILD_PAY_DEBUG_VARIANT=startup|unlock` 指定变体（默认 unlock）；`SIMCTL_CHILD_PAY_DEBUG_ELIGIBILITY=available|unavailable|unknown` 固定首期资格（四场景截图用）；`SIMCTL_CHILD_ONBOARDING_DEBUG_PAGE=3` 直接落到引导第 4 页；`SIMCTL_CHILD_ONBOARDING_DEBUG_AUTO_FINISH=1` 落到订阅页 2s 后自动走完引导（验证首页定位弹窗时序用，配合 `PAGE=3`）；`SIMCTL_CHILD_ONBOARDING_DEBUG_DONE=1` 模拟引导已完成的老用户（验证冷启动订阅墙）。
+**权限弹窗排查注意**：系统权限弹窗属于 SpringBoard，`simctl terminate`/`uninstall` 都不会关掉它，会一直悬在桌面/下一次启动的 App 上——**截图里看到弹窗先重启模拟器（`simctl shutdown` + `boot`）再复测**，否则会像 2026-12-29 那样被残留弹窗误导、二分排除全部失真。定位授权唯一调用点是 `LocationService.requestAuthorization()`，排查「谁弹的」可在那里打 `Thread.callStackSymbols`；App 代码没打日志却弹了，才是 SDK 干的。
 冷启动订阅墙：未订阅用户每次冷启动，开机图/视频播完、功能页面显示时自动拉起订阅页（解锁场景）；引导流程显示中不弹（引导末尾自带订阅页）；开机序列结束通知 `.splashSequenceDidFinish` 由 FactoryApp 发出、ShellRootView 监听（权益查询与开机序列双就绪门控）。
 
 ## 本地 StoreKit 商品配置（模拟器免沙盒账号）
