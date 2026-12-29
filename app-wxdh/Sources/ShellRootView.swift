@@ -118,7 +118,8 @@ struct ShellRootView: View {
             // 联调/截图：PAY_DEBUG_OPEN=1 直接拉起订阅页（绕过 isPro/引导态），仅 DEBUG 生效
             // PAY_DEBUG_VARIANT=startup 可切到启动场景（场景 01/03，默认解锁场景 02/04）
             // PAY_DEBUG_ELIGIBILITY=available|unavailable|unknown 可固定首期资格
-            if ProcessInfo.processInfo.environment["PAY_DEBUG_OPEN"] == "1" {
+            if ProcessInfo.processInfo.environment["PAY_DEBUG_OPEN"] == "1"
+                || UserDefaults.standard.bool(forKey: "debug.paywallOpen") {
                 if ProcessInfo.processInfo.environment["PAY_DEBUG_VARIANT"] == "startup" {
                     paywallVariant = .startup
                 }

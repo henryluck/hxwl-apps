@@ -831,8 +831,10 @@ public struct PaywallView: View {
     /// 首期资格（DEBUG 可用 PAY_DEBUG_ELIGIBILITY=available|unavailable|unknown 固定，便于四场景截图）
     private var eligibility: IntroOfferState {
         #if DEBUG
-        if let raw = ProcessInfo.processInfo.environment["PAY_DEBUG_ELIGIBILITY"],
-           let forced = IntroOfferState(rawValue: raw) {
+        // UserDefaults(debug.payEligibility=...) 兜底——沙盒 shell 下 SIMCTL_CHILD_* env 注入不稳定
+        let raw = ProcessInfo.processInfo.environment["PAY_DEBUG_ELIGIBILITY"]
+            ?? UserDefaults.standard.string(forKey: "debug.payEligibility")
+        if let raw, let forced = IntroOfferState(rawValue: raw) {
             return forced
         }
         #endif
@@ -1009,17 +1011,14 @@ public struct PaywallView: View {
 
     private func planPriceUnit(_ target: PaywallPlan) -> String? {
         guard target == .weekly else { return nil }
-        // 【Bug 行3】有首期价时加 "/周" 单位（此前 nil 导致单位缺失）
-        if config.strategy == "free_trial" { return nil }
-        // 【Bug 行29】首周优惠价是一次性买断首周，不按周计费——单位 "/周" 去掉，
-        // 只显示「￥5.8」；无资格口径（周会员 ¥58/周）保留 /周
-        if introAvailable { return nil }
-        return "/周"
+        // 【2026-12-29 用户反馈】周卡价格大字一律不带单位：首周优惠价「¥5.8」与无资格口径
+        //「¥58」都只显示金额（计费周期已由副标题「每周自动续费，可随时取消」说明）。
+        return nil
     }
 
     // MARK: - 单元测试快照口径备注：
     // weeklyCopy.price（分流路径）由 PaywallPlanCopyResolver.defaultPrice 产出「￥X」格式，
-    // 无资格口径「周会员 / ¥58/周」不变；启动行 startupPriceLine 用独立模板不走此函数。
+    // 无资格口径「周会员 / ¥58」不带单位；启动行 startupPriceLine 用独立模板不走此函数。
 
     /// "¥188.00" → "188"；"¥5.80" → "5.8"；"¥58" → "58"
     private static func amountDigits(_ raw: String) -> String {
