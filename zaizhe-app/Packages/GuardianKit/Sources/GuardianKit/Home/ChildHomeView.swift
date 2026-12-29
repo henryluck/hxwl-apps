@@ -108,7 +108,10 @@ public struct ChildHomeView: View {
                         }
                     }
                     .padding(.horizontal, GuardianTheme.hMargin)
-                    .padding(.top, 12)
+                    // 测试反馈（12.28 表 row=35 第 1 条）：「快速联系家人」太靠上——上半地图卡
+                    // 与下半快捷卡之间只有 12pt（与卡片内部行距相同），视觉上两张卡贴在一起。
+                    // 上半区固定高、地图撑满底边，分隔只能由下半区顶部留白承担：12 → 22。
+                    .padding(.top, 22)
                     .padding(.bottom, 20)
                 }
                 // 简报裁定「刷新失败展示失败态文案并允许重试」：重试走下拉刷新（失败态文案见 feedSection）
@@ -587,10 +590,13 @@ public struct ChildHomeView: View {
                         .font(.system(size: 14))
                         .foregroundColor(GuardianTheme.textPrimary)
                     if let state = item.state, !state.isEmpty {
+                        // 12.28 表 row=37：「待你回复」用紫链接色（与动态页同口径）
                         Text(state)
                             .font(.system(size: 12.5))
                             .foregroundColor(item.kind == FeedItemKind.sos.rawValue
-                                             ? Color(hex: "C23838") : GuardianTheme.textSecondary)   // 原型色，无对应令牌
+                                             ? Color(hex: "C23838")
+                                             : (state == "待你回复" ? GuardianTheme.textPurple
+                                                                   : GuardianTheme.textSecondary))   // 原型色，无对应令牌
                     }
                     // 待响应 SOS 行的第三行操作链接「处理求助」（原型 eventRows 行模板
                     // child.html:731–733 的 'more' 紫色文字链接；审核稿 19 A-2），点开求助详情

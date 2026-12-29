@@ -179,8 +179,24 @@ struct AMapMapView: UIViewRepresentable {
                     // 若 SwiftUI 把新坐标回灌进 config 再触发单钉重建，高德会把新建标注放回
                     // 复用视图的旧 frame——表现为「钉子跳回原处 / 与手指落点错开」，与
                     // centerOffset 无关（前几轮只改 centerOffset 故始终修不好）。
-                    // 围栏钉坐标已由 SDK 就地维护：外部只可能改拖拽开关，坐标差异直接跳过。
+                    // 测试反馈（12.28 表 row=28 三次根因）：上一轮把围栏钉的坐标差异**一律**跳过，
+                    // 却漏了「点按地图 / 搜索结果选点」这条外部改坐标路径——它不经 SDK 拖拽，
+                    // annotation 坐标仍是旧的，跳过后钉子留在原地、只有圆跟着走（真机录屏：
+                    // 点地图后圆已移到手指处，钉子仍停在左上角，下一帧才追上）。
+                    // 现按来源分流：
+                    //   · 拖动结束回灌：annotation 坐标已由 SDK 就地写 == spec 坐标 → 不动（上轮修复）
+                    //   · 外部改坐标（点按/搜索）：annotation 仍是旧坐标 ≠ spec → **就地**改坐标并
+                    //     同步视图 frame；不走 remove+re-add（同 runloop 内重建会被放回复用视图旧 frame）
                     if spec.pinStyle == .fence {
+                        if coordinateChanged {
+                            existing.setCoordinate(newCoordinate)
+                            if let unmanaged = view.perform(Selector(("viewForAnnotation:")),
+                                                            with: existing),
+                               let annotationView = unmanaged.takeUnretainedValue()
+                                   as? MAAnnotationView {
+                                annotationView.center = view.convert(newCoordinate, toPointTo: view)
+                            }
+                        }
                         if existing.specDraggable != spec.draggable {
                             existing.specDraggable = spec.draggable
                             if let unmanaged = view.perform(Selector(("viewForAnnotation:")),

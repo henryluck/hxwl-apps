@@ -149,19 +149,83 @@ struct PlaceholderAvatar: View {
 }
 
 /// 网络头像：加载中与失败时都显示 `placeholder`（默认头像），避免闪空白。
-/// 走系统 URLCache——同一 URL 二次展示（成员列表 ↔ 首页）直接命中磁盘缓存不再抖回默认。
-private struct RemoteAvatar<Placeholder: View>: View {
+///
+/// 测试反馈（12.28 表 row=35 第 2 条）：切换 Tab 时头像先闪一下默认头像再变成设置过的头像。
+/// 根因是 `AsyncImage` 每次视图重建都从 `.empty` 阶段开始——先渲染占位（系统头像/插画），
+/// 等 URLSession 从 URLCache 读回（哪怕命中磁盘缓存）后才切到真图，中间至少一帧可见占位。
+/// 修法：进程级 `AvatarImageCache` 内存缓存，命中时**构造期同步**直接出图、不经异步阶段；
+/// 未命中才走 URLSession 加载并在成功后写入缓存。同一进程内二次展示不再闪。
+struct RemoteAvatar<Placeholder: View>: View {
     let url: URL
     @ViewBuilder let placeholder: () -> Placeholder
+    /// 内存缓存命中图（internal：宿主测试断言「构造即命中」；private(set) 不影响视图）
+    @State internal var cached: UIImage?
+
+    init(url: URL, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+        self.url = url
+        self.placeholder = placeholder
+        // 构造期同步查缓存：首帧就直接出真图，不先画占位再切换（onAppear 查会晚一帧）
+        _cached = State(initialValue: AvatarImageCache.image(for: url))
+    }
+
+    @State private var loading = false
 
     var body: some View {
-        AsyncImage(url: url, transaction: .init(animation: .easeIn(duration: 0.15))) { phase in
-            switch phase {
-            case .success(let image):
-                image.resizable().scaledToFill()
-            default:
+        Group {
+            if let cached {
+                Image(uiImage: cached).resizable().scaledToFill()
+            } else {
                 placeholder()
+                    .onAppear { Task { await loadIfNeeded() } }
             }
         }
+    }
+
+    /// 未命中内存缓存：走共享 URLSession（底层仍是系统 URLCache，磁盘命中即回）拿 UIImage，
+    /// 写入内存缓存后 `cached` 置位触发重绘。用 URLSession 而非 AsyncImage——后者 success
+    /// 阶段只给 SwiftUI `Image`，取不到 `UIImage` 存不进缓存。
+    /// internal async：宿主测试直接 await（不依赖 onAppear 触发）。
+    @MainActor
+    func loadIfNeeded() async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        if let image = await AvatarImageCache.load(url) {
+            AvatarImageCache.store(image, for: url)
+            cached = image
+        }
+    }
+}
+
+/// 进程级头像内存缓存（头像 URL 带版本/文件名，内容不可变，不设过期；内存警告时整体清空）。
+enum AvatarImageCache {
+    private static let lock = NSLock()
+    private static var storage: [URL: UIImage] = [:]
+    /// 收到内存警告整体清空（头像很小、可随时从 URLCache/网络重新加载）
+    private static let warningObserver: NSObjectProtocol = NotificationCenter.default.addObserver(
+        forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+    ) { _ in removeAll() }
+    @inline(__always) private static func warmUp() { _ = warningObserver }
+
+    static func image(for url: URL) -> UIImage? {
+        warmUp()
+        lock.lock(); defer { lock.unlock() }
+        return storage[url]
+    }
+
+    static func store(_ image: UIImage, for url: URL) {
+        lock.lock(); defer { lock.unlock() }
+        storage[url] = image
+    }
+
+    static func removeAll() {
+        lock.lock(); defer { lock.unlock() }
+        storage.removeAll()
+    }
+
+    /// 可注入的加载器（测试替换；默认 URLSession + 系统请求缓存，磁盘命中即秒回）
+    @MainActor static var load: (URL) async -> UIImage? = { url in
+        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return UIImage(data: data)
     }
 }

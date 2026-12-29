@@ -148,6 +148,33 @@ final class FencePinAnchorHostTests: XCTestCase {
         XCTAssertEqual(survivor.coordinate.longitude, dragged.longitude, accuracy: 1e-9)
     }
 
+    /// **三次根因（2026-12-28 表 row=28）**：上轮对 `.fence` 一律跳过坐标差异，漏掉了
+    /// 「点按地图 / 搜索结果选点」这条**外部**改坐标路径——annotation 未经拖拽、坐标仍是旧的，
+    /// 跳过后钉子留在原地、只有圆跟着走。现按来源分流：annotation 坐标 ≠ spec 坐标即外部改点，
+    /// 必须**就地**改坐标（同一实例、不 remove+re-add）。
+    func testFenceAnnotationMovesInPlaceWhenCenterChangedExternally() throws {
+        try skipIfSDKUnavailable()
+        let annotation = MapAnnotation(spec: fenceSpec)
+        mapView.addAnnotation(annotation)
+
+        // 用户点按地图：PlaceEditView 把新中心回灌进 config，annotation 仍是旧坐标
+        let tapped = CLLocationCoordinate2D(latitude: 23.1350, longitude: 113.2680)
+        var config = AMapMapConfig()
+        config.annotations = [MapAnnotationSpec(id: "fence-center",
+                                               coordinate: MapCoordinate(latitude: tapped.latitude,
+                                                                         longitude: tapped.longitude),
+                                               title: "围栏中心", pinStyle: .fence, draggable: true)]
+        coordinator.apply(config, to: mapView)
+
+        let survivors = (mapView.annotations ?? []).compactMap { $0 as? MapAnnotation }
+        XCTAssertEqual(survivors.count, 1)
+        XCTAssertTrue(survivors.first === annotation, "外部改点也不得 remove+re-add（会回到旧 frame）")
+        let survivor: MapAnnotation = try XCTUnwrap(survivors.first)
+        XCTAssertEqual(survivor.coordinate.latitude, tapped.latitude, accuracy: 1e-9,
+                       "点按地图后围栏钉坐标必须就地更新——否则钉子留在原地、只有圆跟着走")
+        XCTAssertEqual(survivor.coordinate.longitude, tapped.longitude, accuracy: 1e-9)
+    }
+
     /// 对照组：非围栏钉（成员钉）坐标变化仍走 remove+re-add——外部更新成员位置时
     /// MAMapKit 没有「就地改坐标」通道（MAAnnotation.coordinate 只读、无 KVO）。
     func testMemberAnnotationStillRebuildsOnCoordinateChange() throws {

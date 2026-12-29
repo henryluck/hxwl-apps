@@ -280,8 +280,13 @@ public struct ActivityView: View {
 
     /// 每日报平安打卡条带（原型 week-strip / week-days：7 格；勾选日 = 浅紫实底胶囊 +
     /// 深紫勾、≥2 人实底紫 + 白勾、未勾选浅灰胶囊（.day-dot/.one/.two，审核稿 22 B-4））
+    ///
+    /// 测试反馈（12.28 表 row=37 第 1 条）：「每次进来应选中当天，即使当天没有数据」——
+    /// 原型只有打卡态没有「今天」选中态；按反馈给今天格加浅紫底 + 紫描边（无论有无记录），
+    /// 有记录时沿用打卡配色、只补描边；标签「今天」同色。
     private func strip(stats: StatsResult) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let todayKey = TimeText.dayKey(now)
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("每日报平安记录")
                     .font(.system(size: 14, weight: .medium))
@@ -293,24 +298,32 @@ public struct ActivityView: View {
             }
             HStack(spacing: 5) {
                 ForEach(stats.daily, id: \.date) { day in
+                    let isToday = day.date == todayKey
                     VStack(spacing: 3) {
                         Text(day.peaceCount > 0 ? "✓" : "—")
                             .font(.system(size: 12))
-                            .foregroundColor(day.peaceCount == 0 ? Color(hex: "777082")
+                            .foregroundColor(day.peaceCount == 0
+                                             ? (isToday ? GuardianTheme.textPurple : Color(hex: "777082"))
                                              : (day.peaceCount == 1 ? Color(hex: "5D488D") : .white))   // 原型色，无对应令牌
                             .frame(maxWidth: .infinity)
                             .frame(height: 20)
                             .background(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(day.peaceCount == 0 ? Color(hex: "F6F3FA")
+                                    .fill(day.peaceCount == 0
+                                          ? (isToday ? GuardianTheme.lightPurple : Color(hex: "F6F3FA"))   // 原型色，无对应令牌
                                           : (day.peaceCount == 1 ? Color(hex: "E4DCF4")   // 原型色，无对应令牌
                                                                 : GuardianTheme.primary))
                             )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .stroke(isToday ? GuardianTheme.primary.opacity(0.55) : .clear, lineWidth: 1)
+                            )
                         Text(TimeText.stripDayLabel(dateKey: day.date, now: now))
                             .font(.system(size: 11))
-                            .foregroundColor(GuardianTheme.textSecondary)
+                            .foregroundColor(isToday ? GuardianTheme.textPurple : GuardianTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier(isToday ? "activity.strip.today" : "activity.strip.\(day.date)")
                 }
             }
         }
@@ -421,10 +434,12 @@ public struct ActivityView: View {
                                 .foregroundColor(GuardianTheme.successGreen)
                         }
                         if let state = item.state, !state.isEmpty {
+                            // 测试反馈（12.28 表 row=37 第 2 条）：「待你回复」改成可点击的链接色
+                            // （紫）——整行本就可点进回复弹层，灰色状态字让用户以为不可操作。
+                            // 仅「待回复」态用紫；其余状态（等待回复 / 已回复 / SOS 红）保持原色。
                             Text(state)
                                 .font(.system(size: 12.5))
-                                .foregroundColor(item.kind == FeedItemKind.sos.rawValue
-                                                 ? Color(hex: "C23838") : GuardianTheme.textSecondary)
+                                .foregroundColor(stateTextColor(item, state: state))
                         }
                         if let action = rowActionText(item) {
                             // 第三行紫色操作链接（原型行模板 'more'：child.html:731–735；
@@ -444,6 +459,13 @@ public struct ActivityView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// 状态行颜色：SOS 红；「待你回复」（服务端 state 字面，用户需操作）紫链接色；其余灰
+    private func stateTextColor(_ item: FeedItem, state: String) -> Color {
+        if item.kind == FeedItemKind.sos.rawValue { return Color(hex: "C23838") }
+        if state == "待你回复" { return GuardianTheme.textPurple }
+        return GuardianTheme.textSecondary
     }
 
     /// 行内第三行操作链接文案（依据交互稿行模板 eventRows，child.html:724–740：
