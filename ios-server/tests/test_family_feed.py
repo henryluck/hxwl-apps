@@ -69,7 +69,11 @@ async def test_home_orders_today_by_event_time_not_updated(db):
 
 
 async def test_home_only_loads_todays_items(db, monkeypatch):
-    """首页动态：非 SOS 部分只加载北京时间当天（不再回看 90 天）；更早的待响应 SOS 仍置顶。"""
+    """首页动态：非 SOS 部分只加载北京时间当天（不再回看 90 天）。
+
+    测试反馈（12.28 表 row=55 第 1 条）：待响应 SOS 同样限定当天——守护页「今日动态」
+    不呈现非今日的动态，昨天的待响应求助不再置顶混入。
+    """
     owner, parent, fid, sid = await _seed(db)
     old = await sos.send(db, parent, {}, DAY_START - 3_600_000)  # 昨天发起、至今待响应
     calls = []
@@ -82,9 +86,12 @@ async def test_home_only_loads_todays_items(db, monkeypatch):
     monkeypatch.setattr(feed, "_items", spy)
     r = await feed.home(db, owner, NOW)
     assert calls == [bjt_day_start_ms(NOW)]
-    assert r["pendingSos"] == [sid, old["id"]]  # 待响应 SOS 按发起时间倒序置顶，昨天那条仍在
-    assert [i["kind"] for i in r["items"][:2]] == ["sos", "sos"]
-    assert r["items"][1]["refId"] == old["id"]
+    assert r["pendingSos"] == [sid]  # 昨天那条待响应 SOS 不再进今日列表与横幅
+    assert [i["kind"] for i in r["items"][:2]] == ["sos", "inactivity"]
+    assert r["items"][0]["refId"] == sid
+    # 历史动态页仍能看到昨天的待响应求助（history 口径不变）
+    h = await feed.history(db, owner, {}, NOW)
+    assert f"sos-{old['id']}" in [i["id"] for g in h["groups"] for i in g["items"]]
 
 
 async def test_compose_covers_every_viewer_and_state_branch(db):

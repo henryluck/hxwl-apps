@@ -29,12 +29,16 @@ public struct HomeFeedMerge: Equatable {
     public let items: [FeedItem]
     /// 仍待响应的 sosId（横幅与「去处理」入口用；服务端已按时间倒序，重复剔除）
     public let pendingSosIds: [Int]
+    /// 服务端时间（feed/list 的 serverTime；「今日」判定基准——与服务端日界一致）。
+    /// nil = 未带（bootstrap 合成口径）。
+    public let serverTime: Millis?
 
     /// Task 34 起补充的公开构造（GuardianKit 的 HomeFeedModel 组装结果用；
     /// 隐式成员wise 构造器是 internal，跨包不可见）
-    public init(items: [FeedItem], pendingSosIds: [Int]) {
+    public init(items: [FeedItem], pendingSosIds: [Int], serverTime: Millis? = nil) {
         self.items = items
         self.pendingSosIds = pendingSosIds
+        self.serverTime = serverTime
     }
 }
 

@@ -5,8 +5,8 @@ import SwiftUI
 
 /// 位置与今日轨迹（V4.12.3 今日轨迹专项：只展示北京时间当天的记录；地图与「今日行程」
 /// 共用服务端同一份 sections / strokes）。
-/// 骨架 = 导航栏 + 居中灰色副标题 + 全出血地图（右侧 ＋/−/定位控件）+ 白色底部面板
-/// （「今日行程」两列行：地名 + 时间段 | 停留/移动 + 时长；按本段结束时间倒序）。
+/// 骨架 = 导航栏 + 居中灰色副标题 + 地图（右侧 ＋/−/定位控件；吃掉剩余高度）+ 白色底部面板
+/// （「今日行程」两列行：地名 + 时间段 | 停留/移动 + 时长；按本段结束时间倒序；最大半屏高、内部滚动）。
 /// V4.12.5 T 组：取消点详情弹层 / 坐标 / 记录点计数 / 右箭头；点停留聚焦单点、点移动高亮该段
 /// 路段并包络起终，再点一次取消；准星回最新位置（T17）。
 public struct TrackView: View {
@@ -49,17 +49,18 @@ public struct TrackView: View {
         VStack(spacing: 0) {
             navBar
             GeometryReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        subtitle
-                        mapArea
-                        infoPanel
-                    }
-                    // 内容不足一屏时撑满视口（原型 .mapstage flex:1：地图吃掉副标题与
-                    // 白色面板之间的全部空间），超出则照常滚动；下拉刷新照常可用
-                    .frame(minHeight: proxy.size.height)
+                VStack(spacing: 0) {
+                    subtitle
+                    mapArea
+                        // 测试反馈（12.28 表 row=54）：轨迹信息过多时地图被挤成一条——此前整页一个
+                        // ScrollView，地图 `.frame(maxHeight: .infinity)` 在滚动内容里拿不到高度、
+                        // 按固有尺寸塌缩。改为地图 / 列表上下分栏：地图吃掉列表上限之外的全部剩余
+                        // 高度（保底 220），「今日行程」列表设最大高度（视口一半），超出列表内部滚动。
+                        .frame(minHeight: 220, maxHeight: .infinity)
+                    infoPanel
+                        // 列表最大高度 = 视口的一半；内容不足时按内容高
+                        .frame(maxHeight: max(160, proxy.size.height * 0.5))
                 }
-                .refreshable { await model.refresh() }
             }
         }
         .background(GuardianTheme.background.ignoresSafeArea())
@@ -221,38 +222,47 @@ public struct TrackView: View {
 
     private var infoPanel: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(placeLine)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundColor(GuardianTheme.textPrimary)
-            if !addressLine.isEmpty, let latest = model.result?.latest {
-                Text("\(addressLine) · \(TimeText.locationFreshness(latest.ts, now: freshnessBase))")
-                    .font(.system(size: 13))
-                    .foregroundColor(GuardianTheme.textSecondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(placeLine)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(GuardianTheme.textPrimary)
+                if !addressLine.isEmpty, let latest = model.result?.latest {
+                    Text("\(addressLine) · \(TimeText.locationFreshness(latest.ts, now: freshnessBase))")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                }
+                if model.loadFailed, model.result == nil {
+                    Text("轨迹加载失败，下拉重试")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                }
+                HStack(spacing: 6) {
+                    Rectangle()
+                        .fill(GuardianTheme.primary)
+                        .frame(width: 17, height: 2)   // 原型线段图例（.keyline::before，审核稿 21 B-5）
+                    // V4.12.5 T01/T16：不再出记录点计数；左列只放「今日行程」
+                    Spacer()
+                    Text(TrackInfoText.itineraryTitle)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPurple)
+                        .padding(.horizontal, 2)
+                        .frame(minHeight: 28)
+                        .accessibilityIdentifier("track.itineraryTitle")
+                }
+                .padding(.top, 6)
             }
-            if model.loadFailed, model.result == nil {
-                Text("轨迹加载失败，下拉重试")
-                    .font(.system(size: 13))
-                    .foregroundColor(GuardianTheme.textSecondary)
+            .padding(.horizontal, 17)
+            .padding(.top, 13)
+            // row=54：行程列表内部滚动（整体 maxHeight 由 body 的分栏给），超出不挤地图；
+            // 下拉刷新从列表区触发（页面不再整体滚动）
+            ScrollView {
+                itineraryList
+                    .padding(.horizontal, 17)
+                    .padding(.bottom, 11)
             }
-            HStack(spacing: 6) {
-                Rectangle()
-                    .fill(GuardianTheme.primary)
-                    .frame(width: 17, height: 2)   // 原型线段图例（.keyline::before，审核稿 21 B-5）
-                // V4.12.5 T01/T16：不再出记录点计数；左列只放「今日行程」
-                Spacer()
-                Text(TrackInfoText.itineraryTitle)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(GuardianTheme.textPurple)
-                    .padding(.horizontal, 2)
-                    .frame(minHeight: 28)
-                    .accessibilityIdentifier("track.itineraryTitle")
-            }
-            .padding(.top, 6)
-            itineraryList
+            .refreshable { await model.refresh() }
+            .accessibilityIdentifier("track.itineraryScroll")
         }
-        .padding(.horizontal, 17)
-        .padding(.top, 13)
-        .padding(.bottom, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GuardianTheme.card)
         .overlay(alignment: .top) {

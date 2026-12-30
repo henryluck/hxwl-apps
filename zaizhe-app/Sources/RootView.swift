@@ -647,6 +647,7 @@ struct RootView: View {
                 ChildHomeView(familyService: container.familyService,
                               entitlement: container.entitlement,
                               mapViews: container.mapViews,
+                              mapService: container.mapService,
                               router: router,
                               onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                               onOpenSettings: { router.homePath.append(HomeRoute.familySettings) },

@@ -21,9 +21,15 @@ public struct ChildHomeView: View {
     /// 由壳层注入最新定位鲜度判定（nil = 不判定）：父母端 `latest.ts` 停在关定位前那一刻，
     /// 位置胶囊只会显示「N 分钟前更新」，子女看不出是「没动」还是「没开定位」。
 
+    /// 围栏外最新位置逆地理（测试反馈 12.28 表 row=57：地图卡地址要显示父母当前地址而非家围栏地址；
+    /// 围栏外由客户端查高德，失败静默回落「在外 · 暂无详细地址」）
+    private let mapService: any MapService
     @StateObject private var feedModel: HomeFeedModel
     @State private var selectedUserId: Int?
     @State private var now: Millis = 0
+    /// 围栏外逆地理地址缓存（按所选成员 + 坐标键；坐标变化才重查）
+    @State private var outsideAddress: String?
+    @State private var outsideAddressKey: String?
     @Environment(\.scenePhase) private var scenePhase
     /// 轮询门控（Task 44 6g-3）：sink 闭包捕获的 scenePhase 环境值不随退后台更新，
     /// 改读 @State 并由 onChange 维护（与 ParentHomeView/ParentFeedView 同款）
@@ -42,13 +48,14 @@ public struct ChildHomeView: View {
     @State private var refreshingHome = false
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
-                mapViews: any MapViews, router: AppRouter,
+                mapViews: any MapViews, mapService: any MapService, router: AppRouter,
                 onInviteTap: @escaping () -> Void,
                 onOpenSettings: @escaping () -> Void,
                 onOpenProfile: @escaping () -> Void) {
         self.familyService = familyService
         self.entitlement = entitlement
         self.mapViews = mapViews
+        self.mapService = mapService
         self.router = router
         self.onInviteTap = onInviteTap
         self.onOpenSettings = onOpenSettings
@@ -70,30 +77,28 @@ public struct ChildHomeView: View {
     private var isGuardianSelected: Bool { selected?.role == FamilyRole.parent.rawValue }
 
     public var body: some View {
-        // 测试反馈（12.26 表 row=32）：地图视野太少——此前整页一个 ScrollView，地图卡
-        // 固定 150pt 被下方动态挤成一条。改为「上地图 / 下动态」上下各占 1/2：上半是
-        // 地图区（含头栏与成员 chips，固定占可用高度一半），下半动态区独立滚动。
-        // 测试反馈（12.29 表 row=44）：选中子女成员时上半是 siblingCard（比地图卡矮很多），
-        // 但上半区仍固定 `half` 高、下半从 half 起——中间露一条背景空白，SOS 横幅被切成两半
-        // （截图 row44）。改为：选中父母仍走「上半固定半屏 + 下半独立滚动」（地图需要固定高）；
-        // 选中子女成员时整页单一 ScrollView，不再有固定半屏。
+        // 演进史：
+        // · 12.26 表 row=32：地图视野太少——地图卡固定 150pt 被下方动态挤成一条 → 上下各占 1/2。
+        // · 12.29 表 row=44：选中子女成员时上半 siblingCard 比地图卡矮，中间露背景空白 → 子女走整页滚动。
+        // · 12.28 表 row=50（build 16 验证不通过）：此前选中父母是「上半固定 + 下半独立 ScrollView」，
+        //   `.refreshable` 只挂在下半——下拉指示器从地图卡底边出现，地图卡本身不在滚动区，
+        //   视觉上就是「从地图下方刷新」。
+        // · 12.28 表 row=55 第 3 条：下半 ScrollView 顶边贴着地图卡，上滑时内容紧挨卡片无间隙。
+        // · 12.28 表 row=56：选父母（半屏 + 独立滚动）与选子女（整页滚动）两套结构，切换人员布局跳变。
+        // 统一为：**整页单一 ScrollView**，首屏内容 = header + 地图卡（高度仍按半屏算，地图视野不变）
+        // + 下半内容；下拉刷新从页面顶部开始、覆盖地图卡；切换人员只换卡片内容不换结构。
         GeometryReader { proxy in
             let half = proxy.size.height / 2
-            if isGuardianSelected {
-                splitLayout(half: half)
-            } else {
-                // row=44：子女成员卡按内容高，整页一个 ScrollView，下拉刷新同样覆盖整页
-                ScrollView {
-                    VStack(spacing: 12) {
-                        topSection(mapHeight: nil)
-                        lowerContent
-                    }
-                    .padding(.horizontal, GuardianTheme.hMargin)
-                    .padding(.top, 4)
-                    .padding(.bottom, 20)
+            ScrollView {
+                VStack(spacing: 12) {
+                    topSection(mapHeight: isGuardianSelected ? mapHeight(in: half) : nil)
+                    lowerContent
                 }
-                .refreshable { await refreshHome() }
+                .padding(.horizontal, GuardianTheme.hMargin)
+                .padding(.top, 4)
+                .padding(.bottom, 20)
             }
+            .refreshable { await refreshHome() }
         }
         .background(GuardianTheme.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
@@ -159,6 +164,10 @@ public struct ChildHomeView: View {
                     body: opts.body ?? "", templateId: opts.templateId)))
             }
         }
+        // row=57：切换所选成员时地址行立即对应（围栏外成员需按其坐标逆地理）
+        .onChange(of: selectedUserId) { _ in
+            Task { await resolveOutsideAddressIfNeeded() }
+        }
     }
 
     /// 一次轮询节拍：`now` 老化 + feed 刷新 + 成员最新位置（成员位置在快照里；经
@@ -176,31 +185,13 @@ public struct ChildHomeView: View {
         defer { refreshingHome = false }
         await familyService.sessionBootstrap()
         await feedModel.refresh()
+        await resolveOutsideAddressIfNeeded()
     }
 
-    // MARK: 布局（row=44：选中父母 = 固定半屏地图 + 下半独立滚动；选中子女 = 整页滚动）
-
-    /// 选中父母：上半固定 `half` 高（地图需定高撑满），下半动态区独立滚动。
-    private func splitLayout(half: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            topSection(mapHeight: mapHeight(in: half))
-                .frame(height: half, alignment: .top)
-            ScrollView {
-                lowerContent
-                    // 测试反馈（12.28 row=35 / 12.29 截图）：此前地图卡底部溢出中线被此处盖住，
-                    // 误以为是间距问题加了 22；根因修在 mapHeight（实测 header 高度）后，
-                    // 上半卡底边贴中线，此处留 16 作两卡分隔即可。
-                    .padding(.top, 16)
-                    .padding(.bottom, 20)
-            }
-            // 简报裁定「刷新失败展示失败态文案并允许重试」：重试走下拉刷新（失败态文案见 feedSection）
-            // ——与父母端同款（Task 34 修复轮 I-1：上轮代码漏落，本条补上）。
-            // row=50：刷新覆盖地图卡（refreshHome 走 bootstrap + feed），不再只刷 feed。
-            .refreshable { await refreshHome() }
-        }
-    }
+    // MARK: 布局（整页单一 ScrollView：header + 所选成员卡 + 下半内容；见 body 注释）
 
     /// 上半区内容（头栏 + 所选成员卡）；`mapHeight` 为 nil 时地图卡不渲染（子女成员走 siblingCard）。
+    /// 横向 padding 由 body 的滚动容器统一加。
     private func topSection(mapHeight: CGFloat?) -> some View {
         VStack(spacing: 12) {
             header
@@ -232,11 +223,9 @@ public struct ChildHomeView: View {
                 }
             }
         }
-        .padding(.horizontal, GuardianTheme.hMargin)
-        .padding(.top, 4)
     }
 
-    /// 下半区内容（快捷卡 + 待响应 SOS 横幅 + 今日动态）。
+    /// 下半区内容（快捷卡 + 待响应 SOS 横幅 + 今日动态）。横向 padding 由 body 的滚动容器统一加。
     private var lowerContent: some View {
         VStack(spacing: 12) {
             // R-rt-18（修复轮）：快捷卡只在选中父母时显示，与兄弟姐妹卡互斥
@@ -255,7 +244,6 @@ public struct ChildHomeView: View {
                 feedSection
             }
         }
-        .padding(.horizontal, GuardianTheme.hMargin)
     }
 
     private func onPollSnapshot() async {
@@ -423,22 +411,37 @@ public struct ChildHomeView: View {
                                      now: now)
     }
 
-    /// 地址行（所选成员当前所在地点地址；无命中用「家」地址；都无 → 家庭名）
+    /// 地址行（测试反馈 12.28 表 row=57）：显示所选成员**当前所在地点**的地址——
+    /// 在某围栏内 → 该围栏地址；在所有围栏外 → 客户端按最新坐标逆地理；
+    /// 逆地理失败 / 不可用 →「在外 · 暂无详细地址」。此前在外时无脑回落「家」地址，
+    /// 家在西安、父母在徐州，卡片却写西安地址（截图 row57）。
     private var addressText: String {
-        guard let snapshot, let selected else { return snapshot?.family.name ?? "家庭" }
-        let insideIds = Set(selected.latest?.insidePlaceIds ?? [])
-        if let inside = snapshot.places.first(where: { insideIds.contains($0.id) && !$0.isHome }),
-           !inside.address.isEmpty {
-            return inside.address
+        guard let snapshot else { return "家庭" }
+        guard let selected, let latest = selected.latest else {
+            return snapshot.family.name
         }
-        let home = SnapshotQueries.homePlace(in: snapshot)
-        if let home, !home.address.isEmpty {
-            return home.address
+        if let inside = MemberStatusText.insideAddress(insidePlaceIds: latest.insidePlaceIds,
+                                                       places: snapshot.places) {
+            return inside
         }
-        if let home, home.address.isEmpty, home.lat != nil {
-            return home.name
+        if let outsideAddress, !outsideAddress.isEmpty { return outsideAddress }
+        return MemberStatusText.outsideFallbackAddress
+    }
+
+    /// 围栏外最新位置逆地理（row=57）：只在所选成员不在任何围栏内、地图服务可用、坐标变化时查一次
+    private func resolveOutsideAddressIfNeeded() async {
+        guard let latest = selected?.latest, let snapshot,
+              mapService.isAvailable,
+              MemberStatusText.insideAddress(insidePlaceIds: latest.insidePlaceIds,
+                                             places: snapshot.places) == nil
+        else { return }
+        let key = "\(selected?.userId ?? 0)|\(latest.lat),\(latest.lng)"
+        guard key != outsideAddressKey else { return }
+        outsideAddressKey = key
+        if let g = try? await mapService.reGeocode(latitude: latest.lat, longitude: latest.lng),
+           !g.formattedAddress.isEmpty {
+            outsideAddress = g.formattedAddress
         }
-        return snapshot.family.name
     }
 
     // MARK: 日常联系卡（原型 sibling-card：child-sibling 无地图态）
@@ -646,12 +649,21 @@ public struct ChildHomeView: View {
     /// 动态条目（服务端 text 直接展示；时间 TimeText.feedTime）
     /// 测试反馈（12.29 表 row=46）：按**事件发生时间**（at）倒序——SOS 被响应 / 问候被回复后
     /// updatedAt 会跳到最前，守护页看起来「排序不对」。与服务端 feed.home 同口径（at 倒序）。
+    /// 测试反馈（12.28 表 row=55 第 1 条）：只呈现**今日**动态，非今日的一律不出（含 SOS）——
+    /// 服务端 feed.home 已同步限定当天，这里按服务器时间兜底再滤一次（旧服务端 / 缓存场景）。
     private var sortedFeedItems: [FeedItem] {
         guard let items = feedModel.feed?.items else { return [] }
-        let pending = items.filter { $0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending" }
-        let rest = items.filter { !($0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending") }
+        let todayKey = TimeText.dayKey(serverNow)
+        let todays = items.filter { TimeText.dayKey($0.at) == todayKey }
+        let pending = todays.filter { $0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending" }
+        let rest = todays.filter { !($0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending") }
             .sorted { $0.at > $1.at }
         return pending + rest
+    }
+
+    /// 「今日」判定的基准时间：优先服务端 serverTime（与服务端日界一致），无则本机时钟。
+    private var serverNow: Millis {
+        feedModel.feed?.serverTime ?? now
     }
 
     private func feedRow(_ item: FeedItem) -> some View {
@@ -677,19 +689,22 @@ public struct ChildHomeView: View {
                             .font(.system(size: 12.5))
                             .foregroundColor(feedStateColor(item, state: state))
                     }
-                    // 待响应 SOS 行的第三行操作链接「处理求助」（原型 eventRows 行模板
-                    // child.html:731–733 的 'more' 紫色文字链接；审核稿 19 A-2），点开求助详情
-                    if item.kind == FeedItemKind.sos.rawValue, item.sosState == "pending" {
+                    // SOS 行的第三行操作链接（与动态页 ActivityView.rowActionText 同口径）：
+                    // 待响应「处理求助」；已响应且有位置「求助位置」——测试反馈 12.28 表 row=55 第 2 条：
+                    // 此前守护页只有待响应才有链接，已响应的求助看不到位置弹窗（动态页可以）。
+                    // 两者都点开对应 SOS 详情弹层（详情内含位置卡）。
+                    if item.kind == FeedItemKind.sos.rawValue, let sosId = item.sosId,
+                       let action = sosRowAction(item) {
                         Button {
-                            guard let sosId = item.sosId else { return }
                             router.presentSOS(sosId: sosId, incoming: false)
                         } label: {
-                            Text("处理求助")
+                            Text(action)
                                 .font(.system(size: 13))
                                 .foregroundColor(GuardianTheme.textPurple)
                                 .padding(.top, 2)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("child.sosAction.\(sosId)")
                     }
                 }
                 Spacer()
@@ -724,6 +739,14 @@ public struct ChildHomeView: View {
             return item.sosState == "pending" ? Color(hex: "C23838") : GuardianTheme.textSecondary
         }
         return state == "待你回复" ? GuardianTheme.textPurple : GuardianTheme.textSecondary
+    }
+
+    /// SOS 行第三行链接文案（ActivityView.rowActionText 同口径）：待响应「处理求助」；
+    /// 非待响应且有位置「求助位置」；否则无链接。
+    private func sosRowAction(_ item: FeedItem) -> String? {
+        if item.sosState == "pending" { return "处理求助" }
+        if item.hasLocation == true { return "求助位置" }
+        return nil
     }
 
     /// 问候/报平安的回复上下文（子女端守护页；口径同 AppContainer.replyEligibility）

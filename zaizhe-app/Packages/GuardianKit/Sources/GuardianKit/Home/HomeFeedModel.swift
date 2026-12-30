@@ -38,7 +38,8 @@ public final class HomeFeedModel: ObservableObject {
         do {
             let result = try await familyService.feedList(limit: 100)
             let merged = FeedMerge.home(items: result.items, pendingSosIds: result.pendingSos)
-            feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds)
+            feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds,
+                                 serverTime: result.serverTime)
             loadFailed = false
         } catch is CancellationError {
             return   // 视图消失/下拉取消不算失败，保留空态或旧数据（审查 M-1）
@@ -60,7 +61,8 @@ public final class HomeFeedModel: ObservableObject {
         do {
             let result = try await familyService.feedList(limit: 100)
             let merged = FeedMerge.home(items: result.items, pendingSosIds: result.pendingSos)
-            feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds)
+            feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds,
+                                 serverTime: result.serverTime)
             loadFailed = false
         } catch is CancellationError {
             return   // 同 refresh：取消不算失败（审查 M-1）

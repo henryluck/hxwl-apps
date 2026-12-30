@@ -209,8 +209,12 @@ def _opt_int(value: Any) -> Optional[int]:
         return None
 
 
-async def _pending_sos_items(db: Database, user_id: int, m: dict) -> list:
-    """待响应的 SOS（任意日期），时间倒序：单独查询，首页不必回看 90 天。"""
+async def _pending_sos_items(db: Database, user_id: int, m: dict, since: int) -> list:
+    """待响应的 SOS（仅 `since` 之后发起的，按发起时间倒序）：单独查询，首页不必回看 90 天。
+
+    测试反馈（12.28 表 row=55 第 1 条）：守护页「今日动态」不呈现非今日的动态——
+    此前待响应 SOS 按任意日期置顶，昨天的待响应求助会混进今日列表。
+    """
     rows = await db.all(
         "SELECT 'sos' AS src, s.id, 'sos' AS kind, s.user_id AS who_id, "
         "COALESCE(NULLIF(ss.nickname, ''), su.display_name) AS who_name, su.avatar_key AS who_avatar_key, "
@@ -221,20 +225,23 @@ async def _pending_sos_items(db: Database, user_id: int, m: dict) -> list:
         "LEFT JOIN members ss ON ss.user_id = s.user_id AND ss.family_id = s.family_id "
         "LEFT JOIN users ru ON ru.id = s.responder_id "
         "LEFT JOIN members rr ON rr.user_id = s.responder_id AND rr.family_id = s.family_id "
-        "WHERE s.family_id = ? AND s.state = 'pending'", (m["family_id"],))
+        "WHERE s.family_id = ? AND s.state = 'pending' AND s.created_at >= ?",
+        (m["family_id"], since))
     return [compose(r, user_id) for r in _sorted(rows)]
 
 
 async def home(db: Database, user_id: int, now: int, limit: int = HOME_LIMIT) -> dict:
-    """首页动态：待响应 SOS（任意日期）置顶 + 北京时间当天的动态，最多 limit 条。
+    """首页动态：北京时间当天的动态（含待响应 SOS 置顶），最多 limit 条。
 
     测试反馈（12.29 表 row=45/46）：当天部分按**事件发生时间**（at）倒序，不按 updated——
     SOS 被响应 / 问候被回复后 updated 跳到最前，会把真正的最新动态挤到后面，
     守护页看起来「排序不对」。history 页的游标仍是 updated（不动）。
+    测试反馈（12.28 表 row=55 第 1 条）：待响应 SOS 同样限定当天，非今日的一律不出。
     """
     m = await families.require_membership(db, user_id)
-    pending = await _pending_sos_items(db, user_id, m)
-    rest = await _items(db, user_id, m, timeutil.bjt_day_start_ms(now), None, None)
+    day_start = timeutil.bjt_day_start_ms(now)
+    pending = await _pending_sos_items(db, user_id, m, day_start)
+    rest = await _items(db, user_id, m, day_start, None, None)
     rest = [i for i in rest if not (i["kind"] == "sos" and i["sosState"] == "pending")]
     rest.sort(key=lambda i: (i["at"], i["id"]), reverse=True)
     limit = max(1, min(_opt_int(limit) or HOME_LIMIT, HISTORY_MAX))

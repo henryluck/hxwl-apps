@@ -35,4 +35,19 @@ public enum MemberStatusText {
 
     /// 无任何位置上报时的兜底行（`Member.latest == nil`）。
     public static let noReport = "暂无位置记录"
+
+    /// 守护页地图卡地址行（测试反馈 12.28 表 row=57）：显示**所选成员当前所在地点**的地址——
+    /// 在某围栏内 → 该围栏地址；在所有围栏之外 → nil（调用方按最新坐标逆地理，查不到再兜底）。
+    /// 此前在外时无脑回落「家」地址，父母在徐州、家在西安，卡片却写西安地址，自相矛盾。
+    public static func insideAddress(insidePlaceIds: [Int], places: [Place]) -> String? {
+        guard !insidePlaceIds.isEmpty else { return nil }
+        let idSet = Set(insidePlaceIds)
+        guard let inside = places.first(where: { idSet.contains($0.id) }) else { return nil }
+        if !inside.address.isEmpty { return inside.address }
+        if !inside.name.isEmpty { return inside.name }
+        return nil
+    }
+
+    /// 围栏外且逆地理也拿不到地址时的兜底（不借家名，与 `TrackView.placeLine`「在外」口径一致）。
+    public static let outsideFallbackAddress = "在外 · 暂无详细地址"
 }

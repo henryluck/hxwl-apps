@@ -79,3 +79,40 @@ final class MemberStatusTextTests: XCTestCase {
         XCTAssertEqual(MemberStatusText.noReport, "暂无位置记录")
     }
 }
+
+// MARK: - 守护页地图卡地址行（12.28 表 row=57）
+
+final class MemberAddressLineTests: XCTestCase {
+
+    private func place(_ json: String) -> Place {
+        try! JSONDecoder().decode(Place.self, from: Data(json.utf8))
+    }
+
+    /// 家在西安（id 1）、社区公园（id 2，无地址只有名）、空地点（id 3）
+    private var places: [Place] {
+        [
+            place(#"{"id": 1, "name": "家", "address": "西安市雁塔区子午大道 100 米", "lat": 34.2, "lng": 108.9, "radius": 200, "isHome": true}"#),
+            place(#"{"id": 2, "name": "社区公园", "address": "", "lat": 30.01, "lng": 120.01, "radius": 100, "isHome": false}"#),
+        ]
+    }
+
+    func testInsideAddressReturnsFenceAddress() {
+        XCTAssertEqual(MemberStatusText.insideAddress(insidePlaceIds: [1], places: places),
+                       "西安市雁塔区子午大道 100 米")
+    }
+
+    func testInsideAddressFallsBackToNameWhenAddressEmpty() {
+        XCTAssertEqual(MemberStatusText.insideAddress(insidePlaceIds: [2], places: places), "社区公园")
+    }
+
+    /// row=57 核心：父母在所有围栏外 → 必须返回 nil 让调用方逆地理，**不能**回落家地址
+    func testOutsideReturnsNilInsteadOfHomeAddress() {
+        XCTAssertNil(MemberStatusText.insideAddress(insidePlaceIds: [], places: places))
+        XCTAssertNil(MemberStatusText.insideAddress(insidePlaceIds: [99], places: places))
+    }
+
+    func testOutsideFallbackTextDoesNotBorrowHomeName() {
+        XCTAssertEqual(MemberStatusText.outsideFallbackAddress, "在外 · 暂无详细地址")
+        XCTAssertFalse(MemberStatusText.outsideFallbackAddress.contains("家"))
+    }
+}
