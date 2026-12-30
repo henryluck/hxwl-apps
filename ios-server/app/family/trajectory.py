@@ -172,6 +172,8 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
     result["status"] = "ok"
     result["points"] = [{"ts": p["ts"], "lat": p["lat"], "lng": p["lng"], "acc": p.get("acc") or 0}
                         for p in ordered]
+    # A 形态（交付包带 link 精确口径）不经过 B 形态的展示简化（见 _merge_pauses_into_moves）
+    is_link_form = any(isinstance(p.get("link"), dict) for p in ordered)
     edges: list = []
     sections: list = []
     breaks: list = []
@@ -262,10 +264,45 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
                 continue
             open_seg["members"].append(b)
     flush()
+    if not is_link_form:
+        sections = _merge_pauses_into_moves(sections)
     result["sections"] = sections
     result["breaks"] = breaks
     result["strokes"] = _ink(edges)
     return result
+
+
+def _merge_pauses_into_moves(sections: list) -> list:
+    """B 形态（生产推断）展示简化：把夹在移动段之间的 observation 并入同一次移动。
+
+    生产数据里一次出行中 GPS 抖动 / 短暂停顿会产生一串「移动 / 位置记录 / 移动」交替的
+    短段——「今日行程」因此密密麻麻，且「位置记录」没有地名。这些 observation 未满
+    STAY_MS（10 分钟），不是真正的停留，只是行程中的短暂停顿：展示上归入同一段移动
+    更符合直觉（起止时间覆盖整段行程）。A 形态（交付包 link 精确口径）不经过这里，
+    样本期望的 kinds 不变。
+    """
+    if not any(s["kind"] == "observation" for s in sections):
+        return sections
+    out: list = []
+    i, n = 0, len(sections)
+    while i < n:
+        if sections[i]["kind"] == "stay":
+            out.append(dict(sections[i]))
+            i += 1
+            continue
+        j = i
+        while j < n and sections[j]["kind"] != "stay":
+            j += 1
+        run = sections[i:j]
+        if any(s["kind"] == "move" for s in run):
+            out.append({"kind": "move", "start": run[0]["start"], "end": run[-1]["end"],
+                        "durationMs": run[-1]["end"] - run[0]["start"],
+                        "anchorTs": None, "anchorLat": None, "anchorLng": None,
+                        "pointCount": sum(s["pointCount"] for s in run)})
+        else:
+            out.extend(dict(s) for s in run)
+        i = j
+    return out
 
 
 def stays(result: dict) -> list:

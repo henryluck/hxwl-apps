@@ -9,6 +9,10 @@ import Foundation
 public final class HomeFeedModel: ObservableObject {
     @Published public private(set) var feed: HomeFeedMerge?
     @Published public private(set) var loadFailed = false
+    /// 是否已得出一次加载结论（成功或失败）。false = 首次加载仍在途——视图显示加载占位
+    /// 而不是「暂无家庭动态」空态（测试反馈 12.31 表 row 58：冷启动进入 App 后今日动态
+    /// 先空一段时间才补出数据，观感像「没有数据」）。
+    @Published public private(set) var hasLoaded = false
 
     private let familyService: FamilyService
     private let entitlement: any EntitlementReading
@@ -41,12 +45,14 @@ public final class HomeFeedModel: ObservableObject {
             feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds,
                                  serverTime: result.serverTime)
             loadFailed = false
+            hasLoaded = true
         } catch is CancellationError {
             return   // 视图消失/下拉取消不算失败，保留空态或旧数据（审查 M-1）
         } catch let error as URLError where error.code == .cancelled {
             return   // 任务被取消时 URLSession 抛 URLError.cancelled（非 CancellationError），同口径不计失败
         } catch {
             loadFailed = true   // 静默：动态区保持空态/旧数据，9020 已由 FamilyService 刷新权益
+            hasLoaded = true    // 失败也是结论：视图转「加载失败，下拉重试」而不是一直转圈
         }
     }
 
@@ -64,12 +70,14 @@ public final class HomeFeedModel: ObservableObject {
             feed = HomeFeedMerge(items: merged.items, pendingSosIds: merged.pendingSosIds,
                                  serverTime: result.serverTime)
             loadFailed = false
+            hasLoaded = true
         } catch is CancellationError {
             return   // 同 refresh：取消不算失败（审查 M-1）
         } catch let error as URLError where error.code == .cancelled {
             return   // 同 refresh：URLSession 取消不计失败
         } catch {
             loadFailed = true
+            hasLoaded = true   // 同 refresh：失败也是结论，不再停在加载占位
         }
     }
 

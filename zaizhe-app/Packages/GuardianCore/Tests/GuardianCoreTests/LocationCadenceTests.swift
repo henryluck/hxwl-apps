@@ -92,6 +92,32 @@ final class LocationCadenceTests: XCTestCase {
                        "即时样本入队后即成为 previous，紧随的常规点走完整裁决")
     }
 
+    // MARK: 移动最短间隔（12.28 表 row 61：轨迹「还是比较密」）
+
+    func testMovingSamplesInsideMinIntervalAreSkipped() {
+        // 乘车 5 秒走 80 m（远超 25 m 位移门槛）但不足 15 秒间隔 → 不入队
+        let previous = point(0, lat: 30.0, lng: 120.0, acc: 10)
+        let sample = point(5_000, lat: 30.00072, lng: 120.0, acc: 10)
+        XCTAssertGreaterThan(
+            GeoMath.distanceMeters(aLat: 30.0, aLng: 120.0, bLat: 30.00072, bLng: 120.0),
+            LocationCadence.movingThresholdMeters(previousAcc: 10, sampleAcc: 10))
+        XCTAssertFalse(LocationCadence.shouldEnqueue(sample: sample, previous: previous),
+                       "移动中也按 15 秒最短间隔节流，避免乘车每秒一个点")
+    }
+
+    func testMovingSampleAfterMinIntervalEnqueues() {
+        let previous = point(0, lat: 30.0, lng: 120.0, acc: 10)
+        let sample = point(LocationCadence.movingMinIntervalMillis, lat: 30.002, lng: 120.0, acc: 10)
+        XCTAssertTrue(LocationCadence.shouldEnqueue(sample: sample, previous: previous))
+    }
+
+    func testImmediateSampleIgnoresMinInterval() {
+        // 围栏进出即时样本不受移动间隔约束（与 25 米 / 5 分钟门槛同口径）
+        let previous = point(0, lat: 30.0, lng: 120.0, acc: 10)
+        let sample = point(5_000, lat: 30.00072, lng: 120.0, acc: 10)
+        XCTAssertTrue(LocationCadence.shouldEnqueue(sample: sample, previous: previous, isImmediate: true))
+    }
+
     func testConstantsMatchSpec() {
         XCTAssertEqual(LocationCadence.heartbeatMillis, 5 * 60_000, "spec §5.6：静止时每 5 分钟一次心跳点")
         XCTAssertEqual(LocationCadence.movingDistanceMeters, 25, "spec §5.6：距离过滤 25 米")

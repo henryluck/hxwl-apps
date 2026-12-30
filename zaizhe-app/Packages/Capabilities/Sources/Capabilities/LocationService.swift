@@ -98,7 +98,11 @@ public final class LocationService: NSObject, ObservableObject {
         foregroundObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in await self?.flushQueue() }
+            Task { @MainActor in
+                // 回前台：系统设置里可能改了定位权限 → 重新读取并同步服务端开关状态
+                self?.startIfParent()
+                await self?.flushQueue()
+            }
         }
         refreshAuthorizationStatus()
     }
@@ -163,7 +167,14 @@ public final class LocationService: NSObject, ObservableObject {
     public func startIfParent() {
         refreshAuthorizationStatus()
         let role = FamilyRole(rawValue: session.snapshot?.family.myRole ?? "")
-        guard role == .parent, isAuthorized, !uiTestActive else {
+        guard role == .parent else {
+            stop()
+            return
+        }
+        // 表 row 60：定位权限关/开即时上报服务端——关闭后子女端 latest=nil，
+        // 地图卡立刻变「暂时无法获取位置」提示（此前服务端仍返回旧位置，子女端无提醒）
+        reportLocationStatus(enabled: isAuthorized)
+        guard isAuthorized, !uiTestActive else {
             stop()
             return
         }
@@ -184,6 +195,27 @@ public final class LocationService: NSObject, ObservableObject {
         startMotionActivity()
         // 启动即补发历史积压
         Task { await flushQueue() }
+    }
+
+    /// 最近一次已成功上报的定位开关（去重：只在值变化 / 首次时发请求）
+    private var lastReportedEnabled: Bool?
+
+    /// 上报系统定位开关（表 row 60）：只在值变化时发送；失败清去重标记，下次触发点重试。
+    private func reportLocationStatus(enabled: Bool) {
+        guard !uiTestActive else { return }
+        guard lastReportedEnabled != enabled else { return }
+        lastReportedEnabled = enabled
+        Task { [weak self] in
+            do {
+                _ = try await self?.api.post(APIEndpoint.locationStatus,
+                                             body: LocationStatusRequest(enabled: enabled),
+                                             as: LocationStatusResult.self)
+            } catch {
+                // 失败：清去重标记，下次 startIfParent（回前台 / 授权变化 / 会话变化）重试
+                await MainActor.run { self?.lastReportedEnabled = nil }
+                Log.warn("[Location] 定位开关上报失败: \(error.localizedDescription)")
+            }
+        }
     }
 
     /// 停采样与围栏监控（登出/退家庭/非父母）。失效心跳 Timer、结束区域与重大位置变化

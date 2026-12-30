@@ -117,6 +117,13 @@ public struct ParentFeedView: View {
                                 Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)   // 原型色，无对应令牌
                             }
                         }
+                    } else if !feedModel.hasLoaded
+                                && !LockPolicy.isLocked(.parentFeed, status: entitlement.status) {
+                        // 首次加载仍在途：先转圈占位，不闪「暂无家庭动态」空态（12.31 表 row 58）
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 40)
+                            .accessibilityIdentifier("parentfeed.loading")
                     } else {
                         Text(feedModel.loadFailed ? "动态加载失败，下拉重试" : "暂无家庭动态，家人加入后将同步显示")
                             .font(.system(size: 14))

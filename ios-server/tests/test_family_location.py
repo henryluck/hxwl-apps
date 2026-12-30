@@ -158,3 +158,61 @@ def test_report_over_http(family_app):
 
 
 # ---- 停留 / 行程分段（V4.12.3：由 trajectory.project 的 sections 派生；口径测试见 test_family_trajectory） ----
+
+
+# ---- 父母端定位开关上报（12.28 表 row 60：关闭定位 → 子女端 latest=nil 实时提示） ----
+
+async def test_location_status_off_hides_latest_and_report_restores(db):
+    from app.family import families
+    owner, parent, fid = await family_with_parent(db)
+    await location.report_points(db, parent, {"points": [_p(31.2301, T0)]}, NOW)
+    snap = await families.snapshot(db, owner, NOW)
+    assert next(m for m in snap["members"] if m["userId"] == parent)["latest"] is not None
+
+    assert await location.set_location_status(db, parent, {"enabled": False}, NOW) == {"enabled": False}
+    snap = await families.snapshot(db, owner, NOW)
+    assert next(m for m in snap["members"] if m["userId"] == parent)["latest"] is None
+    assert (await location.track(db, owner, parent, NOW))["latest"] is None
+
+    # 重新打开定位 → 旧位置恢复可见
+    assert await location.set_location_status(db, parent, {"enabled": True}, NOW) == {"enabled": True}
+    snap = await families.snapshot(db, owner, NOW)
+    assert next(m for m in snap["members"] if m["userId"] == parent)["latest"] is not None
+
+    # 关闭后只要重新上报定位点，自动恢复 enabled（不依赖再次上报开关）
+    await location.set_location_status(db, parent, {"enabled": False}, NOW)
+    await location.report_points(db, parent, {"points": [_p(31.2302, T0 + 60_000)]}, NOW)
+    snap = await families.snapshot(db, owner, NOW)
+    assert next(m for m in snap["members"] if m["userId"] == parent)["latest"] is not None
+
+
+async def test_location_status_requires_parent_role(db):
+    owner, parent, fid = await family_with_parent(db)
+    with pytest.raises(FamilyError) as ei:
+        await location.set_location_status(db, owner, {"enabled": False}, NOW)
+    assert ei.value.code == CODE_BUSINESS_INVALID
+
+
+def test_location_status_over_http(family_app):
+    client, app = family_app
+    owner_token, _ = sign_in(client, app, sub="owner", name={"givenName": "小明"})
+    code = call(client, "/api/v1/family/create", {"role": "child", "home": HOME},
+                token=owner_token).json()["result"]["family"]["inviteCode"]
+    parent_token, _ = sign_in(client, app, sub="parent", name={"givenName": "妈妈"})
+    grant(client, parent_token)
+    call(client, "/api/v1/family/join", {"code": code, "role": "parent"}, token=parent_token)
+    ts = now_ms()
+    call(client, "/api/v1/location/report",
+         {"points": [{"lat": 31.2301, "lng": 121.47, "acc": 8, "ts": ts}]}, token=parent_token)
+    # 子女不能上报开关
+    r = call(client, "/api/v1/location/status", {"enabled": False}, token=owner_token)
+    assert r.json()["code"] == 9028
+    # 父母关闭定位 → 子女端快照 latest 变 nil（即提示卡触发条件）
+    r = call(client, "/api/v1/location/status", {"enabled": False}, token=parent_token)
+    assert r.json()["result"] == {"enabled": False}
+    snap = call(client, "/api/v1/family/bootstrap", token=owner_token).json()["result"]["snapshot"]
+    assert snap["members"][1]["latest"] is None
+    r = call(client, "/api/v1/location/status", {"enabled": True}, token=parent_token)
+    assert r.json()["result"] == {"enabled": True}
+    snap = call(client, "/api/v1/family/bootstrap", token=owner_token).json()["result"]["snapshot"]
+    assert snap["members"][1]["latest"] is not None

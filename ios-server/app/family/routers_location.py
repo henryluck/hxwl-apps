@@ -32,6 +32,14 @@ async def report(request: Request, req: ParsedRequest = Depends(parse_request),
     return success_response({"accepted": result["accepted"]})
 
 
+@router.post("/api/v1/location/status")
+async def status(request: Request, req: ParsedRequest = Depends(parse_request),
+                 user: dict = Depends(current_user),
+                 db: Database = Depends(get_db)):
+    """父母端上报系统定位开关（表 row 60）：关闭定位 → 子女端 latest=nil 即时提示。"""
+    return success_response(await location.set_location_status(db, user["id"], request_data(req), now_ms()))
+
+
 @router.post("/api/v1/location/track")
 async def track(req: ParsedRequest = Depends(parse_request),
                 user: dict = Depends(subscribed_user),

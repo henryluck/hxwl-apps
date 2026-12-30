@@ -68,6 +68,8 @@ public enum APIEndpoint {
     public static let familyPlacesDelete = "/api/v1/family/places/delete"
     /// 位置上报（会话，父母身份）
     public static let locationReport = "/api/v1/location/report"
+    /// 父母端系统定位开关上报（会话，父母身份；表 row 60）
+    public static let locationStatus = "/api/v1/location/status"
     /// 今日轨迹（订阅）
     public static let locationTrack = "/api/v1/location/track"
     /// 首页动态（订阅）

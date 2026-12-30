@@ -57,6 +57,15 @@ final class AppContainer: ObservableObject {
     /// 启动流程状态（BootFlow reducer 的宿主）
     @Published var bootState = BootState.initial
 
+    /// 启动页最短展示时长（秒）：启动视频 splash.mp4 单次播放 3.6 秒，播完停在品牌画面。
+    /// 回访用户此前权益就绪即自动进主流程，启动页一闪而过（12.31 表 row 59）——至少让动效播完。
+    static let minimumSplashDuration: TimeInterval = 3.6
+    /// 回访用户在启动页等待会话预取的总时长上限（自 boot 起算，秒）：弱网到点即放行，
+    /// 不把启动页挂死；未完成时预取任务在后台继续并派发 .sessionChanged。
+    static let splashSessionWaitLimit: TimeInterval = 6.0
+    /// 启动页并行跑的会话预取（登录/凭证复核/bootstrap）是否已出结论（含 .sessionChanged 派发）
+    private var sessionPrefetchFinished = false
+
     /// Debug 连测试环境、Release 连正式环境（spec §5.1；编译条件只在壳层出现）
     static var isDebugBuild: Bool {
         #if DEBUG
@@ -426,6 +435,7 @@ final class AppContainer: ObservableObject {
             UITestSupport.installIfNeeded(spec: spec)
             // 走查捷径要在桩后端 reset 之后预置「已入家庭」状态
             UITestSupport.prepareOpenShortcutIfNeeded()
+            UITestSupport.prepareTabShortcutIfNeeded()
             UITestSupport.prepareExpiredTokenIfNeeded()
             UITestSupport.preparePendingSOSIfNeeded()
             // Task 25 装配提醒②：--ui-test 下批量队列发送通道换成不发网络的闭包
@@ -455,11 +465,43 @@ final class AppContainer: ObservableObject {
                 self.dispatch(.sessionChanged(self.session.state))
             }
         }
+        // 12.31 表 row 58 / 59：冷启动「今日动态先空后补」+「启动页一闪而过」。
+        // 会话预取（Debug 开发登录 / Apple 凭证复核 / bootstrap 拉快照）从串行改成与启动页
+        // 动效并行：启动页展示期间就把会话结论与快照准备好；回访用户放行前等它落地（有上限），
+        // 进入主流程时 mainContent 不再先渲染 .unknown 加载页或空快照。
+        let isReturningUser = bootState.onboardingFinished
+        let bootStartedAt = Date()
+        sessionPrefetchFinished = false
+        let prefetch = Task { @MainActor [weak self] in
+            guard let self else { return }
+            // Task 29：Debug 开发登录（--dev-login + ZAIZHE_DEV_IDENTITY_TOKEN，契约 §9）
+            // 与 Apple 凭证复核（R-iOS-37：revoked/notFound/transferred → session.signOut()）。
+            #if DEBUG
+            _ = try? await self.accountService.devLoginIfRequested()   // --ui-test 下由 StubURLProtocol 应答 family/session
+            #endif
+            await self.accountService.verifyAppleCredentialOnLaunch()
+            await self.session.bootstrap()
+            self.dispatch(.sessionChanged(self.session.state))
+            self.sessionPrefetchFinished = true
+        }
         // Splash：等权益就绪，最多 1.5 秒（spec §5.3）
         let deadline = Date().addingTimeInterval(1.5)
         while Date() < deadline {
             if entitlement.isReady { break }
             try? await Task.sleep(nanoseconds: 50_000_000)
+        }
+        // 回访用户（引导已完成）：启动页至少展示 minimumSplashDuration（让启动视频播完，
+        // 12.31 表 row 59「一闪而过」），并等会话预取落地（总时长上限 splashSessionWaitLimit，
+        // 弱网到点即放行，不把启动页挂死）。首启用户照旧停留等点击「开始」，不在这里延时。
+        if isReturningUser {
+            let remaining = Self.minimumSplashDuration - Date().timeIntervalSince(bootStartedAt)
+            if remaining > 0 {
+                try? await Task.sleep(nanoseconds: UInt64(remaining * 1_000_000_000))
+            }
+            let waitDeadline = bootStartedAt.addingTimeInterval(Self.splashSessionWaitLimit)
+            while !sessionPrefetchFinished && Date() < waitDeadline {
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
         }
         if entitlement.isReady {
             dispatch(.entitlementReady(entitlement.status))
@@ -485,14 +527,12 @@ final class AppContainer: ObservableObject {
                 }
             }
         }
-        // Task 29：Debug 开发登录（--dev-login + ZAIZHE_DEV_IDENTITY_TOKEN，契约 §9）
-        // 与 Apple 凭证复核（R-iOS-37：revoked/notFound/transferred → session.signOut()）。
-        #if DEBUG
-        _ = try? await accountService.devLoginIfRequested()   // --ui-test 下由 StubURLProtocol 应答 family/session
-        #endif
-        await accountService.verifyAppleCredentialOnLaunch()
-        await session.bootstrap()
-        dispatch(.sessionChanged(session.state))
+        // 首启用户保持原口径：boot() 返回前会话预取已完成（RootView 随后跑权限序列）。
+        // 回访用户已在上面等过（带上限），此处不再阻塞——即使超时未完成，预取任务也会
+        // 在后台继续并派发 .sessionChanged。
+        if !isReturningUser {
+            await prefetch.value
+        }
     }
 
     /// R-iOS-39：网络恢复后是否需要重试启动 bootstrap 的判据（静态纯函数，宿主可测）：

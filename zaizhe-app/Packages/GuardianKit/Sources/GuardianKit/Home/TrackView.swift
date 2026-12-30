@@ -18,7 +18,8 @@ public struct TrackView: View {
     /// 只覆盖围栏内；围栏外由客户端查高德，失败静默保持空行）
     private let mapService: any MapService
     private let memberName: String
-    private let homePlace: Place?
+    /// 快照里的全部已保存地点（含「家」）：停留/位置记录按中心坐标匹配地名，移动行显示「起点 → 终点」
+    private let places: [Place]
     /// 保留：接口签名按前序计划冻结；本页只读 `snapshot?.family.id` 做家庭校验（V4.12.5 L07）
     private let familyService: FamilyService
     @StateObject private var model: TrackModel
@@ -33,14 +34,14 @@ public struct TrackView: View {
 
     public init(familyService: FamilyService, entitlement: any EntitlementReading,
                 mapViews: any MapViews, mapService: any MapService, router: AppRouter,
-                userId: Int, memberName: String, homePlace: Place?) {
+                userId: Int, memberName: String, places: [Place]) {
         self.entitlement = entitlement
         self.mapViews = mapViews
         self.mapService = mapService
         self.router = router
         self.familyService = familyService
         self.memberName = memberName
-        self.homePlace = homePlace
+        self.places = places
         _model = StateObject(wrappedValue: TrackModel(familyService: familyService, userId: userId,
                                                        familyId: familyService.snapshot?.family.id ?? 0))
     }
@@ -163,6 +164,11 @@ public struct TrackView: View {
                                   highlightedSegmentIndexes: model.highlightedStrokeIndexes.isEmpty
                                       ? nil : model.highlightedStrokeIndexes)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottomLeading) {
+                        if latest != nil {
+                            trackLegend
+                        }
+                    }
                 mapTools
             }
         }
@@ -182,6 +188,31 @@ public struct TrackView: View {
         return (model.result?.segments ?? []).map { chunk in
             MapTrackSegment(points: chunk.map { MapCoordinate(latitude: $0.lat, longitude: $0.lng) })
         }
+    }
+
+    /// 地图图例（12.28 表 row 42 第 2 条「红色、绿色的坐标点是什么意思」）：
+    /// 绿点 = 今日轨迹起点，红点 = 家人最新位置（与地图标注配色一致）。
+    private var trackLegend: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                Circle().fill(Color(hex: "34A853")).frame(width: 8, height: 8)
+                Text("起点")
+            }
+            HStack(spacing: 4) {
+                Circle().fill(Color(hex: "E53935")).frame(width: 8, height: 8)
+                Text("最新位置")
+            }
+        }
+        .font(.system(size: 12))
+        .foregroundColor(GuardianTheme.textSecondary)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 28)
+        .background(Capsule().fill(GuardianTheme.card.opacity(0.95)))
+        .overlay(Capsule().stroke(GuardianTheme.separator, lineWidth: 1))
+        .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+        .padding(.leading, 12)
+        .padding(.bottom, 14)
+        .accessibilityIdentifier("track.legend")
     }
 
     /// 地图右侧控件（原型 `.maptools`：＋／−／定位准星三个白色圆钮；审核稿 21 A-3）
@@ -295,9 +326,9 @@ public struct TrackView: View {
     /// 两列行（原型 02）：左 = 图标 + 地名 + 时间段；右 = 「停留 / 移动 X」；选中行浅紫底
     private func itineraryRow(_ section: TrackSection) -> some View {
         let selected = TrackSelection.key(section) == model.selectedKey
-        let context = model.moveTitleContext(for: section, homePlace: homePlace)
+        let context = model.moveTitleContext(for: section, places: places)
         let title = TrackInfoText.sectionTitle(kind: section.kind,
-                                               placeName: model.placeName(for: section, homePlace: homePlace),
+                                               placeName: model.placeName(for: section, places: places),
                                                fromPlaceName: context.from, toPlaceName: context.to)
         let trailing = TrackInfoText.sectionTrailing(kind: section.kind, durationMs: section.durationMs)
         return Button {

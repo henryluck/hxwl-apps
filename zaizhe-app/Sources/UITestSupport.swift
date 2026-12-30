@@ -55,6 +55,27 @@ enum UITestSupport {
         return args[i + 1]
     }
 
+    /// 启动参数 `--ui-test-tab <home|activity|profile>`：进入主流程后切到指定 Tab
+    /// （与 --ui-test-open-sheet 同款走查捷径，用于 `simctl` 截图走查各 Tab 页面）。
+    static var tabShortcut: AppTab? {
+        guard isActive else { return nil }
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "--ui-test-tab"), i + 1 < args.count else { return nil }
+        switch args[i + 1] {
+        case "home": return .home
+        case "activity": return .activity
+        case "profile": return .profile
+        default: return nil
+        }
+    }
+
+    /// `--ui-test-tab` 走查夹具：与 open-sheet 相同，预置「已入家庭的子女端」并直达主流程。
+    @MainActor
+    static func prepareTabShortcutIfNeeded() {
+        guard tabShortcut != nil else { return }
+        prepareFamilyFixture()
+    }
+
     /// 走查捷径要直达主流程：把引导完成态置 true（boot 的 restoredBootState 在
     /// resetStateIfNeeded 之后读它，所以这里在 boot 开头一并写），并把桩后端预置成
     /// 「已加入夹具家庭（妈妈 + 我，子女身份）」——弹层走查要在已入家庭的首页上看。
@@ -62,6 +83,12 @@ enum UITestSupport {
     @MainActor
     static func prepareOpenShortcutIfNeeded() {
         guard openSheetName != nil else { return }
+        prepareFamilyFixture()
+    }
+
+    /// 桩后端预置「已加入夹具家庭（妈妈 + 我，子女身份）+ 已订阅」+ 引导完成态。
+    @MainActor
+    private static func prepareFamilyFixture() {
         UserDefaults.standard.set(true, forKey: "finishedOnboarding")
         // installIfNeeded 已经 reset() 过；这里直接写状态，bootstrap/session 桩会照此应答
         let state = StubURLProtocol.State.shared

@@ -213,7 +213,19 @@ CREATE TABLE family_deletions (
 )
 """
 
-MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5), (6, V6)]
+# V7（2026-12-30 表 row 60 父母关闭定位子女端实时提醒）：成员主动上报的定位开关状态。
+# 父母端系统定位权限被关闭 / 重新打开时调 location/status 上报 enabled；服务端在
+# families.list_members 与 location.track 里把 enabled=0 的成员 latest 视为 nil →
+# 客户端统一落 LocationUnavailableCard（不展示过期位置）。上报新定位点自动恢复 enabled=1。
+V7 = """
+CREATE TABLE member_location_status (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL DEFAULT 0
+)
+"""
+
+MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5), (6, V6), (7, V7)]
 # 需要在事务外执行的迁移版本（含 DROP 被外键引用的表；见 V2 注释）
 OFF_MIGRATIONS = {2}
 

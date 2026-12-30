@@ -524,6 +524,12 @@ public struct ParentHomeView: View {
                 ForEach(items, id: \.id) { item in
                     feedRow(item)
                 }
+            } else if !feedModel.hasLoaded && !LockPolicy.isLocked(.parentFeed, status: status) {
+                // 首次加载仍在途：先转圈占位，不闪「暂无家庭动态」空态（12.31 表 row 58）
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 78)
+                    .accessibilityIdentifier("parent.feedLoading")
             } else {
                 Text(feedModel.loadFailed ? "动态加载失败，下拉重试" : "暂无家庭动态，家人加入后将同步显示")
                     .font(.system(size: 14))

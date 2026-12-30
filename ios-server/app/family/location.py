@@ -58,6 +58,32 @@ async def _record_change(db: Database, family_id: int, user_id: int, place: dict
         "VALUES (?, ?, ?, 'place', ?, ?)", (family_id, user_id, user_id, json.dumps(payload), ts))
 
 
+async def set_location_status(db: Database, user_id: int, payload: Any, now: int) -> dict:
+    """父母端上报系统定位开关（表 row 60）：enabled=false 时子女端 latest 视为 nil。
+
+    仅父母身份（与位置上报同权限）；不要求订阅。重试幂等。
+    """
+    m = await families.require_membership(db, user_id)
+    if m["role"] != "parent":
+        raise FamilyError(CODE_BUSINESS_INVALID, "仅父母身份的成员上报定位状态")
+    p = payload if isinstance(payload, dict) else {}
+    enabled = 1 if p.get("enabled", True) else 0
+    await db.execute(
+        "INSERT INTO member_location_status (user_id, enabled, updated_at) VALUES (?, ?, ?) "
+        "ON CONFLICT(user_id) DO UPDATE SET enabled = excluded.enabled, "
+        "updated_at = excluded.updated_at",
+        (user_id, enabled, now))
+    return {"enabled": bool(enabled)}
+
+
+async def _mark_location_enabled(db: Database, user_id: int, now: int) -> None:
+    """收到新定位点 → 该成员定位开关恢复可用（覆盖此前 enabled=0 的上报）。"""
+    await db.execute(
+        "INSERT INTO member_location_status (user_id, enabled, updated_at) VALUES (?, 1, ?) "
+        "ON CONFLICT(user_id) DO UPDATE SET enabled = 1, updated_at = excluded.updated_at",
+        (user_id, now))
+
+
 async def report_points(db: Database, user_id: int, payload: Any, now: int) -> dict:
     """处理一批位置点。返回 {"accepted": 写入的点数, "changes": 产生的到达/离开}。"""
     m = await families.require_membership(db, user_id)
@@ -125,6 +151,8 @@ async def report_points(db: Database, user_id: int, payload: Any, now: int) -> d
                        inactivity_triggered_at = excluded.inactivity_triggered_at""",
                 (user_id, newest["lat"], newest["lng"], newest["acc"], newest["ts"], json.dumps(inside),
                  json.dumps(pending), home_since, triggered_at))
+    if accepted > 0:
+        await _mark_location_enabled(db, user_id, now)
     return {"accepted": accepted, "changes": changes}
 
 
@@ -178,8 +206,10 @@ async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
     segments = split_segments(points)
     loc = await db.one("SELECT lat, lng, accuracy, ts, inside_place_ids FROM member_location "
                        "WHERE user_id = ?", (target_id,))
+    status = await db.one("SELECT enabled FROM member_location_status WHERE user_id = ?", (target_id,))
     latest = None
-    if loc is not None:
+    # 表 row 60：父母关闭定位（enabled=0）→ latest 视为 nil，轨迹页同样落统一提示卡
+    if loc is not None and (status is None or status["enabled"]):
         latest = {"lat": loc["lat"], "lng": loc["lng"], "acc": loc["accuracy"], "ts": loc["ts"],
                   "placeName": await _place_name(db, m["family_id"],
                                                  json.loads(loc["inside_place_ids"]))}

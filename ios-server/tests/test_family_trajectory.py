@@ -308,3 +308,41 @@ def test_production_jitter_run_draws_no_strokes():
              "acc": acc, "motion": "moving"} for dt, dy, dx, acc in raw]
     r = tj.project(rows, start + 60_000)
     assert r["strokes"] == [], "抖动序列不得画出任何移动边"
+
+
+# ---- 生产形态行程列表简化（12.28 表 row 61：出行中短暂停顿并入移动段，不再刷一串「位置记录」） ----
+
+def test_production_move_with_brief_pause_merges_into_single_move():
+    start = BASE - 3_600_000
+    rows = [
+        {"ts": start, "lat": 31.0, "lng": 121.0, "acc": 10, "motion": "moving"},
+        {"ts": start + 30_000, "lat": 31.0 + _m_to_deg(200), "lng": 121.0, "acc": 10,
+         "motion": "moving"},
+        {"ts": start + 60_000, "lat": 31.0 + _m_to_deg(205), "lng": 121.0, "acc": 10,
+         "motion": "quiet"},
+        {"ts": start + 90_000, "lat": 31.0 + _m_to_deg(210), "lng": 121.0, "acc": 10,
+         "motion": "quiet"},
+        {"ts": start + 120_000, "lat": 31.0 + _m_to_deg(410), "lng": 121.0, "acc": 10,
+         "motion": "moving"},
+    ]
+    r = tj.project(rows, start + 200_000)
+    assert [s["kind"] for s in r["sections"]] == ["move"]
+    assert (r["sections"][0]["start"], r["sections"][0]["end"]) == (start, start + 120_000)
+    assert len(r["strokes"]) == 2
+
+
+def test_production_stay_still_separates_moves():
+    start = BASE - 3_600_000
+    rows = [
+        {"ts": start, "lat": 31.0, "lng": 121.0, "acc": 10, "motion": "moving"},
+        {"ts": start + 30_000, "lat": 31.0 + _m_to_deg(200), "lng": 121.0, "acc": 10,
+         "motion": "moving"},
+        {"ts": start + 330_000, "lat": 31.0 + _m_to_deg(200), "lng": 121.0, "acc": 10,
+         "motion": "quiet"},
+        {"ts": start + 930_000, "lat": 31.0 + _m_to_deg(200), "lng": 121.0, "acc": 10,
+         "motion": "quiet"},
+        {"ts": start + 960_000, "lat": 31.0 + _m_to_deg(400), "lng": 121.0, "acc": 10,
+         "motion": "moving"},
+    ]
+    r = tj.project(rows, start + 1_000_000)
+    assert [s["kind"] for s in r["sections"]] == ["move", "stay", "move"]

@@ -147,6 +147,18 @@ public struct LocationReportRequest: Encodable, Equatable {
     public init(points: [ReportPoint]) { self.points = points }
 }
 
+/// 父母端系统定位开关上报（/location/status；表 row 60）
+public struct LocationStatusRequest: Encodable, Equatable {
+    public var enabled: Bool
+    public init(enabled: Bool) { self.enabled = enabled }
+}
+
+/// /location/status 响应
+public struct LocationStatusResult: Decodable, Equatable {
+    public var enabled: Bool
+    public init(enabled: Bool) { self.enabled = enabled }
+}
+
 /// 今日轨迹（/location/track；目标必须是父母成员）
 public struct TrackRequest: Encodable, Equatable {
     public var userId: Int

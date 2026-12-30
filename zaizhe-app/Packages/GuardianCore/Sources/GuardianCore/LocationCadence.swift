@@ -25,6 +25,12 @@ public enum LocationCadence {
     /// 移动上报的位移门槛（spec §5.6「距离过滤 25 米」；CLLocationManager.distanceFilter 同值）
     public static let movingDistanceMeters: Double = 25
 
+    /// 移动中最短上报间隔（12.28 表 row 61「今日轨迹还是比较密」）：位移门槛达标后仍要
+    /// 满足此间隔才入队——此前乘车/骑车时系统每秒给一个点、位移轻松超门槛，一次出行能
+    /// 刷出上百个点（轨迹糊成一片、行程列表密密麻麻）。15 秒在 60 km/h 下约 250 米一个点，
+    /// 步行（1.4 m/s）仍由 25 米位移门槛主导；围栏即时样本（isImmediate）不受此限。
+    public static let movingMinIntervalMillis: Int64 = 15_000
+
     /// 合理速度上限（米/秒，≈ 150 km/h）：超过视为 GPS 飞点。城市出行（含高架/高速乘车）
     /// 不会超过此值；定位瞬断重连时系统偶发吐出跨越数公里的点，靠这道闸挡住。
     public static let maxPlausibleSpeedMps: Double = 41.7
@@ -56,7 +62,11 @@ public enum LocationCadence {
         if sample.ts - previous.ts >= heartbeatMillis { return true }
         let distance = GeoMath.distanceMeters(aLat: previous.lat, aLng: previous.lng,
                                               bLat: sample.lat, bLng: sample.lng)
-        return distance >= movingThresholdMeters(previousAcc: previous.acc, sampleAcc: sample.acc)
+        guard distance >= movingThresholdMeters(previousAcc: previous.acc, sampleAcc: sample.acc) else {
+            return false
+        }
+        // 移动中也按最短间隔节流（row 61）：乘车/骑车时每秒采样会让轨迹过密
+        return sample.ts - previous.ts >= movingMinIntervalMillis
     }
 
     /// GPS 飞点判定：两点折算速度超过 maxPlausibleSpeedMps。时间间隔 ≤ 0 时不判为飞点

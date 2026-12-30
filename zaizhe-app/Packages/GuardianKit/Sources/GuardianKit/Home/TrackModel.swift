@@ -127,20 +127,25 @@ public final class TrackModel: ObservableObject {
         TrackSelection.highlightedStrokeIndexes(for: selectedSection, strokes: result?.strokes ?? [])
     }
 
-    /// 行程段的地点名（停留 / observation：中心落在哪个围栏 → 该地名；move 无中心 → nil）
-    public func placeName(for section: TrackSection, homePlace: Place?) -> String? {
+    /// 行程段的地点名（停留 / observation：中心落在哪个围栏 → 该地名；move 无中心 → nil）。
+    /// 12.28 表 row 42「轨迹没有报出来在什么位置」：此前只比对「家」一个围栏，其余已保存
+    /// 地点（公司、清溪公园等）一律「地点待确认」——改为对快照全部地点匹配（命中多个取最近）。
+    public func placeName(for section: TrackSection, places: [Place]) -> String? {
         guard section.kind != .move, let lat = section.anchorLat, let lng = section.anchorLng else {
             return nil
         }
-        if let home = homePlace, let hLat = home.lat, let hLng = home.lng,
-           GeoMath.distanceMeters(aLat: lat, aLng: lng, bLat: hLat, bLng: hLng) <= Double(home.radius) {
-            return home.name
+        var best: (name: String, distance: Double)?
+        for place in places {
+            guard let pLat = place.lat, let pLng = place.lng else { continue }
+            let d = GeoMath.distanceMeters(aLat: lat, aLng: lng, bLat: pLat, bLng: pLng)
+            guard d <= Double(place.radius) else { continue }
+            if best == nil || d < best!.distance { best = (place.name, d) }
         }
-        return nil
+        return best?.name
     }
 
     /// 移动行标题「起点 → 终点」：取该段前后相邻停留段的地名（都有才显示，否则「移动」）
-    public func moveTitleContext(for section: TrackSection, homePlace: Place?) -> (from: String?, to: String?) {
+    public func moveTitleContext(for section: TrackSection, places: [Place]) -> (from: String?, to: String?) {
         guard section.kind == .move else { return (nil, nil) }
         let sorted = result?.sections ?? []   // 服务端正序
         guard let idx = sorted.firstIndex(where: { $0.start == section.start && $0.end == section.end }) else {
@@ -148,7 +153,7 @@ public final class TrackModel: ObservableObject {
         }
         let before = sorted[..<idx].last { $0.kind == .stay }
         let after = sorted[(idx + 1)...].first { $0.kind == .stay }
-        return (before.flatMap { placeName(for: $0, homePlace: homePlace) },
-                after.flatMap { placeName(for: $0, homePlace: homePlace) })
+        return (before.flatMap { placeName(for: $0, places: places) },
+                after.flatMap { placeName(for: $0, places: places) })
     }
 }

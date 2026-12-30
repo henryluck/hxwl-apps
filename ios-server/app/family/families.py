@@ -107,16 +107,20 @@ async def list_members(db: Database, family_id: int, viewer_id: int, owner_user_
         """SELECT u.id AS user_id, u.display_name, u.phone, u.avatar_key, m.role, m.joined_at,
                   m.nickname, m.nickname_source, m.nickname_revision,
                   m.avatar_group, m.avatar_id, m.avatar_source, m.placeholder_slot,
-                  l.lat, l.lng, l.accuracy, l.ts AS loc_ts, l.inside_place_ids
+                  l.lat, l.lng, l.accuracy, l.ts AS loc_ts, l.inside_place_ids,
+                  COALESCE(s.enabled, 1) AS loc_enabled
            FROM members m
            JOIN users u ON u.id = m.user_id
            LEFT JOIN member_location l ON l.user_id = m.user_id
+           LEFT JOIN member_location_status s ON s.user_id = m.user_id
            WHERE m.family_id = ?
            ORDER BY m.joined_at, m.user_id""", (family_id,))
     out = []
     for r in rows:
         latest = None
-        if r["role"] == "parent" and r["lat"] is not None:
+        # 表 row 60：父母关闭定位（location/status 上报 enabled=0）→ latest 视为 nil，
+        # 子女端统一落「暂时无法获取位置」提示卡（与关定位/失联/断网同口径）
+        if r["role"] == "parent" and r["lat"] is not None and r["loc_enabled"]:
             latest = {"lat": r["lat"], "lng": r["lng"], "accuracy": r["accuracy"], "ts": r["loc_ts"],
                       "insidePlaceIds": json.loads(r["inside_place_ids"] or "[]")}
         out.append({"userId": r["user_id"], "displayName": r["display_name"], "phone": r["phone"],
@@ -406,6 +410,7 @@ async def set_inactivity(db: Database, user_id: int, payload: Any, now: int) -> 
 async def _remove_membership(db: Database, family_id: int, user_id: int) -> None:
     """移除成员关系与其位置数据（问候、SOS 等历史保留）。"""
     await db.execute("DELETE FROM member_location WHERE user_id = ?", (user_id,))
+    await db.execute("DELETE FROM member_location_status WHERE user_id = ?", (user_id,))
     await db.execute("DELETE FROM location_points WHERE user_id = ?", (user_id,))
     await db.execute("DELETE FROM members WHERE family_id = ? AND user_id = ?", (family_id, user_id))
 

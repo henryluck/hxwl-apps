@@ -136,6 +136,10 @@ struct RootView: View {
             // 第一步预说明）。同一视图链上多个 onChange(of: session.state) 合法且都会触发。
             container.locationCoordinator.onSessionChanged()
             #if DEBUG
+            // 截图走查捷径：`--ui-test-tab <home|activity|profile>` 进入家庭后切到指定 Tab
+            if case .inFamily = session.state, let tab = UITestSupport.tabShortcut {
+                router.selectedTab = tab
+            }
             presentOpenShortcutSheetIfReady()   // 弹层走查捷径：会话就绪后再弹（见方法注释）
             #endif
         }
@@ -696,10 +700,13 @@ struct RootView: View {
                     }
                     .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(GuardianTheme.background.ignoresSafeArea())
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("activity.waitCard")
                 }
+                // 12.31 表 row 62：等待态动态页顶部（状态栏 + 页头）此前无背景，露出窗口白底，
+                // 页面主体是 F2EEF9 紫底——背景须挂在最外层并 ignoresSafeArea 通顶。
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(GuardianTheme.background.ignoresSafeArea())
             } else {
                 ActivityView(familyService: container.familyService,
                              entitlement: container.entitlement,
@@ -795,7 +802,7 @@ struct RootView: View {
                       router: router,
                       userId: userId,
                       memberName: memberName,
-                      homePlace: container.session.snapshot.flatMap { SnapshotQueries.homePlace(in: $0) })
+                      places: container.session.snapshot?.places ?? [])
         }
     }
 
