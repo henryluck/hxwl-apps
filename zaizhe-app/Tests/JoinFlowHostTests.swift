@@ -33,6 +33,22 @@ final class JoinFlowHostTests: XCTestCase {
                 }
             case APIEndpoint.familyJoin:
                 envelope = ["ok": false, "code": 9026, "message": "家庭成员已满（最多 6 人）"]
+            case APIEndpoint.familyCreate:
+                // 12.30 建家门控用例：回最小快照（shape 对齐 family_create__ok.json golden）
+                envelope = ["ok": true, "code": 0, "message": "", "result": [
+                    "serverTime": 1_800_000_000_000,
+                    "me": ["id": 1, "displayName": "王小明", "phone": "",
+                           "createdAt": 1_800_000_000_000],
+                    "family": ["id": 1, "name": "幸福一家", "inviteCode": "520131", "version": 1,
+                               "memberCount": 1, "isOwner": true, "myRole": "parent",
+                               "createdAt": 1_800_000_000_000,
+                               "inactivity": ["enabled": true, "hours": 12,
+                                              "sendMessage": true, "message": ""]],
+                    "places": [["id": 1, "name": "家", "address": "", "lat": 31.23, "lng": 121.47,
+                                "radius": 200, "isHome": true]],
+                    "members": [["userId": 1, "role": "parent", "displayName": "王小明",
+                                 "phone": "", "isOwner": true, "isSelf": true,
+                                 "joinedAt": 1_800_000_000_000, "latest": NSNull()]]] as [String: Any]]
             default:
                 envelope = ["ok": false, "code": 9000, "message": "未覆盖路径"]
             }
@@ -167,5 +183,28 @@ final class JoinFlowHostTests: XCTestCase {
         await waitUntil { router.toast != nil }
         XCTAssertEqual(router.familyFlow, .joinCode, "失败回输入邀请码页")
         XCTAssertEqual(router.toast, "家庭成员已满（最多 6 人）", "9026 展示服务端文案")
+    }
+
+    // MARK: 12.30「删除家庭后再建家拉起订阅页但无法支付」
+
+    func testCreateFamilySubscribedSkipsPaywall() async {
+        // 已订阅用户（删家重建场景）建家成功后直接停留建家成功页，不再拉订阅页——
+        // 否则 StoreKit 对已订阅同商品短路不弹支付框，用户感知「无法支付」
+        let model = makeModel(status: .subscribed)
+        router.exitFamilyFlow()
+        model.createFamily(role: .parent, group: .mother)
+        await waitUntil { router.familyFlow == .createdInvite }
+        XCTAssertEqual(router.familyFlow, .createdInvite)
+        XCTAssertNil(router.presentedPaywall, "已订阅建家不得拉订阅页")
+    }
+
+    func testCreateFamilyUnsubscribedStillOpensPaywall() async {
+        // 新用户行为不变：建家成功仍直接拉订阅页（12.22 表 row=4）
+        let model = makeModel(status: .unsubscribed)
+        router.exitFamilyFlow()
+        model.createFamily(role: .parent, group: .mother)
+        await waitUntil { router.presentedPaywall != nil }
+        XCTAssertEqual(router.presentedPaywall, .inviteFamily(entry: .createdPage))
+        XCTAssertEqual(router.familyFlow, .createdInvite)
     }
 }

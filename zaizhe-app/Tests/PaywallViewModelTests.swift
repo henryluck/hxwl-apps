@@ -53,6 +53,19 @@ final class PaywallViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testSubscribeWhileAlreadySubscribedShortCircuitsToPurchased() async {
+        // 12.30 防御：本机已订阅时不调 purchase()（StoreKit 对已订阅同商品短路不弹支付框，
+        // 用户感知「点了没反应」），直接按购买成功收口让路由按来源续接
+        let fake = FakePayService(isSubscribed: true, hasSubscriptionHistory: true)
+        var outcomes: [PaywallOutcome] = []
+        let vm = makeVM(fake) { outcomes.append($0) }
+        await vm.subscribeTapped()
+        XCTAssertEqual(fake.purchaseCalls, [], "已订阅不得再调 purchase")
+        XCTAssertEqual(outcomes, [.purchased])
+        XCTAssertEqual(vm.phase, .idle)
+    }
+
+    @MainActor
     func testSubscribeFailureShowsDialog() async {
         let fake = FakePayService()
         fake.purchaseError = APIError(code: 9000, message: "网络断开")

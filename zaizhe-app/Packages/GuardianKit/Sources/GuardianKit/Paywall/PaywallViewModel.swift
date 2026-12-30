@@ -83,6 +83,14 @@ final class PaywallViewModel: ObservableObject {
             showToast(PaywallPlanPresenter.needAgreementToast)
             return
         }
+        // 12.30 防御：本机已订阅时不再调 purchase()——StoreKitPayService 对「已订阅且同商品」
+        // 短路返回 true 不弹支付框，用户感知是「点了订阅没反应、页面就关了」（删除家庭后
+        // 重建的家庭流入口已改为不拉订阅页，这里是其余入口的兜底）。直接按购买成功收口，
+        // 路由按来源续接（建家页解锁 / 加入续接 / 原地解锁）。
+        if pay.isSubscribed {
+            onOutcome(.purchased)
+            return
+        }
         let productID = selectedPlan.productID(in: config)
         phase = .connecting
         do {

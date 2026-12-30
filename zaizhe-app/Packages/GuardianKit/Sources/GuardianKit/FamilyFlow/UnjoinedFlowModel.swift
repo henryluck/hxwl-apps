@@ -123,6 +123,12 @@ public final class UnjoinedFlowModel: ObservableObject {
     /// 测试反馈（定位 App 12.22 表 row=4）：选择身份创建家庭后应直接拉起订阅，关闭订阅
     /// 停留在家庭创建成功的二维码页面。订阅页来源 `.inviteFamily(.createdPage)` 的关闭
     /// 续接就是留在建家成功页（AppRouter.perform 的 .invite(.unlockCreatedPage) 分支）。
+    ///
+    /// 12.30 修复（「删除家庭后再建家拉起订阅页但无法支付」）：已订阅用户不再拉订阅页。
+    /// 删除家庭不动订阅（服务端 entitlements 一律不动），已订阅者删家重建时此前仍无条件
+    /// 拉订阅页——StoreKitPayService.purchase 对「已订阅且同商品」短路返回 true 不弹支付框，
+    /// 用户看到的是「点了订阅没反应、页面就关了」。现在 status == .subscribed 直接进建家
+    /// 成功页（InviteCreatedView 自身按 status 解锁邀请码），新用户/过期用户行为不变。
     public func createFamily(role: FamilyRole, group: RolePickerCopy.AvatarGroup) {
         guard !inFlight else { return }
         inFlight = true
@@ -132,9 +138,13 @@ public final class UnjoinedFlowModel: ObservableObject {
                 _ = try await familyService.createFamily(role: role, home: nil, group: group.rawValue)
                 router.dismissSheet()   // 若从登录弹层续接
                 router.familyFlow = .createdInvite   // 建家成功与邀请页
-                // 直接拉起订阅页：presentPaywall 会先把在屏 sheet 置 nil，订阅页 binding
-                // 经时序门在 sheet 关闭后放行，无需额外延迟。
-                router.presentPaywall(source: .inviteFamily(entry: .createdPage))
+                guard entitlement.status == .subscribed else {
+                    // 直接拉起订阅页：presentPaywall 会先把在屏 sheet 置 nil，订阅页 binding
+                    // 经时序门在 sheet 关闭后放行，无需额外延迟。
+                    router.presentPaywall(source: .inviteFamily(entry: .createdPage))
+                    return
+                }
+                // 已订阅：停留建家成功页即可，邀请码已解锁
             } catch let error as APIError {
                 router.dismissSheet()
                 router.showToast(error.message)   // 9024「你已在家庭中」等，服务端文案（契约 §5）
