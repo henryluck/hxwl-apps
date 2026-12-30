@@ -58,11 +58,11 @@ def test_restore():
 
 
 def test_verify():
-    """验单接口转发到天枢 V2 验单接口（iosVerifyOrderV2），原样透传 V2 入参。"""
+    """验单接口转发到天枢 V1 验单接口（verifyOrder），原样透传入参。"""
     fake = FakeTianxu(); c = TestClient(_app(fake))
     d = {"transactionId": "123456789012345", "simulatesAskToBuyInSandbox": False, "identifier": "123"}
     _post(c, "/api/v1/store/verify", d)
-    assert fake.calls[0] == ("commerce_pay_service/api/purchase/iosVerifyOrderV2", d)
+    assert fake.calls[0] == ("commerce_pay_service/api/purchase/verifyOrder", d)
 
 
 def test_verify_forwards_sandbox_environment():

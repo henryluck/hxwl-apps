@@ -106,14 +106,17 @@ async def restore(request: Request, req: ParsedRequest = Depends(parse_request),
 @router.post("/api/v1/store/verify")
 async def verify(request: Request, req: ParsedRequest = Depends(parse_request),
                  tianxu: TianxuClient = Depends(get_tianxu)):
-    """验单（V2）：转发到天枢 commerce_pay_service/api/purchase/iosVerifyOrderV2（应用权益字段不转发），成功后记录权益
-    V2 纯 transactionId 验单入参：transactionId + simulatesAskToBuyInSandbox + identifier + uuidString（+ 可选 receiptData）"""
+    """验单：转发到天枢 commerce_pay_service/api/purchase/verifyOrder（应用权益字段不转发），成功后记录权益
+
+    12.30 排查：4115211 的 iosVerifyOrderV2 验签全部失败（天枢返回 {"code": -1, "msg": "验证签名失败"}，
+    3 天 1528 次 0 成功；4115205/4115206 同接口成功）。按产品侧指示改回 V1 verifyOrder 验证。
+    """
     if (not isinstance(req.data, dict)
             or not isinstance(req.data.get("simulatesAskToBuyInSandbox"), bool)):
         return error_response(CODE_INVALID_REQUEST, "simulatesAskToBuyInSandbox 必须为布尔值")
     meta, data = _split_app_fields(req.data)
     result = await tianxu.forward(
-        "commerce_pay_service/api/purchase/iosVerifyOrderV2", _ad(req), data, rid=req.rid)
+        "commerce_pay_service/api/purchase/verifyOrder", _ad(req), data, rid=req.rid)
     await _sync_entitlement(request.app.state, req, meta, result)
     return result
 
