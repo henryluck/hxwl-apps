@@ -3,7 +3,7 @@ import json
 from typing import Any, Optional
 
 from app.errors import CODE_BUSINESS_INVALID, FamilyError
-from app.family import families
+from app.family import families, geofence
 from app.family.db import Database
 
 
@@ -59,7 +59,12 @@ async def _forget_place(db: Database, family_id: int, place_id: int) -> None:
 
 
 async def save_place(db: Database, user_id: int, payload: Any, now: int) -> dict:
-    """新建或编辑地点。带 id 为编辑；「家」不可改名，只能改位置、地址、半径。"""
+    """新建或编辑地点。带 id 为编辑；「家」不可改名，只能改位置、地址、半径。
+
+    返回快照 + `changes`（本次保存导致的成员到达/离开，供路由层推送）。坐标或半径实际
+    变化时，对家庭所有父母成员的最新位置按新地点重算内外状态并产生事件（测试反馈
+    12.29 表 row 47：改围栏后此前不重算，人已在新围栏外时永远不「跨越」、收不到提醒）。
+    """
     m = await families.require_membership(db, user_id)
     families.require_owner(m)
     p = payload if isinstance(payload, dict) else {}
@@ -78,12 +83,14 @@ async def save_place(db: Database, user_id: int, payload: Any, now: int) -> dict
     else:
         name = _text(p.get("name"), 12, "地点名称")
         address = _text(p.get("address"), 40, "地址")
+    changes = []
     async with db.transaction():
         # 同名判断放在事务里，和写入原子化：并发保存同名地点时，后来者拿 9028，而不是存出两个同名地点
         dup = await db.one("SELECT id FROM places WHERE family_id = ? AND name = ? AND id IS NOT ?",
                            (family_id, name, existing["id"] if existing else 0))
         if dup is not None:
             raise FamilyError(CODE_BUSINESS_INVALID, "已有同名地点，请换个名称")
+        geometry_changed = True
         if existing is None:
             if lat is None:
                 raise FamilyError(CODE_BUSINESS_INVALID, "请在地图上选择地点位置")
@@ -96,11 +103,65 @@ async def save_place(db: Database, user_id: int, payload: Any, now: int) -> dict
         else:
             if lat is None:  # 编辑时未带坐标 → 沿用原坐标
                 lat, lng = existing["lat"], existing["lng"]
+            geometry_changed = (lat != existing["lat"] or lng != existing["lng"]
+                                or radius != existing["radius_m"])
             await db.execute(
                 "UPDATE places SET name = ?, address = ?, lat = ?, lng = ?, radius_m = ? WHERE id = ?",
                 (name, address, lat, lng, radius, existing["id"]))
+        # 只改名称/地址不重算：围栏几何没变，内外状态不会变
+        if geometry_changed:
+            changes = await _reconcile_members(db, family_id, now)
         await families.add_log(db, family_id, "常用地点已保存", name, now)
-    return await families.snapshot(db, user_id, now)
+    return {**await families.snapshot(db, user_id, now), "changes": changes}
+
+
+async def _reconcile_members(db: Database, family_id: int, now: int) -> list:
+    """地点几何变化后，按家庭所有父母成员的最新位置重算内外状态，产生到达/离开事件。
+
+    在调用方事务内执行。无最新位置的成员跳过（等首个上报点按 initial_state 记状态）。
+    事件时间取该成员最新位置的 ts（与上报产生的事件同口径）；home_since_at 随家的 in/out
+    同步。该地点的待确认标记一并清掉（状态已按新围栏定论，不再需要 2 点确认）。
+    返回 [{placeId, action, placeName, isHome, ts, userId}]。
+    """
+    rows = await db.all(
+        "SELECT id, name, lat, lng, radius_m, is_home FROM places "
+        "WHERE family_id = ? AND lat IS NOT NULL AND lng IS NOT NULL", (family_id,))
+    places = [{"id": r["id"], "name": r["name"], "lat": r["lat"], "lng": r["lng"],
+               "radius": r["radius_m"], "isHome": bool(r["is_home"])} for r in rows]
+    if not places:
+        return []
+    home_id = next((x["id"] for x in places if x["isHome"]), None)
+    by_id = {x["id"]: x for x in places}
+    rows = await db.all(
+        "SELECT l.* FROM member_location l JOIN members m ON m.user_id = l.user_id "
+        "WHERE m.family_id = ? AND m.role = 'parent'", (family_id,))
+    changes = []
+    for loc in rows:
+        prev_inside = json.loads(loc["inside_place_ids"] or "[]")
+        pending = json.loads(loc["pending_place_ids"] or "[]")
+        inside, produced = geofence.reconcile(prev_inside, places, loc["lat"], loc["lng"])
+        touched = {c["placeId"] for c in produced}
+        pending = [pid for pid in pending if pid not in touched]
+        if not produced and inside == sorted(prev_inside):
+            continue
+        home_since = loc["home_since_at"]
+        if home_id in touched:
+            home_action = next(c["action"] for c in produced if c["placeId"] == home_id)
+            home_since = loc["ts"] if home_action == "in" else 0
+        for ch in produced:
+            place = by_id[ch["placeId"]]
+            payload = {"placeId": place["id"], "placeName": place["name"], "action": ch["action"],
+                       "isHome": place["isHome"]}
+            await db.execute(
+                "INSERT INTO events (family_id, actor_id, subject_id, type, payload, created_at) "
+                "VALUES (?, ?, ?, 'place', ?, ?)",
+                (family_id, loc["user_id"], loc["user_id"], json.dumps(payload), loc["ts"]))
+            changes.append({**payload, "ts": loc["ts"], "userId": loc["user_id"]})
+        await db.execute(
+            "UPDATE member_location SET inside_place_ids = ?, pending_place_ids = ?, home_since_at = ? "
+            "WHERE user_id = ?",
+            (json.dumps(inside), json.dumps(pending), home_since, loc["user_id"]))
+    return changes
 
 
 async def delete_place(db: Database, user_id: int, place_id: Any, now: int) -> dict:

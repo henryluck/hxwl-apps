@@ -46,3 +46,26 @@ def evaluate(prev_inside: list, pending: list, places: list, lat: float, lng: fl
         else:
             new_pending.append(pid)
     return inside, new_pending, changes
+
+
+def reconcile(prev_inside: list, places: list, lat: float, lng: float) -> tuple:
+    """地点新增/改动后，用成员的**最新位置**按新地点列表重算内外状态，返回 (inside, changes)。
+
+    与 initial_state 同口径：按严格半径（不含 50 米滞回）判定，不经 2 点确认——这是对已知位置
+    的即时重算而非新上报点。旧在内、现在不在 → out；旧不在、现在在内 → in。
+    测试反馈（12.29 表 row 47）：把「家」围栏改到别处后，被守护人一直收不到提醒——
+    此前只有下一个上报点跨越边界才产生事件，改围栏本身不重算，而人早已在新围栏之外，
+    永远不会「跨越」。
+    """
+    now_inside = {p["id"] for p in places
+                  if distance_m(lat, lng, p["lat"], p["lng"]) <= p["radius"]}
+    known = {p["id"] for p in places}
+    prev = set(pid for pid in prev_inside if pid in known)  # 已删除地点的死 id 不算「离开」
+    changes = []
+    for pid in prev_inside:
+        if pid in known and pid not in now_inside:
+            changes.append({"placeId": pid, "action": "out"})
+    for p in places:
+        if p["id"] in now_inside and p["id"] not in prev:
+            changes.append({"placeId": p["id"], "action": "in"})
+    return sorted(now_inside), changes

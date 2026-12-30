@@ -34,3 +34,26 @@ def test_leave_requires_radius_plus_hysteresis():
 def test_initial_state_records_without_events():
     assert geofence.initial_state(PLACES, 31.2301, 121.47) == ([1], [])
     assert geofence.initial_state(PLACES, 31.2330, 121.47) == ([], [])
+
+
+def test_reconcile_uses_strict_radius_without_confirmation():
+    """地点改动后按最新位置即时重算：旧在内现在不在 → out；旧不在现在在内 → in；不走 2 点确认。"""
+    # 位置约 222 米：在 200 米严格半径外、在 +50 米滞回带内。上报判定会保持「在内」，重算按严格半径判「在外」
+    inside, changes = geofence.reconcile([1], PLACES, 31.2320, 121.47)
+    assert (inside, changes) == ([], [{"placeId": 1, "action": "out"}])
+    # 位置约 11 米：此前在外（如围栏刚挪过来），重算立即「到达」
+    inside, changes = geofence.reconcile([], PLACES, 31.2301, 121.47)
+    assert (inside, changes) == ([1], [{"placeId": 1, "action": "in"}])
+    # 状态未变：无事件
+    assert geofence.reconcile([1], PLACES, 31.2301, 121.47) == ([1], [])
+    assert geofence.reconcile([], PLACES, 31.2330, 121.47) == ([], [])
+    # 状态里已删除地点的 id 不再出现在新状态里，也不产生「离开」
+    inside, changes = geofence.reconcile([1, 999], PLACES, 31.2301, 121.47)
+    assert (inside, changes) == ([1], [])
+
+
+def test_reconcile_multiple_places():
+    # 挪到菜市场附近（家约 3.3 公里外）：同时产生离开家、到达菜市场
+    inside, changes = geofence.reconcile([1], PLACES, 31.2001, 121.47)
+    assert inside == [2]
+    assert changes == [{"placeId": 1, "action": "out"}, {"placeId": 2, "action": "in"}]

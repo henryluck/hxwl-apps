@@ -1,4 +1,5 @@
-"""常用地点：新建/编辑/删除规则、「家」的保护、同名校验、家庭消息。"""
+"""常用地点：新建/编辑/删除规则、「家」的保护、同名校验、家庭消息、改围栏即时重算。"""
+import json
 import pytest
 
 from app.errors import CODE_BUSINESS_INVALID, CODE_FORBIDDEN, FamilyError
@@ -132,3 +133,77 @@ async def test_edit_without_radius_keeps_original(db):
     r = await places.save_place(
         db, owner, {"id": snap["places"][1]["id"], "name": "父母家", "address": "人民路 3 号"}, 1_000_001)
     assert (r["places"][1]["radius"], r["places"][1]["address"]) == (300, "人民路 3 号")
+
+
+async def test_moving_fence_reconciles_members_and_notifies(db):
+    """测试反馈 12.29 表 row 47：把「家」围栏挪到别处，被守护人（已上报过位置）要立刻收到离开提醒。
+
+    之前只记「初始在外」不产生事件，而人早已在新围栏外，之后永远不会「跨越」。
+    """
+    from app.family import location
+    from tests.family_helpers import family_with_parent
+
+    now = 1_000_000
+    owner, parent, fid = await family_with_parent(db, now)
+    await location.report_points(db, parent, {"points": [{"lat": 31.2301, "lng": 121.47, "acc": 10, "ts": now}]}, now)
+    row = await db.one("SELECT inside_place_ids, home_since_at FROM member_location WHERE user_id = ?", (parent,))
+    assert (row["inside_place_ids"], row["home_since_at"]) == ("[1]", now)  # 在家
+
+    # 把家挪到西安：妈妈按最新位置立刻「离开家」
+    r = await places.save_place(db, owner, {"id": 1, "address": "西安", "lat": 34.34, "lng": 108.94, "radius": 200}, now + 1)
+    assert r["changes"] == [{"placeId": 1, "placeName": "家", "action": "out", "isHome": True,
+                             "ts": now, "userId": parent}]
+    row = await db.one("SELECT inside_place_ids, home_since_at FROM member_location WHERE user_id = ?", (parent,))
+    assert (row["inside_place_ids"], row["home_since_at"]) == ("[]", 0)
+    events = await db.all("SELECT type, payload, created_at, actor_id FROM events ORDER BY id")
+    assert len(events) == 1 and events[0]["type"] == "place" and events[0]["actor_id"] == parent
+    assert json.loads(events[0]["payload"])["action"] == "out" and events[0]["created_at"] == now
+
+    # 只改地址/名称：几何没变，不重算、不重复产生事件
+    r = await places.save_place(db, owner, {"id": 1, "address": "西安雁塔"}, now + 2)
+    assert r["changes"] == []
+    assert len(await db.all("SELECT id FROM events")) == 1
+
+    # 新建地点刚好套住妈妈的位置：立刻「到达」
+    r = await places.save_place(db, owner, {**NEW, "name": "附近公园", "lat": 31.2301, "lng": 121.47}, now + 3)
+    park_id = next(p["id"] for p in r["places"] if p["name"] == "附近公园")
+    assert [(c["placeId"], c["action"]) for c in r["changes"]] == [(park_id, "in")]
+
+    # 把家挪回妈妈身边：立刻「到家」，home_since_at = 最新位置时间
+    r = await places.save_place(db, owner, {"id": 1, "lat": 31.23, "lng": 121.47, "radius": 200}, now + 4)
+    assert [(c["placeId"], c["action"]) for c in r["changes"]] == [(1, "in")]
+    row = await db.one("SELECT inside_place_ids, home_since_at FROM member_location WHERE user_id = ?", (parent,))
+    assert (row["inside_place_ids"], row["home_since_at"]) == (json.dumps([1, park_id]), now)
+
+
+async def test_reconcile_skips_members_without_location_and_children(db):
+    """没上报过位置的父母成员不处理；子女成员（创建者）即使有 member_location 行也不参与。"""
+    from tests.family_helpers import family_with_parent
+
+    now = 1_000_000
+    owner, parent, fid = await family_with_parent(db, now)
+    await db.execute("INSERT INTO member_location (user_id, lat, lng, ts) VALUES (?, 31.23, 121.47, ?)", (owner, now))
+    r = await places.save_place(db, owner, {"id": 1, "lat": 34.34, "lng": 108.94, "radius": 200}, now)
+    assert r["changes"] == []
+    assert await db.all("SELECT id FROM events") == []
+    assert (await db.one("SELECT * FROM member_location WHERE user_id = ?", (owner,)))["inside_place_ids"] == "[]"
+
+
+async def test_reconcile_clears_pending_for_touched_place(db):
+    """待确认标记随重算定论：到达后 pending 清掉，之后上报点不会再重复产生一次「到达」。"""
+    from app.family import location
+    from tests.family_helpers import family_with_parent
+
+    now = 1_000_000
+    owner, parent, fid = await family_with_parent(db, now)
+    await location.report_points(db, parent, {"points": [{"lat": 31.2330, "lng": 121.47, "acc": 10, "ts": now}]}, now)  # 首点在外
+    await location.report_points(db, parent, {"points": [{"lat": 31.2301, "lng": 121.47, "acc": 10, "ts": now + 60_000}]}, now)  # 进家：待确认
+    loc = await db.one("SELECT pending_place_ids FROM member_location WHERE user_id = ?", (parent,))
+    assert json.loads(loc["pending_place_ids"]) == [1]
+
+    r = await places.save_place(db, owner, {"id": 1, "lat": 31.2301, "lng": 121.47, "radius": 200}, now + 61_000)
+    assert [(c["placeId"], c["action"]) for c in r["changes"]] == [(1, "in")]
+    loc = await db.one("SELECT inside_place_ids, pending_place_ids FROM member_location WHERE user_id = ?", (parent,))
+    assert (json.loads(loc["inside_place_ids"]), json.loads(loc["pending_place_ids"])) == ([1], [])
+    r = await location.report_points(db, parent, {"points": [{"lat": 31.2301, "lng": 121.47, "acc": 10, "ts": now + 120_000}]}, now)
+    assert r["changes"] == []  # 已到达过，不再重复
