@@ -42,6 +42,8 @@ struct ShellRootView: View {
     @State private var didTriggerPaywall = false   // 防重入：本次启动只触发一次订阅页
     @State private var entitlementReady = false    // isPro 查询完成（启动时等 StoreKit）
     @State private var splashSequenceDone = false  // 开机图/视频播完、功能页面已显示
+    /// 本会话权限流程（ATT/通知）是否已启动：启动即跑一次，防 onAppear 等多处重复触发
+    @State private var permissionFlowStarted = false
     /// 冷启时引导是否已完成（上次会话走完 = 复访用户）。onAppear 快照，此后
     /// finishedOnboarding 的变化不影响它——tryTriggerPaywall 靠它区分
     /// 「复访（应弹订阅墙）」与「本次启动刚走完引导（防二弹，不弹）」。
@@ -172,6 +174,9 @@ struct ShellRootView: View {
             // hasFinishedOnboarding 判过一次，这里幂等兜底（无引导页配置但标志为 false 时，
             // 主界面仍会出现 AR Tab，SDK 必须就绪，否则建图即崩）
             if !needsOnboarding { startBaiduIfNeeded() }
+            // 【2026-12-30 需求】ATT + 通知权限：启动 App 立刻申请，不再等 splash/引导/订阅链路结束。
+            // PermissionFlowController 内部会先等 App 回到 active 再弹，且只在未决时弹一次。
+            tryTriggerPermissionFlow()
         }
         .onChange(of: finishedOnboarding) { done in
             // 引导页走完（含末尾订阅页被关闭）→ 检查 isPro + retention 决定是否弹挽留页（已购挽留不再弹）
@@ -217,7 +222,7 @@ struct ShellRootView: View {
             // 开机图/视频播完、功能页面开始显示 → 此时才拉起启动订阅页（splash 期间不弹）
             splashSequenceDone = true
             tryTriggerPaywall()
-            tryTriggerPermissionFlow()
+            // 【2026-12-30 需求】ATT/通知权限改为启动立刻申请（onAppear 已触发），此处不再重复调
         }
         .onReceive(NotificationCenter.default.publisher(for: .presentLegalDoc)) { note in
             if let doc = note.userInfo?["doc"] as? String {
@@ -243,26 +248,17 @@ struct ShellRootView: View {
                 NotificationCenter.default.post(name: .paywallDidDismiss, object: nil)
                 if capabilities.pay.isPro {
                     seenPaywall = true
-                    tryTriggerPermissionFlow()   // 订阅页消失 → 走 ATT/通知/定位权限流程
                 } else if shouldOfferRetention {
                     DispatchQueue.main.async { showRetention = true }
                 } else {
                     seenPaywall = true
-                    tryTriggerPermissionFlow()   // 订阅页消失 → 走 ATT/通知/定位权限流程
                 }
             }
         }
         .onChange(of: showRetention) { shown in
-            if !shown {
-                seenPaywall = true
-                // 挽留页也消失了（订阅链路彻底结束）→ 此时才弹 ATT/通知，NavKit 请求定位
-                tryTriggerPermissionFlow()
-            }
+            if !shown { seenPaywall = true }
         }
         .onChange(of: finishedOnboarding) { done in
-            // 引导末页订阅页关闭时 OnboardingFlow 才回调 onFinish（finishedOnboarding=true），
-            // 与下方「引导页走完」分支同一时机：订阅链路结束 → 权限流程
-            if done { tryTriggerPermissionFlow() }
             // 广点通转化 SDK：新用户走完引导（隐私同意完成）→ 初始化 + 启动上报
             if done { gdtConversion.startIfNeeded() }
             // 巨量引擎：新用户走完引导（隐私同意完成）→ 放行采集数据上报
@@ -444,25 +440,14 @@ struct ShellRootView: View {
         DispatchQueue.main.async { showPaywall = true }
     }
 
-    /// 触发权限流程（ATT → 通知 → 定位）：订阅链路（订阅页/挽留页/引导）彻底结束后才跑。
-    /// 系统权限弹窗一次只显示一个，PermissionFlowController 内部 await 串行；
-    /// 定位由 NavKit 监听 `.permissionFlowDidFinish` 后调 LocationService 请求。
-    /// 首次之后不重复弹（UserDefaults 标记）。
-    ///
-    /// 【Bug 修复·行6/7】此前门控读 `showPaywall || showRetention` 的瞬时 UI 状态：
-    /// `tryTriggerPaywall` 用 `DispatchQueue.main.async` 延迟一帧才置 `showPaywall = true`，
-    /// 同帧触发的权限流程读到 false 就直接开跑 → ATT 弹窗被订阅页盖住（用户永远看不到）
-    /// 或时序上抢在订阅页前弹（观感即"没拉起"）。改用链路状态判断：
-    /// didTriggerPaywall=true 表示订阅墙已在本轮启动弹出，必须等订阅链路走完（seenPaywall）。
+    /// 触发权限流程（ATT → 通知 → 定位）。
+    /// 【2026-12-30 需求】改为 **启动 App 立刻申请**：onAppear 即跑，不再等 splash/引导/订阅页/挽留页结束。
+    /// 系统权限弹窗一次只显示一个，PermissionFlowController 内部 await 串行并先等 App 回到 active；
+    /// 定位由 NavKit 监听 `.permissionFlowDidFinish` 后调 LocationService 请求（首页可见时才弹）。
+    /// 首次之后不重复弹（UserDefaults 标记 + 本会话防重入）。
     private func tryTriggerPermissionFlow() {
-        // 【2026-12-29 真机复现根因】引导页还在显示时绝不跑权限流程（ATT/通知/定位都不得
-        // 压在引导页或引导末页的订阅页上）。此前只门控订阅链路，splash 结束通知一到就跑，
-        // 引导期间定位弹窗直接叠在订阅页上。引导完成后 onChange(finishedOnboarding) 会再调。
-        if needsOnboarding { return }
-        // 本轮启动已拉起订阅墙但链路未走完（订阅页/挽留页还在）→ 等后续关闭回调再触发
-        if didTriggerPaywall && !seenPaywall { return }
-        // 挽留页正在展示 → 等
-        if showRetention { return }
+        guard !permissionFlowStarted else { return }
+        permissionFlowStarted = true
         Task { @MainActor in
             await PermissionFlowController.runIfNeeded()
         }

@@ -6,13 +6,12 @@ import UserNotifications
 
 // MARK: - 权限统一编排（网络/通知/ATT/定位）
 //
-// 需求时序（导航类 App）：
-//   1. ATT 弹窗：订阅页消失（且开机序列结束）之后弹——splash/订阅页期间绝不弹，
-//      否则弹窗叠弹窗且打断转化链路。
+// 需求时序（导航类 App，2026-12-30 调整）：
+//   1. ATT 弹窗：**启动 App 立刻申请**（ShellRootView.onAppear 即跑），不再等 splash/引导/
+//      订阅页结束。runIfNeeded 内部先等 App 回到 active 再弹。
 //   2. 通知权限：ATT 之后立刻弹（系统限制一次只显示一个系统弹窗，串行排队）。
-//   3. 定位权限：不在这里弹——由 NavKit 在收到 `.permissionFlowDidFinish` 通知后
-//      调 LocationService.requestAuthorization()（弹 requestWhenInUseAuthorization）。
-//      定位等订阅页面完全消失再弹，链路与此处一致。
+//   3. 定位权限：不在这里弹——由 NavKit 在收到 `.permissionFlowDidFinish` 通知后置标记，
+//      首页（NavigateHomeView）真正可见时再调 LocationService.requestAuthorization()。
 //   4. 网络权限：iOS 无「网络权限弹窗」（蜂窝数据开关在系统设置，国内设备联网弹窗由
 //      系统在首次网络请求时自动触发），无需代码索权。
 //
@@ -146,7 +145,8 @@ public enum PermissionFlowController {
     }
 
     /// 执行权限流程：ATT → 通知 → 通知 NavKit 请求定位。
-    /// 必须在订阅页/挽留页完全消失之后调用（宿主 ShellRootView 负责时序）。
+    /// 【2026-12-30】宿主在 ShellRootView.onAppear 启动即调（不再等订阅链路结束）；
+    /// 内部先等 App 回到 active 再弹，且只在本会话首次未决时弹。
     @MainActor
     public static func runIfNeeded() async {
         #if DEBUG

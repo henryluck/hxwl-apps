@@ -727,9 +727,16 @@ public struct PaywallView: View {
             .frame(maxWidth: .infinity)
             .background {
                 RoundedRectangle(cornerRadius: 13)
-                    .strokeBorder(selected ? Ink.borderStrong : Ink.border,
-                                  lineWidth: selected ? 2 : 1.5)
+                    .fill(Color.white.opacity(0.001))
+                    .overlay(RoundedRectangle(cornerRadius: 13)
+                        .strokeBorder(selected ? Ink.borderStrong : Ink.border,
+                                      lineWidth: selected ? 2 : 1.5))
             }
+            // 【2026-12-30】整卡可点：此前 background 只有 strokeBorder（内部透明），
+            // Button 的命中区域只覆盖 radiobox/文字/价格等有像素的子视图，卡片空白处
+            // 点不动——表现为"只有点 radiobox 才能切换"。contentShape 把整张卡片
+            //（含 padding）定义为命中区域，不依赖子视图像素。
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(planTitle(target))，\(planPrice(target))")
