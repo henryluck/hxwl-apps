@@ -96,11 +96,15 @@ ssh "${SSH_BASE[@]}" "$TARGET" 'echo SSH_OK; id -un; head -2 /etc/os-release 2>/
 
 # ================================================================ 1. 打包
 log "1/5 打包代码"
+# 12.30 优化：app/static（三产品线静态资源，~935MB）从主包剥离，改走 rsync 增量（§1b）。
+# 此前每次部署都把 935MB 全量 tar + scp（压缩后 ~476MB，走 socks5 代理 10 分钟以上），
+# 哪怕只改一行 Python。剥离后主包只有代码（~1MB），秒传。
+# 远端脚本不动：static 已在 $APP_DIR/app/static，代码 tar 解包不会碰它（包里没有）。
 tar czf "$TARBALL" -C "$REPO_ROOT" \
     --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
     --exclude='._*' --exclude='.venv' --exclude='.venv313' --exclude='.git' \
     --exclude='.pytest_cache' --exclude='.omc' --exclude='.superpowers' \
-    --exclude='docs/superpowers' \
+    --exclude='docs/superpowers' --exclude='app/static' \
     app requirements.txt README.md scripts keys
 # 运营态文件单独打包（随发布物上传，但线上已有则保留，见远端脚本 §C）
 # —— 映射表属热编辑配置：首次部署播种默认值，之后线上热编辑版本优先，绝不回退。
@@ -460,6 +464,22 @@ EOS
 
 # ================================================================ 3. 上传
 log "3/5 上传到 $DEPLOY_HOST:/tmp/"
+# 3a. 静态资源 rsync 增量（12.30 优化）：按 size+mtime 只传变化文件，首次全量、之后秒级。
+#     --delete 让远端删除本地已删的文件（与 tar 全量覆盖语义一致）；排除 macOS 垃圾文件。
+#     线上 app/static/ 根下的 privacy.html / terms.html 是 10-29 的历史文件（git 已删、本地没有），
+#     远端自检 §F/§H 仍以它们为探针——用 --exclude 保护不被 --delete 清掉。
+#     --no-o --no-g：不比对属主/属组（远端由 §B chown -R 统一为 edgeapp，避免每次都标 og 差异）。
+#     本地 openrsync 与服务端 rsync 3.x 协议兼容；走 ~/.ssh/config 的 ProxyCommand。
+if [ -d "$REPO_ROOT/app/static" ]; then
+    log "3a. rsync 静态资源 → $APP_DIR/app/static（增量）"
+    rsync -az --delete --no-o --no-g --stats \
+        --exclude='__pycache__' --exclude='.DS_Store' --exclude='._*' \
+        --exclude='/privacy.html' --exclude='/terms.html' \
+        -e "ssh ${SSH_BASE[*]}" \
+        "$REPO_ROOT/app/static/" "$TARGET:$APP_DIR/app/static/" \
+        || die "rsync 静态资源失败"
+fi
+# 3b. 代码包 + env + 远端脚本
 SCP_FILES=("$TARBALL" "$ENVFILE" "$REMOTE_SH")
 if [ -f "$WORK/paywall-map.tar.gz" ]; then
     SCP_FILES+=("$WORK/paywall-map.tar.gz")
