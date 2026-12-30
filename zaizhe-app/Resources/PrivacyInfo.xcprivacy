@@ -7,10 +7,13 @@
 	     systemUptime 三类 Required Reason API（来自高德 SDK），此前未申报。以下按 Apple
 	     推荐的「App 自身容器内文件」+「测量耗时」口径补齐；如 ASC 邮件给出 ITMS-91053
 	     并点名其他类别，在此继续追加。 -->
-	<!-- App 使用 IDFA 做广告归因（ATT），属 Apple 定义的 Tracking -->
+	<!-- 本 App 不接入基于域名的跟踪（未接入需 ATT 授权的广告归因网络）。
+	     12-29 build 15 提审被驳回 ITMS-91064「NSPrivacyTracking must be true if
+	     NSPrivacyTrackingDomains isn't empty」——Apple 校验实为双向：Tracking=true 时
+	     TrackingDomains 必须非空，空数组 + true 同样被判「invalid tracking information」。
+	     以后若接入需 ATT 的归因域名，这里改回 true 并把域名列进 TrackingDomains。 -->
 	<key>NSPrivacyTracking</key>
-	<true/>
-	<!-- 上线前按归因厂商要求补充跟踪域名；开发期为空数组占位 -->
+	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
