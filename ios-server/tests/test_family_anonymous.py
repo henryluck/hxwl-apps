@@ -184,20 +184,13 @@ def test_switch_apple_id_on_same_device_creates_new_user_and_moves_device(family
     assert _user_row(app, first)["device_user_id"] == "dev-1"
 
 
-def test_deleted_anonymous_user_is_recreated_fresh(family_app):
-    """注销（删 users 行）后再匿名登录 → 新 id，旧权益不复活。"""
+def test_account_delete_route_removed(family_app):
+    """V4.12.5 P 组：产品无应用账号，/family/account/delete 已下线（Apple 5.1.1(v) 口径：
+    没有应用账号就不需要账号删除入口；个人信息删除走客服 / 邮箱）。"""
     client, app = family_app
-    token, uid = anon_sign_in(client)
-    _grant_direct(app, uid, 30 * DAY)
-    r = call(client, "/api/v1/family/account/delete", {}, token=token)
-    assert r.json()["ok"] is True
-    _, new_uid = anon_sign_in(client)
-    assert new_uid != uid
-
-    async def active():
-        from app.family.timeutil import now_ms
-        return await entitlement.is_active(app.state.family_db, new_uid, now_ms())
-    assert asyncio.run(active()) is False
+    token, _uid = anon_sign_in(client)
+    r = client.post("/api/v1/family/account/delete", json={})
+    assert r.status_code in (404, 405)   # 405：SPA 兜底路由只接 GET
 
 
 # ---- 服务层：resolve_apple_login 的并发与边界 ----

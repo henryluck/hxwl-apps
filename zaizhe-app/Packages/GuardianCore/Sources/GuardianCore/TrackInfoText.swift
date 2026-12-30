@@ -1,9 +1,10 @@
 import Foundation
 
 // MARK: - 位置与今日轨迹页文案（Task 38；原型 child.html `track` 入口逐字；
-// V4.12.3 今日轨迹专项：底部列表改为「今日行程」，口径见 TR07）
+// V4.12.3 今日轨迹专项：底部列表改为「今日行程」，口径见 TR07；
+// V4.12.5 T 组：取消点详情 / 坐标 / 计数 / 右箭头，行改两列）
 
-/// 轨迹页的标题、说明条、行程行与记录点行文案。
+/// 轨迹页的标题、说明条与行程行文案（V4.12.5 T 组：两列行，无记录点 / 坐标 / 计数）。
 public enum TrackInfoText {
 
     /// 页面标题（原型 `people[journalPerson].name+'的位置与今日轨迹'`，child.html:1654）
@@ -14,48 +15,56 @@ public enum TrackInfoText {
     /// 「今日行程」标题（V4.12.3 TR07：底部列表名）
     public static let itineraryTitle = "今日行程"
 
-    /// 行程明细弹层标题
-    public static let sectionSheetTitle = "行程明细"
-
-    /// 记录点弹层标题（旧入口保留兼容；V4.12.3 起页面入口改为「今日行程」）
-    public static let recordsSheetTitle = "今日的记录点"
+    /// V4.12.5 T 组：点详情弹层 / 记录点列表已取消（T17「无坐标弹窗」），不再有 sheet 标题
 
     /// 地图下说明条（原型 `$('#ranges')`：有轨迹「仅保留当天轨迹，每天 0 点清空」；无轨迹加「今日暂无轨迹」前缀）
     public static func rangeBar(pointCount: Int) -> String {
         pointCount > 0 ? "仅保留当天轨迹，每天 0 点清空" : "今日暂无轨迹 · 每天 0 点清空"
     }
 
-    /// 汇总行（今日 · N 个记录点；旧版后缀「分段显示 / 记录位于同一地点」已被行程列表取代，
-    /// 只保留点数；`now` 形参按前序计划冻结保留）
-    public static func summary(pointCount: Int, hasMultipleSegments: Bool,
-                               allSamePlace: Bool, now: Millis) -> String {
-        var line = "今日 · \(pointCount) 个记录点"
-        if pointCount == 0 {
-            line += " · 暂无轨迹"
-        } else if pointCount == 1 {
-            line += " · 仅有一个位置点"
-        }
-        return line
-    }
-
     // MARK: 今日行程（V4.12.3 TR07）
 
-    /// 行程行摘要：`HH:mm–HH:mm · {地点或移动} · {时长}`。
-    /// - stay：地点名（placeName 为空 → 「未命名地点」，不默认写「家」）+ 停留时长
-    /// - move：「移动」（有起终地名时「起点 → 终点」，本版服务端不提供地名，固定「移动」）+ 时长
-    /// - observation：「位置记录」，不显示时长（TR07：未满 15 分钟不写成已停留）
-    public static func sectionRow(kind: TrackSectionKind, start: Millis, end: Millis,
-                                  durationMs: Millis?, placeName: String?) -> String {
-        let range = "\(TimeText.clock(start))–\(TimeText.clock(end))"
+    /// 行程行时间（两列布局左列第二行；原型 02「09:12–09:41」）
+    public static func sectionTime(start: Millis, end: Millis) -> String {
+        "\(TimeText.clock(start))–\(TimeText.clock(end))"
+    }
+
+    /// 行程行标题（两列布局左列第一行）：
+    /// - stay：地点名（placeName 为空 → 「地点待确认」，不默认写「家」，T16）
+    /// - move：「家 → 清溪公园」（起终地名都有时；本版服务端只给停留地名，缺任一 → 「移动」）
+    /// - observation：有地名用地名（T04「仅显示地点和时间」），否则「位置记录」
+    public static func sectionTitle(kind: TrackSectionKind, placeName: String?,
+                                    fromPlaceName: String? = nil, toPlaceName: String? = nil) -> String {
+        let named = placeName.flatMap { $0.isEmpty ? nil : $0 }
         switch kind {
         case .stay:
-            let name = (placeName?.isEmpty == false) ? placeName! : "未命名地点"
-            return "\(range) · \(name) · 停留 \(durationText(durationMs))"
+            return named ?? "地点待确认"
         case .move:
-            return "\(range) · 移动 · \(durationText(durationMs))"
+            if let from = fromPlaceName, !from.isEmpty, let to = toPlaceName, !to.isEmpty {
+                return "\(from) → \(to)"
+            }
+            return "移动"
         case .observation:
-            return "\(range) · 位置记录"
+            return named ?? "位置记录"
         }
+    }
+
+    /// 行程行右列（「停留 1 小时 25 分钟」/「移动 15 分钟」/「位置记录」→ 空串不显示时长，T04）
+    public static func sectionTrailing(kind: TrackSectionKind, durationMs: Millis?) -> String {
+        switch kind {
+        case .stay: return "停留 \(durationText(durationMs))"
+        case .move: return "移动 \(durationText(durationMs))"
+        case .observation: return ""   // 未满 10 分钟不四舍五入成停留
+        }
+    }
+
+    /// 整行文案（无障碍 label / 单行测试用）：`HH:mm–HH:mm · {标题} · {右列}`
+    public static func sectionRow(kind: TrackSectionKind, start: Millis, end: Millis,
+                                  durationMs: Millis?, placeName: String?,
+                                  fromPlaceName: String? = nil, toPlaceName: String? = nil) -> String {
+        let trailing = sectionTrailing(kind: kind, durationMs: durationMs)
+        return "\(sectionTime(start: start, end: end)) · \(sectionTitle(kind: kind, placeName: placeName, fromPlaceName: fromPlaceName, toPlaceName: toPlaceName))"
+            + (trailing.isEmpty ? "" : " · \(trailing)")
     }
 
     /// 时长文案：分钟向下取整；正时长不足一分钟 → 「不足 1 分钟」；nil → 空串
@@ -68,30 +77,5 @@ public enum TrackInfoText {
             return m == 0 ? "\(h) 小时" : "\(h) 小时 \(m) 分钟"
         }
         return minutes == 0 ? "不足 1 分钟" : "\(minutes) 分钟"
-    }
-
-    /// 行程明细里单个有效定位的时间（同一分钟有多次时显示秒；本版统一到秒以便区分）
-    public static func pointTime(_ ts: Millis) -> String {
-        TimeText.clockWithSeconds(ts)
-    }
-
-    /// 停留记录行（旧记录点弹层用；V4.12.3 口径：固定中心 30 m / ≥ 15 分钟）
-    public static func stopRowLabel(arriveAt: Millis, leaveAt: Millis) -> String {
-        "\(TimeText.clock(arriveAt))–\(TimeText.clock(leaveAt)) · 停留 \(durationText(leaveAt - arriveAt))"
-    }
-
-    /// 记录点行（旧口径：MM-dd HH:mm + 距「家」中心 ≤ 半径 → 家名，否则「位置记录」；
-    /// 「家」无坐标 → 一律「位置记录」）
-    public static func pointRowLabel(ts: Millis, distanceToHomeMeters: Double?,
-                                     homeRadiusMeters: Int, homeName: String?,
-                                     now: Millis) -> String {
-        let day = TimeText.dayKey(ts)
-        let tail = day.count >= 10 ? String(day.suffix(5)) : day   // "MM-dd"
-        let stamp = "\(tail) \(TimeText.clock(ts))"
-        if let distance = distanceToHomeMeters, let home = homeName,
-           !home.isEmpty, distance <= Double(homeRadiusMeters) {
-            return "\(stamp) · \(home)"
-        }
-        return "\(stamp) · 位置记录"
     }
 }

@@ -107,31 +107,61 @@ async def test_leave_transfers_or_dissolves(db):
         await families.leave_family(db, child, now)
 
 
-async def test_delete_account(db):
+async def test_delete_family_states(db):
+    """V4.12.5 G 组：DENIED / MEMBERS_REMAIN / RELOAD / DELETED 四态（对齐 guard.cjs）。"""
     now = 1_000_000
     owner, parent, child, fid = await _family_with_members(db, now)
-    await db.execute(
-        "INSERT INTO devices (device_id, user_id, last_seen_at) VALUES ('dev-9', ?, 1)", (child,))
-    await families.delete_account(db, child, now)
-    assert await users.get_user(db, child) is None
-    assert await db.one("SELECT * FROM devices WHERE device_id = 'dev-9'") is None
-    assert (await families.get_family(db, fid))["owner_user_id"] == owner
-    await families.delete_account(db, owner, now)
-    assert (await families.get_family(db, fid))["owner_user_id"] == parent
+    fam = await families.get_family(db, fid)
+    version = fam["version"]
+
+    # 普通成员不能删（父母 / 子女皆然）
+    for member in (parent, child):
+        assert (await families.delete_family(db, member, fid, version, "", now))["result"] == "DENIED"
+    # 家庭 ID 不匹配（不可变 ID 校验，家庭名只用于展示）
+    assert (await families.delete_family(db, owner, fid + 999, version, "", now))["result"] == "DENIED"
+    # 仍有成员 → 阻断
+    r = await families.delete_family(db, owner, fid, version, "", now)
+    assert r["result"] == "MEMBERS_REMAIN" and r["memberCount"] == 3
+    # 非数字 expectedVersion → RELOAD
+    assert (await families.delete_family(db, owner, fid, "x", "", now))["result"] == "RELOAD"
+
+    # 逐个移除（每次移除 version +1）
+    await families.remove_member(db, owner, parent, now)
+    assert (await families.get_family(db, fid))["version"] == version + 1
+    await families.remove_member(db, owner, child, now)
+    fam = await families.get_family(db, fid)
+    assert fam["version"] == version + 2
+    # 旧版本号拦截（确认窗打开后家庭有变化 → 需重新确认）
+    assert (await families.delete_family(db, owner, fid, version + 1, "", now))["result"] == "RELOAD"
+
+    # 仅剩本人 + 版本一致 → DELETED；不操作订阅（billingMutation=False），users 行保留
+    r = await families.delete_family(db, owner, fid, fam["version"], "req-1", now)
+    assert r == {"result": "DELETED", "home": "guest", "billingMutation": False}
+    assert await families.get_family(db, fid) is None
+    assert await users.get_user(db, owner) is not None
+    assert await families.get_membership(db, owner) is None
+    assert await families.list_log(db, fid) == []
+    assert await db.one("SELECT * FROM places WHERE family_id = ?", (fid,)) is None
+    # 幂等重放：同键同结果；换键 → DENIED（家庭已不存在）
+    assert (await families.delete_family(db, owner, fid, fam["version"], "req-1", now))["result"] == "DELETED"
+    assert (await families.delete_family(db, owner, fid, fam["version"], "req-2", now))["result"] == "DENIED"
 
 
-async def test_delete_account_clears_sos_responder(db):
-    """注销账号时，被删用户担任响应者的 SOS 行 responder_id 置空（历史 SOS 保留）。"""
+async def test_delete_family_rejects_old_invite_and_clears_locations(db):
     now = 1_000_000
     owner, parent, child, fid = await _family_with_members(db, now)
-    # 造一条 child 求助、parent 响应的 SOS（parent 即将被注销）
-    sos_id = await db.execute(
-        "INSERT INTO sos (family_id, user_id, state, responder_id, created_at) "
-        "VALUES (?, ?, 'responded', ?, ?)", (fid, child, parent, now))
-    await families.delete_account(db, parent, now)
-    row = await db.one("SELECT responder_id, state FROM sos WHERE id = ?", (sos_id,))
-    assert row == {"responder_id": None, "state": "responded"}
-    assert await users.get_user(db, parent) is None
+    await db.execute("INSERT INTO member_location (user_id, lat, lng, ts) VALUES (?, 1, 1, ?)",
+                     (parent, now))
+    await db.execute("INSERT INTO location_points (user_id, ts, lat, lng) VALUES (?, ?, 1, 1)",
+                     (parent, now))
+    await families.remove_member(db, owner, parent, now)
+    await families.remove_member(db, owner, child, now)
+    assert await db.one("SELECT * FROM member_location WHERE user_id = ?", (parent,)) is None
+    fam = await families.get_family(db, fid)
+    await families.delete_family(db, owner, fid, fam["version"], "", now)
+    # 旧邀请码失效
+    with pytest.raises(FamilyError):
+        await families.lookup(db, fam["invite_code"])
 
 
 def test_settings_over_http(family_app):
@@ -172,11 +202,50 @@ def test_settings_over_http(family_app):
     assert snap["family"]["memberCount"] == 1
     assert call(client, "/api/v1/family/bootstrap", token=member_token).json()["result"]["snapshot"] is None
 
-    # 退出（创建者独自退出即解散）与注销（之后令牌失效）
+    # 退出（创建者独自退出即解散）
     assert call(client, "/api/v1/family/leave", token=owner_token).json()["ok"] is True
     assert call(client, "/api/v1/family/bootstrap", token=owner_token).json()["result"]["snapshot"] is None
-    assert call(client, "/api/v1/family/account/delete", token=member_token).json()["ok"] is True
-    assert call(client, "/api/v1/family/bootstrap", token=member_token).json()["code"] == 9021
+    # V4.12.5：账号注销接口已下线（无应用账号）；被移出的成员仍可匿名访问
+    assert client.post("/api/v1/family/account/delete", json={}).status_code in (404, 405)
+    assert call(client, "/api/v1/family/bootstrap", token=member_token).json()["result"]["snapshot"] is None
+
+
+def test_delete_family_over_http(family_app):
+    """G 组 HTTP：入口不取决于订阅；阻断 / 版本 / 成功三态回包形态。"""
+    client, app = family_app
+    owner_token, _ = sign_in(client, app, sub="del-owner", name={"givenName": "小刚"})
+    code = call(client, "/api/v1/family/create", {"role": "child", "name": "幸福一家"},
+                token=owner_token).json()["result"]["family"]["inviteCode"]
+    member_token, member_id = sign_in(client, app, sub="del-member", name={"givenName": "妈妈"})
+    grant(client, member_token)
+    call(client, "/api/v1/family/join", {"code": code, "role": "parent"}, token=member_token)
+
+    def snap(tok):
+        return call(client, "/api/v1/family/bootstrap", token=tok).json()["result"]["snapshot"]
+
+    fam = snap(owner_token)["family"]
+    assert fam["version"] >= 1 and fam["isOwner"] is True
+    body = {"familyId": fam["id"], "expectedVersion": fam["version"], "idempotencyKey": "k1"}
+    # 普通成员 → DENIED
+    assert call(client, "/api/v1/family/delete", body, token=member_token).json()["result"]["result"] == "DENIED"
+    # 未订阅的创建者：仍有成员 → MEMBERS_REMAIN（不因未订阅被 9020 拦截）
+    r = call(client, "/api/v1/family/delete", body, token=owner_token).json()
+    assert r["ok"] is True and r["result"]["result"] == "MEMBERS_REMAIN"
+    # 移出成员本身要求订阅（既有口径不变；删除入口不要求）→ 先给创建者授权再移出
+    grant(client, owner_token)
+    assert call(client, "/api/v1/family/members/remove", {"userId": member_id},
+                token=owner_token).json()["ok"] is True
+    # 移出后版本 +1 → 旧版本 RELOAD
+    assert call(client, "/api/v1/family/delete", body, token=owner_token).json()["result"]["result"] == "RELOAD"
+    fam2 = snap(owner_token)["family"]
+    assert fam2["version"] == fam["version"] + 1
+    body["expectedVersion"] = fam2["version"]
+    r = call(client, "/api/v1/family/delete", body, token=owner_token).json()["result"]
+    assert r["result"] == "DELETED" and r["billingMutation"] is False
+    assert snap(owner_token) is None
+    assert snap(member_token) is None
+    # 旧邀请码失效
+    assert call(client, "/api/v1/family/lookup", {"code": code}).json()["code"] == 9023
 
 
 def test_log_pagination_over_http(family_app):

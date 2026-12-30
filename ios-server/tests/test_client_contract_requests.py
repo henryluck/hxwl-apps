@@ -160,8 +160,8 @@ SETUPS = {
     ("/api/v1/family/inactivity", "ok"): _creator_granted,
     ("/api/v1/family/members/me", "ok"): lambda c, a, mp: sign_in(c, a, sub="golden-me")[0],
     ("/api/v1/family/members/remove", "ok"): _family_with_creator,   # 黄金 userId=2 = 子女
+    ("/api/v1/family/delete", "ok"): _creator_granted,          # 黄金 familyId=1、expectedVersion=1：建家即版本 1
     ("/api/v1/family/leave", "empty"): _family_and_granted_child,
-    ("/api/v1/family/account/delete", "empty"): lambda c, a, mp: sign_in(c, a, sub="golden-del")[0],
     ("/api/v1/family/log", "page"): _family_and_granted_child,
     ("/api/v1/family/places/save", "new"): _creator_granted,
     ("/api/v1/family/places/save", "edit_home"): _creator_granted,   # 建「家」即有 id=1

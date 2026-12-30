@@ -174,7 +174,7 @@ final class StubURLProtocol: URLProtocol {
         APIEndpoint.familyMembersMe: handleMembersMe,
         APIEndpoint.familyUpdate: handleFamilyUpdate,
         APIEndpoint.familyMembersRemove: handleMembersRemove,
-        APIEndpoint.familyAccountDelete: handleAccountDelete,
+        APIEndpoint.familyDelete: handleFamilyDelete,
         APIEndpoint.familyInactivity: handleInactivity,
         APIEndpoint.familyPlacesSave: handlePlacesSave,
         APIEndpoint.familyPlacesDelete: handlePlacesDelete,
@@ -235,6 +235,13 @@ final class StubURLProtocol: URLProtocol {
         var ownerRole: String?
         /// 成员表（首位是创建者）；设备成员以 id 定位，不再靠角色字符串找下标
         var members: [StubMember] = []
+        /// V4.12.5：家庭版本号（镜像 families.version；成员增减 +1；删除确认窗的并发令牌）
+        var familyVersion = 1
+        /// 已删除家庭时记录幂等键：同键重试返回 DELETED（镜像 family_deletions）
+        var deletedFamilyKey: String?
+        /// V4.12.5 L 组夹具 `--ui-test-guardian-location`：给非本人成员下发一份有效 latest
+        ///（默认 false → latest=null → 子女端首页走 LocationUnavailableCard，L01/L02）
+        var guardianHasLocation = ProcessInfo.processInfo.arguments.contains("--ui-test-guardian-location")
         /// 本机登录设备的成员 id（登录/建家/加入登记；reset()/注销清空）
         var deviceMemberId: Int?
         /// 设备成员（bootstrap 的 myRole、members/me 回显、remove 的「删自己」判定都用它）
@@ -419,7 +426,11 @@ final class StubURLProtocol: URLProtocol {
                 "joinedAt": .number(1_700_000_000_000),
                 "isOwner": .bool(member.id == state.members.first?.id),
                 "isSelf": .bool(member.id == state.deviceMemberId),
-                "latest": .null,
+                "latest": (state.guardianHasLocation && member.id != state.deviceMemberId)
+                    ? .object(["lat": .number(30.0), "lng": .number(120.0), "accuracy": .number(10),
+                               "ts": .number(Double(Int64(Date().timeIntervalSince1970 * 1000))),
+                               "insidePlaceIds": .array([])])
+                    : .null,
             ])
         }
         return .object([
@@ -430,6 +441,7 @@ final class StubURLProtocol: URLProtocol {
                 "id": .number(1), "name": .string(state.familyName ?? "幸福一家"),
                 "inviteCode": .string(state.familyCode ?? "123456"),
                 "memberCount": .number(Double(state.members.count)),
+                "version": .number(Double(state.familyVersion)),
                 "isOwner": .bool(state.ownerRole == myRole), "myRole": .string(myRole),
                 "createdAt": .number(1_700_000_000_000),
                 "inactivity": .object(["enabled": .bool(state.inactivityEnabled),
@@ -891,25 +903,51 @@ final class StubURLProtocol: URLProtocol {
             throw StubError(code: 9028, message: "该成员不在家庭中")
         }
         state.members.remove(at: index)
+        state.familyVersion += 1
         return snapshotJSON(myRole: state.deviceMember?.role ?? state.ownerRole ?? "child")
     }
 
-    /// /family/account/delete（Task 35：注销——清家庭与令牌，登录设备回未加入态）。
-    /// Task 36：地点与久未出门状态同步重置（reset() 同款默认值），注销后不残留。
-    private static func handleAccountDelete(_ request: Request) throws -> JSONValue {
+    /// /family/delete（V4.12.5 G 组；镜像 families.delete_family 四态）：
+    /// 非创建者 / familyId≠1 → DENIED；仍有其他成员 → MEMBERS_REMAIN；版本不符 → RELOAD；
+    /// 仅剩本人且版本一致 → DELETED，清家庭状态（地点与久未出门回默认，与 reset 同款），
+    /// 同幂等键重试仍回 DELETED。
+    private static func handleFamilyDelete(_ request: Request) throws -> JSONValue {
         try requireToken(request)
         let state = State.shared
+        let familyId = Int(request.data.objectValue?["familyId"]?.numberValue ?? 0)
+        let expected = Int(request.data.objectValue?["expectedVersion"]?.numberValue ?? -1)
+        let key = str(request.data, "idempotencyKey") ?? ""
+        if state.familyName == nil {
+            if let deleted = state.deletedFamilyKey, deleted == key, familyId == 1 {
+                return .object(["result": .string("DELETED"), "home": .string("guest"),
+                                "billingMutation": .bool(false)])
+            }
+            return .object(["result": .string("DENIED")])
+        }
+        let myRole = state.deviceMember?.role ?? state.ownerRole ?? "child"
+        guard familyId == 1, state.ownerRole == myRole else {
+            return .object(["result": .string("DENIED")])
+        }
+        if state.members.count > 1 {
+            return .object(["result": .string("MEMBERS_REMAIN"),
+                            "memberCount": .number(Double(state.members.count))])
+        }
+        guard expected == state.familyVersion else {
+            return .object(["result": .string("RELOAD"),
+                            "version": .number(Double(state.familyVersion))])
+        }
         state.familyName = nil
         state.familyCode = nil
         state.ownerRole = nil
         state.members = []
         state.deviceMemberId = nil
-        state.token = nil
         state.places = [StubPlace.home()]
         state.inactivityEnabled = true
         state.inactivityHours = 12
         state.inactivitySendMessage = true
-        return .object([:])
+        state.deletedFamilyKey = key
+        return .object(["result": .string("DELETED"), "home": .string("guest"),
+                        "billingMutation": .bool(false)])
     }
 
     // MARK: Task 36（地点 / 久未出门 / 家庭消息）

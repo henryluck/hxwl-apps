@@ -104,11 +104,11 @@ def test_snapshot_members_carry_avatar_url(family_app):
     assert me["avatarUrl"] == url and snap["me"]["avatarUrl"] == url
 
 
-async def test_delete_account_removes_avatar_key(db):
-    """注销后 users 行删除，avatar_key 随之消失；孤儿文件由 jobs 清理（此处只验库）。"""
+async def test_deleting_user_row_removes_avatar_key(db):
+    """users 行删除（如合规人工清理）后 avatar_key 随之消失；孤儿文件由 jobs 清理（此处只验库）。"""
     uid = await make_user(db, name="小明")
     await users.set_avatar_key(db, uid, "5-1700000000000-cafebabe.jpg")
-    await families.delete_account(db, uid, 1_000_000)
+    await db.execute("DELETE FROM users WHERE id = ?", (uid,))
     assert await users.get_user(db, uid) is None
 
 

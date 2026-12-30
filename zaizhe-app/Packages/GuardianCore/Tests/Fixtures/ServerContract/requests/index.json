@@ -111,6 +111,16 @@
       "scenario" : "ok"
     },
     {
+      "endpoint" : "\/api\/v1\/family\/delete",
+      "expect" : {
+        "code" : 0,
+        "ok" : true
+      },
+      "file" : "family_delete__ok.json",
+      "note" : "删除家庭（V4.12.5）：familyId=1、expectedVersion=1、幂等键为固定假值",
+      "scenario" : "ok"
+    },
+    {
       "endpoint" : "\/api\/v1\/family\/leave",
       "expect" : {
         "code" : 0,
@@ -118,16 +128,6 @@
       },
       "file" : "family_leave__empty.json",
       "note" : "退出家庭：无入参",
-      "scenario" : "empty"
-    },
-    {
-      "endpoint" : "\/api\/v1\/family\/account\/delete",
-      "expect" : {
-        "code" : 0,
-        "ok" : true
-      },
-      "file" : "family_account_delete__empty.json",
-      "note" : "注销账号：无入参",
       "scenario" : "empty"
     },
     {

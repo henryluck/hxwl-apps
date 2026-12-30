@@ -28,10 +28,14 @@ os.environ["ENCRYPT_RESPONSES"] = "false"
 # 本地 .env 若配了 SESSION_SECRET，load_dotenv 会在 import app.config 时把它灌回 os.environ，
 # 而 validate_settings 是运行时实时读 os.getenv 的 —— 这里强制置空，需要配置的用例自行 setenv
 os.environ["SESSION_SECRET"] = ""
+# APNs 同理：pop 后 load_dotenv 会把本地 .env 的四项灌回来，而 validate_settings 在四项配齐时
+# 要求 .p8 可读（本机 .env 指向 keys/AuthKey_*.p8，测试机常缺此文件）→ 整个 family_app
+# fixture 启动失败。置空而非 pop：测试不推送，APNs 专项用例自建配置。
 for _k in ("FAMILY_DB_PATH", "SESSION_TTL_DAYS", "APPLE_JWKS_URL",
-           "APPLE_BUNDLE_ID", "APNS_KEY_ID", "APNS_TEAM_ID", "APNS_PRIVATE_KEY_PATH",
-           "APNS_TOPIC", "DEMO_FAMILY_CODE", "ZAIZHE_PRD_IDS"):
+           "APPLE_BUNDLE_ID", "DEMO_FAMILY_CODE", "ZAIZHE_PRD_IDS"):
     os.environ.pop(_k, None)
+for _k in ("APNS_KEY_ID", "APNS_TEAM_ID", "APNS_PRIVATE_KEY_PATH", "APNS_TOPIC"):
+    os.environ[_k] = ""
 
 import time  # noqa: E402
 

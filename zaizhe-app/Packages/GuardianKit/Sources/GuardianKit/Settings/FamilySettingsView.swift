@@ -13,7 +13,7 @@ extension Member: @retroactive Identifiable {
 
 /// 家庭设置（原型 settings / parent-settings 三段式，双端共用）：
 /// 个人信息置顶（如何显示我 / 我的电话 / 身份 / 家庭消息）→ 家庭成员（≤6、电话与一键拨号、移出、邀请空位）
-/// → 家庭设置（名称 / 围栏 / 久未出门）。区块锁态：settings_members / settings_rules + 底部解锁条。
+/// → 家庭设置（名称 / 围栏 / 久未出门 → 创建者「删除家庭」，V4.12.5 G 组）。区块锁态：settings_members / settings_rules + 底部解锁条。
 public struct FamilySettingsView: View {
     @ObservedObject var router: AppRouter
     /// 保留：接口签名按前序计划冻结；当前实现未使用（快照经 familyService 读）
@@ -29,10 +29,17 @@ public struct FamilySettingsView: View {
     @State private var removing: Member?
     @State private var editingName = ""
     @State private var editingError: String?
-    // 注销账号入口只在「我的」页（ProfileView，与原型一致）——本页无注销 alert（M-1 清理）
+    /// V4.12.5 G 组：删除家庭——仅创建者可见；入口在规则卡下方（原型 03），**不受订阅态阻断**（G02）
+    @State private var deleteConfirmShown = false
+    @State private var deleteAlert: DeleteAlert?
 
     private enum EditSheet: Identifiable {
         case displayName, phone, familyName, avatar
+        var id: Self { self }
+    }
+    /// 删除家庭被阻断时的提示（原型 02「暂时无法删除家庭」）；`.reload` 走通用文案 + 重拉快照
+    private enum DeleteAlert: Identifiable {
+        case membersRemain, deniedOrReload, failed
         var id: Self { self }
     }
     /// PhotosPicker 选中的图（PhotosUI）
@@ -94,6 +101,19 @@ public struct FamilySettingsView: View {
             removeConfirm(member)
                 .sheetOpaquePanel()   // 本地弹层不经 RootView 宿主，实底白面板各自调用（R-48-11 口径统一；本就自带白底，补上只为统一）
                 // R-48-20：移除成员确认属小信息弹层，高度贴合内容（medium 下大片空白）
+                .sheetFitContentHeight(estimatedHeight: 230)
+                .trackedLocalSheet(router)
+        }
+        // V4.12.5 G 组：删除家庭确认（仅剩本人时才会打开；取消 / 点遮罩不提交）
+        .sheet(isPresented: $deleteConfirmShown) {
+            deleteConfirm
+                .sheetOpaquePanel()
+                .sheetFitContentHeight(estimatedHeight: 330)
+                .trackedLocalSheet(router)
+        }
+        .sheet(item: $deleteAlert) { alert in
+            deleteBlockedSheet(alert)
+                .sheetOpaquePanel()
                 .sheetFitContentHeight(estimatedHeight: 230)
                 .trackedLocalSheet(router)
         }
@@ -356,6 +376,25 @@ public struct FamilySettingsView: View {
                     locationCoordinator.openSystemSettings()
                 }
                 .accessibilityIdentifier("settings.locationGuideRow")
+            }
+            // V4.12.5 G 组：仅创建者显示「删除家庭」（父母/子女创建者一样，不因未订阅被阻拦）。
+            // 普通成员无入口（原型 04），服务端另按成员关系拒绝（G03）。
+            if isCreator {
+                Button(action: deleteFamilyTapped) {
+                    Text("删除家庭")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(Color(hex: "C23838"))   // 原型色，无对应令牌
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 48)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(GuardianTheme.card)
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(Color(hex: "E5DDF4"), lineWidth: 1))   // 原型色，无对应令牌
+                        )
+                }
+                .padding(.top, 12)
+                .accessibilityIdentifier("settings.deleteFamily")
             }
         }
     }
@@ -677,5 +716,133 @@ public struct FamilySettingsView: View {
         .padding(.top, 24)
         .padding(.bottom, 24)
         .background(GuardianTheme.card)
+    }
+
+    // MARK: 删除家庭（V4.12.5 G 组；原型 02 / 03）
+
+    /// 入口点击：仍有其他成员 → 直接阻断（不发请求，G04）；仅剩本人 → 打开确认窗。
+    /// 成员数未知（快照未到位）不按零人处理，同样只给阻断提示（G13）。
+    private func deleteFamilyTapped() {
+        if let snapshot, snapshot.members.allSatisfy(\.isSelf) {
+            deleteConfirmShown = true
+        } else {
+            deleteAlert = .membersRemain
+        }
+    }
+
+    /// 确认窗（原型 03 逐字）：家庭名 / 资料清除 / 邀请码失效 / 订阅不受影响 / 不可恢复。
+    private var deleteConfirm: some View {
+        VStack(spacing: 14) {
+            Text("确定删除「\(snapshot?.family.name ?? "家庭")」？")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundColor(GuardianTheme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("settings.deleteConfirmTitle")
+            Text("家庭资料和设置将被清除，原邀请码失效，删除后将回到未加入家庭首页。Apple 订阅不受影响。")
+                .font(.system(size: 14))
+                .foregroundColor(GuardianTheme.textSecondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("删除后无法恢复。")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(Color(hex: "C23838"))   // 原型色，无对应令牌
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                Button {
+                    deleteConfirmShown = false
+                } label: {
+                    Text("取消")
+                }
+                .buttonStyle(InviteSecondaryStyle())
+                .accessibilityIdentifier("settings.deleteCancel")
+                Button {
+                    deleteConfirmShown = false
+                    Task { await performDelete() }
+                } label: {
+                    HStack(spacing: 6) {
+                        if model.busy { ProgressView().tint(.white) }
+                        Text("确认删除")
+                    }
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(GuardianTheme.sosRed))
+                }
+                .accessibilityIdentifier("settings.deleteConfirm")
+                .disabled(model.busy)   // 重复点击合并（G12）
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 24)
+        .background(GuardianTheme.card)
+    }
+
+    /// 阻断 / 失败提示（原型 02：标题 + 说明 + 仅「知道了」）
+    private func deleteBlockedSheet(_ alert: DeleteAlert) -> some View {
+        let (title, body): (String, String) = {
+            switch alert {
+            case .membersRemain:
+                return ("暂时无法删除家庭", "请先移除其他家庭成员，再删除家庭。")
+            case .deniedOrReload:
+                return ("暂时无法删除家庭", "家庭信息已变化，请刷新后重试。")
+            case .failed:
+                return ("删除失败", "请稍后重试。")
+            }
+        }()
+        return VStack(spacing: 14) {
+            Text(title)
+                .font(.system(size: 19, weight: .medium))
+                .foregroundColor(GuardianTheme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("settings.deleteAlertTitle")
+            Text(body)
+                .font(.system(size: 14))
+                .foregroundColor(GuardianTheme.textSecondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                deleteAlert = nil
+            } label: {
+                Text("知道了")
+            }
+            .buttonStyle(InviteSecondaryStyle())
+            .accessibilityIdentifier("settings.deleteAlertAck")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 24)
+        .background(GuardianTheme.card)
+    }
+
+    /// 提交删除：DELETED 由 FamilyService 重放 bootstrap 回未加入首页，这里清导航栈；
+    /// DENIED / MEMBERS_REMAIN / RELOAD 重拉快照后提示（新成员先加入 → 拦截并刷新名单，G11；
+    /// 版本已变 → 旧确认不生效，G13）；请求失败固定文案，不把超时当成功（G12）。
+    private func performDelete() async {
+        let outcome = await model.deleteFamily()
+        switch outcome {
+        case .state(.deleted):
+            router.homePath = NavigationPath()
+            router.showToast("已删除家庭")
+        case .state(.membersRemain):
+            await refreshSnapshot()
+            deleteAlert = .membersRemain
+        case .state(.denied), .state(.reload):
+            // 不是创建者 / 版本已变：重拉最新成员关系，旧确认窗不再生效，需重新进入
+            await refreshSnapshot()
+            deleteAlert = .deniedOrReload
+        case .failed:
+            deleteAlert = .failed
+        }
+    }
+
+    private func refreshSnapshot() async {
+        do {
+            _ = try await familyService.bootstrap()
+        } catch {
+            // 快照刷新失败降级为日志，下次进入页面再收敛
+            Log.warn("家庭设置：删除家庭被阻断后的快照刷新未完成")
+        }
     }
 }

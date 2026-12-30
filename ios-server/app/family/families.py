@@ -69,10 +69,16 @@ async def assign_profile(db: Database, family_id: int, user_id: int, role: str, 
 
 
 async def add_log(db: Database, family_id: int, title: str, detail: str, now: int) -> None:
-    """写一条家庭消息（成员与设置变动记录）。"""
+    """写一条家庭消息（成员与设置变动记录），同时 families.version +1（V6）。
+
+    version 是「删除家庭」确认窗的乐观并发令牌（开发规格 04 G 组 RELOAD）：凡是改变
+    成员名单 / 资料 / 规则的操作都经本函数写家庭消息，所以在此处统一 +1 等价于
+    「客户端看到确认窗后家庭发生过任何变更」。调用方须在事务内（既有约定不变）。
+    """
     await db.execute(
         "INSERT INTO family_log (family_id, title, detail, created_at) VALUES (?, ?, ?, ?)",
         (family_id, title, detail or "", now))
+    await db.execute("UPDATE families SET version = version + 1 WHERE id = ?", (family_id,))
 
 
 async def list_log(db: Database, family_id: int, before: int = 0, limit: int = 50) -> list:
@@ -158,6 +164,7 @@ async def snapshot(db: Database, user_id: int, now: int) -> Optional[dict]:
         "family": {
             "id": fam["id"], "name": fam["name"],
             "inviteCode": fam["invite_code"] if is_owner else "",
+            "version": fam["version"],
             "memberCount": len(members), "isOwner": is_owner, "myRole": m["role"],
             "createdAt": fam["created_at"],
             "inactivity": {"enabled": bool(fam["inactivity_enabled"]),
@@ -448,9 +455,67 @@ async def remove_member(db: Database, owner_id: int, target_id: Any, now: int) -
     return await snapshot(db, owner_id, now)
 
 
-async def delete_account(db: Database, user_id: int, now: int) -> None:
-    """注销账号：退出家庭（创建者则转让或解散）后删除账号数据。之后该会话令牌失效。"""
-    if await get_membership(db, user_id) is not None:
-        await leave_family(db, user_id, now)
-    await db.execute("UPDATE sos SET responder_id = NULL WHERE responder_id = ?", (user_id,))
-    await db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+DELETE_DENIED = "DENIED"
+DELETE_BLOCKED = "MEMBERS_REMAIN"
+DELETE_RELOAD = "RELOAD"
+DELETE_DELETED = "DELETED"
+
+
+async def delete_family(db: Database, user_id: int, family_id: Any, expected_version: Any,
+                        idempotency_key: Any, now: int) -> dict:
+    """创建者删除仅剩本人的家庭（V4.12.5 G 组，对齐 guard.cjs deleteState/confirmDelete）。
+
+    返回 {"result": DENIED | MEMBERS_REMAIN | RELOAD | DELETED, ...}，不抛业务错——
+    四种结果都是正常协议回包，客户端据此分流：
+      DENIED          不属于该家庭 / 不是创建者 / familyId 与当前家庭不一致（不可变 ID 校验）
+      MEMBERS_REMAIN  仍有其他成员（成员数未知时由调用方先拉名单，这里按实际计数判定）
+      RELOAD          expectedVersion 与当前不一致（确认窗打开后家庭有变更，需重新确认）
+      DELETED         事务内：解除本人成员关系 → 清位置 → 删家庭（外键级联清 members/places/
+                      messages/sos/events/family_log）→ 记 family_deletions 幂等键。
+                      邀请码随 families 行消失自然失效（lookup/join 走 9023）。
+                      Apple 订阅、entitlements、users 行一律不动。
+    幂等：同 (family_id, idempotency_key) 重复提交返回同样的 DELETED，不再触发任何清理
+    或消息；旧 familyId 不可能命中新家庭（主键不同）。
+    与加入串行化：加入流程在事务内重读 families 行（见 join_family），删除先提交则加入失败；
+    加入先提交则本函数在事务内重查成员数拿到 MEMBERS_REMAIN。
+    """
+    key = str(idempotency_key or "").strip()[:64]
+    try:
+        family_id = int(family_id)
+    except (TypeError, ValueError):
+        return {"result": DELETE_DENIED}
+    # 幂等重放：家庭已删且同一请求键 → 原样成功（不校验 token 之外的任何东西）
+    if key:
+        prior = await db.one("SELECT family_id FROM family_deletions WHERE family_id = ? "
+                             "AND idempotency_key = ?", (family_id, key))
+        if prior is not None:
+            return {"result": DELETE_DELETED, "home": "guest", "billingMutation": False}
+    m = await get_membership(db, user_id)
+    if m is None or m["family_id"] != family_id or m["owner_user_id"] != user_id:
+        return {"result": DELETE_DENIED}
+    fam = await get_family(db, family_id)
+    if fam is None or fam["owner_user_id"] != user_id:
+        return {"result": DELETE_DENIED}
+    try:
+        expected = int(expected_version)
+    except (TypeError, ValueError):
+        expected = None
+    if expected is None or expected != fam["version"]:
+        return {"result": DELETE_RELOAD, "version": fam["version"]}
+    async with db.transaction():
+        # 事务内重查：创建者、版本、人数——与加入 / 移除成员的写入串行化
+        fam = await db.one("SELECT owner_user_id, version FROM families WHERE id = ?", (family_id,))
+        if fam is None:
+            return {"result": DELETE_DENIED}
+        if fam["owner_user_id"] != user_id:
+            return {"result": DELETE_DENIED}
+        if fam["version"] != expected:
+            return {"result": DELETE_RELOAD, "version": fam["version"]}
+        count = await member_count(db, family_id)
+        if count > 1:
+            return {"result": DELETE_BLOCKED, "memberCount": count}
+        await _remove_membership(db, family_id, user_id)
+        await db.execute("DELETE FROM families WHERE id = ?", (family_id,))
+        await db.execute("INSERT INTO family_deletions (family_id, deleted_at, idempotency_key) "
+                         "VALUES (?, ?, ?)", (family_id, now, key))
+    return {"result": DELETE_DELETED, "home": "guest", "billingMutation": False}

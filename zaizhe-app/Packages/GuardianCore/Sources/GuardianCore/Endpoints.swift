@@ -58,8 +58,8 @@ public enum APIEndpoint {
     public static let familyMembersRemove = "/api/v1/family/members/remove"
     /// 退出家庭（会话）
     public static let familyLeave = "/api/v1/family/leave"
-    /// 注销账号（会话）
-    public static let familyAccountDelete = "/api/v1/family/account/delete"
+    /// 删除家庭（V4.12.5；创建者、仅剩本人；不要求订阅）
+    public static let familyDelete = "/api/v1/family/delete"
     /// 家庭消息（会话）
     public static let familyLog = "/api/v1/family/log"
     /// 新建/编辑地点（创建者，订阅）

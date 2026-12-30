@@ -320,7 +320,7 @@ public struct ActivityView: View {
     private var historySection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("全部动态")
+                Text("家庭动态")   // V4.12.5 D 组改名
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Spacer()
@@ -357,7 +357,9 @@ public struct ActivityView: View {
                     .background(cardBackground)
                     .accessibilityIdentifier("activity.historyLoading")
                 } else {
-                    Text(model.loadFailed ? "动态加载失败，下拉重试" : "暂无相关动态")
+                    // V4.12.5 D13：区分「暂无家庭动态」（全部类型为空）/「暂无该类型动态」（筛选后为空）
+                    Text(model.loadFailed ? "动态加载失败，下拉重试"
+                         : (model.filter == .all ? "暂无家庭动态" : "暂无该类型动态"))
                         .font(.system(size: 14))
                         .foregroundColor(Color(hex: "777183"))
                         .frame(maxWidth: .infinity)

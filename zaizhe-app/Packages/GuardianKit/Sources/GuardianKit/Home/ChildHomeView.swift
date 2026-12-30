@@ -20,7 +20,6 @@ public struct ChildHomeView: View {
     /// 测试反馈（12.29 表 row=51 第 1 条）：子女端查看定位处要有「父母关闭了定位」的提醒。
     /// 由壳层注入最新定位鲜度判定（nil = 不判定）：父母端 `latest.ts` 停在关定位前那一刻，
     /// 位置胶囊只会显示「N 分钟前更新」，子女看不出是「没动」还是「没开定位」。
-    private let guardianLocationStale: (Member) -> Bool
 
     @StateObject private var feedModel: HomeFeedModel
     @State private var selectedUserId: Int?
@@ -46,8 +45,7 @@ public struct ChildHomeView: View {
                 mapViews: any MapViews, router: AppRouter,
                 onInviteTap: @escaping () -> Void,
                 onOpenSettings: @escaping () -> Void,
-                onOpenProfile: @escaping () -> Void,
-                guardianLocationStale: @escaping (Member) -> Bool = { _ in false }) {
+                onOpenProfile: @escaping () -> Void) {
         self.familyService = familyService
         self.entitlement = entitlement
         self.mapViews = mapViews
@@ -55,7 +53,6 @@ public struct ChildHomeView: View {
         self.onInviteTap = onInviteTap
         self.onOpenSettings = onOpenSettings
         self.onOpenProfile = onOpenProfile
-        self.guardianLocationStale = guardianLocationStale
         _feedModel = StateObject(wrappedValue: HomeFeedModel(familyService: familyService,
                                                              entitlement: entitlement))
     }
@@ -212,7 +209,16 @@ public struct ChildHomeView: View {
                 if isGuardianSelected, let mapHeight {
                     LockBlockView(lock: .childLocation, status: status, role: .child,
                                   onTap: { router.presentPaywall(source: .block(.childLocation)) }) {
-                        locationCard(member, mapHeight: mapHeight)
+                        // V4.12.5 L 组：有资格 + 已订阅但无有效位置 → 统一提示卡（不出旧地图 / 地址 / 轨迹入口）
+                        if member.latest == nil {
+                            LocationUnavailableCard(memberName: member.displayTitle,
+                                                    height: mapHeight + 14 * 2 + 10 + 30,
+                                                    retrying: refreshingHome) {
+                                Task { await refreshHome() }
+                            }
+                        } else {
+                            locationCard(member, mapHeight: mapHeight)
+                        }
                     }
                 } else {
                     // child-sibling（日常快捷联系卡）的遮罩文案是同一区块（child_contact）
@@ -372,20 +378,6 @@ public struct ChildHomeView: View {
                         .padding(.vertical, 4)
                         .background(Capsule().fill(GuardianTheme.card))
                         .padding(8)
-                }
-                // 测试反馈（12.29 表 row=51 第 1 条）：父母关闭定位后子女端要有提醒。
-                // 胶囊只会显示「N 分钟前更新 / 最后已知位置」，看不出是「没动」还是「没开定位」。
-                // 判定由壳层注入（guardianLocationStale），为真时在地图右上角挂一条提示。
-                if guardianLocationStale(member) {
-                    Text("父母已关闭定位，显示最后已知位置")
-                        .font(.system(size: 11.5))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.black.opacity(0.55)))
-                        .padding(8)
-                        .frame(maxWidth: .infinity, alignment: .topTrailing)
-                        .accessibilityIdentifier("child.locationStaleHint")
                 }
             }
             HStack {
@@ -614,7 +606,7 @@ public struct ChildHomeView: View {
     private var feedSection: some View {
         VStack(spacing: 7) {
             HStack {
-                Text("今日动态")
+                Text("今日家庭动态")   // V4.12.5 D 组改名
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Spacer()
@@ -637,7 +629,7 @@ public struct ChildHomeView: View {
                         feedRow(item)
                     }
                 } else {
-                    Text(feedModel.loadFailed ? "动态加载失败，下拉重试" : "暂无相关动态")
+                    Text(feedModel.loadFailed ? "动态加载失败，下拉重试" : "暂无家庭动态")
                         .font(.system(size: 14))
                         .foregroundColor(Color(hex: "777183"))   // 原型色，无对应令牌
                         .frame(maxWidth: .infinity)

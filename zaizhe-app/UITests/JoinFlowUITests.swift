@@ -48,6 +48,6 @@ final class JoinFlowUITests: XCTestCase {
         // 欢迎加入页
         XCTAssertTrue(app.staticTexts["欢迎加入「幸福一家」"].waitForExistence(timeout: 8))
         app.buttons["joined.enterButton"].tap()
-        XCTAssertTrue(app.staticTexts["今日动态"].waitForExistence(timeout: 8), "进入家庭后直达首页")
+        XCTAssertTrue(app.staticTexts["今日家庭动态"].waitForExistence(timeout: 8), "进入家庭后直达首页")
     }
 }

@@ -264,12 +264,19 @@ public final class FamilyService: ObservableObject {
         pendingSos = []
     }
 
-    /// /family/account/delete（会话；创建者注销转让/解散由服务端处理；注销即登出）
-    public func deleteAccount() async throws {
-        _ = try await send(APIEndpoint.familyAccountDelete, as: APIAny.self)
-        session.signOut()
-        pendingSos = []
-        entitlement = nil
+    /// /family/delete（V4.12.5 G 组）：创建者删除仅剩本人的家庭。四种结果都是正常回包；
+    /// 仅 DELETED 时重放 bootstrap（服务端 snapshot=nil → noFamily，回未加入家庭首页）。
+    public func deleteFamily(familyId: Int, expectedVersion: Int,
+                             idempotencyKey: String) async throws -> FamilyDeleteResponse {
+        let resp = try await send(APIEndpoint.familyDelete,
+                                  body: FamilyDeleteRequest(familyId: familyId, expectedVersion: expectedVersion,
+                                                            idempotencyKey: idempotencyKey),
+                                  as: FamilyDeleteResponse.self)
+        if resp.result == .deleted {
+            await session.bootstrap()
+            pendingSos = []
+        }
+        return resp
     }
 
     /// /family/log（会话；before = createdAt 毫秒游标，严格小于才命中；limit 默认 50 最大 100）

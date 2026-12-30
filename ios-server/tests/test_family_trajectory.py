@@ -1,4 +1,4 @@
-"""今日轨迹投影（V4.12.3）：对齐交付包 samples.json 28 场景 + 真实坐标（无 motion）推断路径。"""
+"""今日轨迹投影（V4.12.3 → V4.12.5 停留 10 分钟）：对齐交付包 samples.json 28 场景 + 真实坐标（无 motion）推断路径。"""
 import json
 import math
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 
 from app.family import trajectory as tj
 
-SAMPLES = Path(__file__).resolve().parent / "fixtures" / "trajectory_samples_v4_12_3.json"
+SAMPLES = Path(__file__).resolve().parent / "fixtures" / "trajectory_samples_v4_12_5.json"
 BASE = 1_798_106_400_000   # 2026-12-24 18:00 北京时间，与交付包 ctx.now 一致
 
 

@@ -8,7 +8,7 @@
 
 参数（参数.json 固定快照；radiusM / stayMs 为本轮验证初值，须结合真机定位质量校准）：
   radiusM = 30      停留半径（固定中心 = 本段首个可信点，不随后续点漂移）
-  stayMs  = 900000  停留时长 ≥ 15 分钟
+  stayMs  = 600000  停留时长 ≥ 10 分钟（V4.12.5 T 组：由 15 分钟下调）
   breakMs = 1800000 相邻有效点相隔 > 30 分钟分段（沿用 R066）
   zoneOffsetMs = 28800000  北京时间日界
 
@@ -39,7 +39,7 @@ from __future__ import annotations
 import math
 
 RADIUS_M = 30
-STAY_MS = 15 * 60_000
+STAY_MS = 10 * 60_000
 BREAK_MS = 30 * 60_000
 ZONE_OFFSET_MS = 8 * 3_600_000
 COLORS = ["#B09ADE", "#9276CE", "#765CC4"]
@@ -269,7 +269,7 @@ def project(rows: list, now: int, can_view: bool = True, scope: tuple | None = N
 
 
 def stays(result: dict) -> list:
-    """从 sections 派生停留记录（V4.12.3 口径：固定中心 30 m / ≥ 15 分钟）。"""
+    """从 sections 派生停留记录（V4.12.3 口径：固定中心 30 m；V4.12.5 起停留 ≥ 10 分钟）。"""
     return [{"lat": s["anchorLat"], "lng": s["anchorLng"], "arriveAt": s["start"],
              "leaveAt": s["end"], "pointCount": s["pointCount"]}
             for s in result["sections"] if s["kind"] == "stay"]

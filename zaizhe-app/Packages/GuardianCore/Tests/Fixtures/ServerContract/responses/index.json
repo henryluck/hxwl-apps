@@ -748,19 +748,23 @@
       "scenario": "ok"
     },
     {
-      "endpoint": "/api/v1/family/leave",
-      "file": "family_leave__ok.json",
-      "note": "退出家庭：result 为 null",
+      "endpoint": "/api/v1/family/delete",
+      "file": "family_delete__ok.json",
+      "note": "删除家庭（V4.12.5）：创建者仅剩本人，result=DELETED、回 guest、不动 Apple 订阅",
       "request": {
-        "data": {},
+        "data": {
+          "expectedVersion": 1,
+          "familyId": 1,
+          "idempotencyKey": "golden-delete-key"
+        },
         "token": "session-token-placeholder"
       },
       "scenario": "ok"
     },
     {
-      "endpoint": "/api/v1/family/account/delete",
-      "file": "family_account_delete__ok.json",
-      "note": "注销账号：result 为 null",
+      "endpoint": "/api/v1/family/leave",
+      "file": "family_leave__ok.json",
+      "note": "退出家庭：result 为 null",
       "request": {
         "data": {},
         "token": "session-token-placeholder"

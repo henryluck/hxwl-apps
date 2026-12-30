@@ -504,7 +504,7 @@ public struct ParentHomeView: View {
     private var feedSection: some View {
         VStack(spacing: 7) {
             HStack {
-                Text("今日动态")
+                Text("今日家庭动态")   // V4.12.5 D 组改名
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Spacer()

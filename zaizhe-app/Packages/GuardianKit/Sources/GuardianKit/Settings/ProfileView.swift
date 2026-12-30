@@ -4,7 +4,9 @@ import GuardianCore
 import SwiftUI
 
 /// 我的页（原型 profile / parent-profile，双端共用；父母端带返回入参由壳层控制）：
-/// 个人名片 + 守护会员卡三态（已订阅/未订阅/过期）+ 隐私与协议 + 支持与关于 + 注销账号（A8）。
+/// 个人名片 + 守护会员卡三态（已订阅/未订阅/过期）+ 隐私与协议 + 支持与关于。
+/// V4.12.5 P 组：产品仅通过 Apple 核验订阅、没有应用账号，「我的」与「家庭设置」均**不设**
+/// 账号注销入口（旧 A8「注销账号」已废止）；个人信息删除申请走客服反馈或协议里的邮箱。
 public struct ProfileView: View {
     @ObservedObject var router: AppRouter
     /// 保留：接口签名按前序计划冻结；当前实现未使用（会话态经 familyService/session 快照间接读）
@@ -19,7 +21,6 @@ public struct ProfileView: View {
     /// R-48-9 起「< 家庭设置」返回行已移除（原型 17 只有导航返回钮），本参数仅用于
     /// 判定导航标题形态（子女端 .large / 父母端 .inline），不再承担页面内入口。
     private let onOpenSettings: (() -> Void)?
-    @State private var showDeleteConfirm = false
 
     public init(session: SessionStore, familyService: FamilyService,
                 entitlement: any EntitlementReading, router: AppRouter,
@@ -72,7 +73,6 @@ public struct ProfileView: View {
                         router.present(sheet: .about)
                     },
                 ])
-                deleteEntry
             }
             .padding(.horizontal, GuardianTheme.hMargin)
             .padding(.top, 8)
@@ -89,22 +89,6 @@ public struct ProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile.root")
-        .alert("注销账号", isPresented: $showDeleteConfirm) {
-            Button("取消", role: .cancel) {}
-            Button("确认注销", role: .destructive) {
-                Task {
-                    if let error = await deleteAccount() {
-                        router.showToast(error)
-                    }
-                }
-            }
-        } message: {
-            // 测试反馈（12.29 表 row=41）：原文案「退出家庭并删除账号数据」让人分不清是退出家庭
-            // 还是销号、订阅还在不在。App 没有注册/登录，「账号」= 本机的匿名身份 + 家庭成员身份。
-            // 讲清三件事：① 退出家庭（创建者则转让/解散）② 本机身份与个人数据删除、不可恢复
-            // ③ 订阅是 Apple ID 的，不随之取消，需在系统订阅管理里退。
-            Text("注销后你将退出当前家庭（你是创建者时家庭会解散或转让），本机的身份与个人数据会被删除，此操作无法恢复。\n\n已购买的守护会员不会随注销取消，如需退款请在 iPhone「设置 › 订阅」中管理。")
-        }
     }
 
     /// 个人名片（原型 v4-prof-hero：头像 + 称呼 + 角色徽 + 电话 + 家庭徽）
@@ -362,39 +346,6 @@ public struct ProfileView: View {
                     .overlay(RoundedRectangle(cornerRadius: GuardianTheme.cardCorner, style: .continuous)
                         .stroke(GuardianTheme.separator, lineWidth: 1))
             )
-        }
-    }
-
-    /// 注销账号（A8；文案自拟）
-    private var deleteEntry: some View {
-        Button {
-            showDeleteConfirm = true
-        } label: {
-            Text("注销账号")
-                .font(.system(size: 15))
-                .foregroundColor(GuardianTheme.sosRed)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: 50)
-                .background(
-                    RoundedRectangle(cornerRadius: GuardianTheme.cardCorner, style: .continuous)
-                        .fill(GuardianTheme.card)
-                        .overlay(RoundedRectangle(cornerRadius: GuardianTheme.cardCorner, style: .continuous)
-                            .stroke(Color(hex: "F2D4D4"), lineWidth: 1))   // 原型色，无对应令牌
-                )
-        }
-        .padding(.top, 4)
-        .accessibilityIdentifier("profile.deleteAccount")
-    }
-
-    /// 注销（直接走 FamilyService.deleteAccount；本页持服务引用）
-    private func deleteAccount() async -> String? {
-        do {
-            try await familyService.deleteAccount()
-            return nil
-        } catch let error as APIError {
-            return error.message
-        } catch {
-            return "网络不给力，请稍后重试"   // 自拟
         }
     }
 

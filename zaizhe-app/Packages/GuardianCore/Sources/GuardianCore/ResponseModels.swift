@@ -86,6 +86,69 @@ public struct FamilyInfo: Decodable, Equatable {
     public let myRole: String
     public let createdAt: Millis
     public let inactivity: InactivitySettings
+    /// V4.12.5：家庭版本号（删除家庭确认窗的乐观并发令牌；成员/资料/规则变更 +1）。
+    /// 旧服务端 / UI 测试桩不下发 → 0
+    public let version: Int
+
+    public init(id: Int, name: String, inviteCode: String, memberCount: Int, isOwner: Bool,
+                myRole: String, createdAt: Millis, inactivity: InactivitySettings, version: Int = 0) {
+        self.id = id
+        self.name = name
+        self.inviteCode = inviteCode
+        self.memberCount = memberCount
+        self.isOwner = isOwner
+        self.myRole = myRole
+        self.createdAt = createdAt
+        self.inactivity = inactivity
+        self.version = version
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        inviteCode = try c.decodeIfPresent(String.self, forKey: .inviteCode) ?? ""
+        memberCount = try c.decode(Int.self, forKey: .memberCount)
+        isOwner = try c.decode(Bool.self, forKey: .isOwner)
+        myRole = try c.decode(String.self, forKey: .myRole)
+        createdAt = try c.decode(Millis.self, forKey: .createdAt)
+        inactivity = try c.decode(InactivitySettings.self, forKey: .inactivity)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 0
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, inviteCode, memberCount, isOwner, myRole, createdAt, inactivity, version
+    }
+}
+
+/// /family/delete 回包（V4.12.5 G 组）：result 四态都是 ok 回包，客户端据此分流。
+public enum FamilyDeleteResult: String, Decodable, Equatable {
+    /// 不属于该家庭 / 不是创建者 / familyId 不一致
+    case denied = "DENIED"
+    /// 仍有其他成员（memberCount 附带）
+    case membersRemain = "MEMBERS_REMAIN"
+    /// 版本号已变（version 附带）→ 重新拉快照后重新确认
+    case reload = "RELOAD"
+    case deleted = "DELETED"
+}
+
+public struct FamilyDeleteResponse: Decodable, Equatable {
+    public let result: FamilyDeleteResult
+    public let memberCount: Int?
+    public let version: Int?
+    public let home: String?
+    public let billingMutation: Bool?
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        result = try c.decode(FamilyDeleteResult.self, forKey: .result)
+        memberCount = try c.decodeIfPresent(Int.self, forKey: .memberCount)
+        version = try c.decodeIfPresent(Int.self, forKey: .version)
+        home = try c.decodeIfPresent(String.self, forKey: .home)
+        billingMutation = try c.decodeIfPresent(Bool.self, forKey: .billingMutation)
+    }
+
+    enum CodingKeys: String, CodingKey { case result, memberCount, version, home, billingMutation }
 }
 
 public struct Place: Decodable, Equatable {
@@ -563,7 +626,7 @@ public enum TrackSectionKind: String, Decodable, Equatable {
 }
 
 /// 行程分段（服务端 trajectory.project 的 sections[]；正序，底部列表按 end 倒序展示）
-public struct TrackSection: Decodable, Equatable {
+public struct TrackSection: Decodable, Equatable, Hashable {
     public let kind: TrackSectionKind
     public let start: Millis
     public let end: Millis
@@ -574,6 +637,18 @@ public struct TrackSection: Decodable, Equatable {
     public let anchorLat: Double?
     public let anchorLng: Double?
     public let pointCount: Int
+
+    public init(kind: TrackSectionKind, start: Millis, end: Millis, durationMs: Millis?,
+                anchorTs: Millis?, anchorLat: Double?, anchorLng: Double?, pointCount: Int) {
+        self.kind = kind
+        self.start = start
+        self.end = end
+        self.durationMs = durationMs
+        self.anchorTs = anchorTs
+        self.anchorLat = anchorLat
+        self.anchorLng = anchorLng
+        self.pointCount = pointCount
+    }
 }
 
 /// 重复路段着色级别（V4.12.3 TR05）：1 首次浅紫 / 2 第二次加深 / 3 第三次起固定
@@ -599,6 +674,18 @@ public struct TrackStroke: Decodable, Equatable {
     public let fromLng: Double
     public let toLat: Double
     public let toLng: Double
+
+    public init(from: Millis, to: Millis, level: TrackStrokeLevel, width: Double,
+                fromLat: Double, fromLng: Double, toLat: Double, toLng: Double) {
+        self.from = from
+        self.to = to
+        self.level = level
+        self.width = width
+        self.fromLat = fromLat
+        self.fromLng = fromLng
+        self.toLat = toLat
+        self.toLng = toLng
+    }
 }
 
 /// 断开原因（V4.12.3 TR06）：interrupted 明确中断 / gap 超 30 分钟 /

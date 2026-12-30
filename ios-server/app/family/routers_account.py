@@ -104,12 +104,3 @@ async def _clear_avatar(request: Request, user_id: int, user: dict) -> dict:
     updated = await users.set_avatar_key(request.app.state.family_db, user_id, "")
     store.delete(user.get("avatar_key") or "")
     return updated
-
-
-@router.post("/api/v1/family/account/delete")
-async def delete_account(req: ParsedRequest = Depends(parse_request),
-                         user: dict = Depends(current_user),
-                         db: Database = Depends(get_db)):
-    """注销账号：退出家庭（创建者则转让或解散）并删除账号数据。不要求订阅。"""
-    await families.delete_account(db, user["id"], now_ms())
-    return success_response(None)

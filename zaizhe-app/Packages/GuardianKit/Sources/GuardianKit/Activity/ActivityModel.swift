@@ -63,14 +63,13 @@ public final class ActivityModel: ObservableObject {
         return parentChoices.first(where: { $0.userId == selectedParentId })
     }
 
+    /// 切换所选父母（V4.12.5 D 组 D01 / D10：家庭动态按家庭查询，**不按当前联系人过滤**——
+    /// 切人只刷新「近 7 天概况」与待响应横幅；列表、筛选、滚动位置原样保留）。
     public func selectParent(_ userId: Int) {
         guard selectedParentId != userId else { return }
         selectedParentId = userId
         stats = nil   // 换人后旧概况不再属于当前父母（避免显示上一个人的数字；失败不回填）
         statsLoaded = false
-        // row=33：换人后旧列表不再属于当前父母，历史回到「未出结论」态——避免新父母
-        // 的首帧短暂显示上一位父母的旧动态，或拿旧空列表闪空态。
-        historyLoaded = false
         startRefresh()
     }
 
@@ -96,27 +95,33 @@ public final class ActivityModel: ObservableObject {
     /// 全量刷新（视图入口：首现 / 下拉 / 回前台 / 解锁回填）：发起时捕获当前代际快照，
     /// 被父母 / 筛选切换打断时写回自动作废。
     public func refresh() async {
-        await refresh(generation: generation)
+        await refresh(generation: generation, reloadHistory: true)
     }
 
     /// 切换父母 / 筛选后的刷新入口（I-1）：代际 +1 使在途写回作废、取消两个在途任务
     /// （取消不计失败、不置 loadFailed），再发起全量刷新。
-    private func startRefresh() {
+    private func startRefresh(reloadHistory: Bool = false) {
+        // 首次选定联系人（尚无任何列表结论）必须拉历史；否则切人只刷概况 + 横幅（D01）
+        let reloadHistory = reloadHistory || !historyLoaded
         generation += 1
         refreshTask?.cancel()
         loadMoreTask?.cancel()
         refreshTask = nil
         loadMoreTask = nil
         loadingMore = false
-        // 切换窗口内 items 还是旧父母的列表：置 false 挡住旧列表尾部 onAppear 触发的
-        // 翻页（否则会以「新父母 + 旧尾游标」发请求，新旧条目短暂混列，reset 落地自愈）。
-        // hasMore 无 UI 消费者（唯一读点是 loadMoreIfNeeded 的 guard），reset 成功按新页重算。
-        hasMore = false
-        refreshTask = Task { await refresh(generation: generation) }
+        if reloadHistory {
+            // 筛选变化：列表重置回第一页（滚动位置由视图侧按筛选保留；V4.12.5 D10）
+            hasMore = false
+            historyLoaded = false
+            refreshTask = Task { await refresh(generation: generation, reloadHistory: true) }
+        } else {
+            // 切人：列表不动，只刷概况 + 横幅
+            refreshTask = Task { await refresh(generation: generation, reloadHistory: false) }
+        }
     }
 
     /// 全量刷新：stats + feedList（待响应横幅）+ history 第一页。类型筛选变化也走这里（重置分页）。
-    private func refresh(generation gen: Int) async {
+    private func refresh(generation gen: Int, reloadHistory: Bool) async {
         guard let parent = selectedParent else { return }
         let weekLocked = LockPolicy.isLocked(.activityWeek, status: entitlement.status)
         let historyLocked = LockPolicy.isLocked(.activityHistory, status: entitlement.status)
@@ -135,7 +140,8 @@ public final class ActivityModel: ObservableObject {
         } else if gen == generation {
             statsLoaded = true   // 锁态：视为已出结论
         }
-        if !historyLocked {
+        if !reloadHistory { /* 切人：家庭列表按家庭查询，与联系人无关（D01），不动 */ }
+        else if !historyLocked {
             await loadHistoryPage(reset: true, generation: gen)
         } else if gen == generation {
             // 锁态不发请求（LockBlockView 盖着列表）：视为已出结论，否则解锁前一直转圈
@@ -144,26 +150,27 @@ public final class ActivityModel: ObservableObject {
         await pendingTask
     }
 
-    /// 待响应 SOS（feed/list limit 100 → 过滤所选父母）。
+    /// 待响应 SOS 横幅（feed/list limit 100；V4.12.5 D01：全家可见的待响应求助，不按所选联系人过滤）。
     /// 失败（含取消）保留旧值不清空——瞬时失败不该把待响应横幅藏掉（修复轮 M-2）。
     private func loadPendingSos(generation gen: Int) async {
-        guard let parent = selectedParent else { return }
+        guard selectedParent != nil else { return }
         if let result = try? await familyService.feedList(limit: 100) {
             guard gen == generation else { return }   // 过代际：不写任何状态（I-1）
             let merged = FeedMerge.home(items: result.items, pendingSosIds: result.pendingSos)
             pendingSosItems = merged.items.filter {
                 $0.kind == FeedItemKind.sos.rawValue && $0.sosState == "pending"
-                    && $0.whoId == parent.userId
             }
         }
     }
 
     private func loadHistoryPage(reset: Bool, generation gen: Int) async {
-        guard let parent = selectedParent else { return }
+        guard selectedParent != nil else { return }
         let before: Int64? = reset ? nil : nextBefore()
         do {
+            // V4.12.5 D01 / D10：家庭动态按家庭 + 查看者 + 日期 + 类型查询，**不传 userId**
+            //（禁止用当前选中成员作列表过滤条件；服务端 userId=None 即全家可见范围）
             let result = try await familyService.activityHistory(
-                userId: parent.userId, types: filter.serverTypes,
+                userId: nil, types: filter.serverTypes,
                 before: before, limit: Self.pageSize)
             guard gen == generation else { return }   // 过代际：响应作废，不写任何状态（I-1）
             let page = result.groups.flatMap { $0.items }
@@ -210,7 +217,7 @@ public final class ActivityModel: ObservableObject {
     public func setFilter(_ newFilter: HistoryFilter) {
         guard newFilter != filter else { return }
         filter = newFilter
-        startRefresh()
+        startRefresh(reloadHistory: true)
     }
 
     /// 列表渲染辅助：久未出门条目的补充行（附录 A；现算——翻页后自动更新）。

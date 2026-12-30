@@ -99,6 +99,21 @@ async def remove_member(request: Request, req: ParsedRequest = Depends(parse_req
     return success_response(snap)
 
 
+@router.post("/api/v1/family/delete")
+async def delete_family(req: ParsedRequest = Depends(parse_request),
+                        user: dict = Depends(current_user),
+                        db: Database = Depends(get_db)):
+    """创建者删除仅剩本人的家庭（V4.12.5 G 组）。不要求订阅——删除入口不取决于订阅。
+
+    data {familyId, expectedVersion, idempotencyKey}。result ∈ DENIED / MEMBERS_REMAIN /
+    RELOAD / DELETED，四种都是 ok 回包，客户端按 result 分流（见 families.delete_family）。
+    """
+    data = request_data(req)
+    return success_response(await families.delete_family(
+        db, user["id"], data.get("familyId"), data.get("expectedVersion"),
+        data.get("idempotencyKey"), now_ms()))
+
+
 @router.post("/api/v1/family/leave")
 async def leave(req: ParsedRequest = Depends(parse_request),
                 user: dict = Depends(current_user),

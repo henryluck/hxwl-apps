@@ -264,7 +264,7 @@ public struct WaitHomeView: View {
 
     private func feedSection(compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            sectionTitle("今日动态")
+            sectionTitle("今日家庭动态")   // V4.12.5 D 组改名
                 .padding(.bottom, 7)
             Text("暂无家庭动态，家人加入后将同步显示")
                 .font(.system(size: 14))

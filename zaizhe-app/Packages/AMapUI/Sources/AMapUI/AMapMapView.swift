@@ -37,6 +37,10 @@ struct AMapMapConfig {
     var polylineColors: [String] = []
     /// 折线宽度（pt；V4.12.3 固定 3）
     var polylineWidth: CGFloat = 4
+    /// 高亮的折线下标集合（V4.12.5 T17：选中移动段 → 该段路段保持原色，其余折线淡化）。
+    /// nil / 空 = 无选中，全部原色。下标与 polylines 一一对应（按段标识而非列表下标，
+    /// 由页面侧按时间范围映射）。
+    var highlightedPolylineIndexes: Set<Int>? = nil
     /// 仅在已获定位授权后为 true（AMapPrivacy.isLocationAuthorized 门控，spec §5.6）
     var showsUserLocation = false
     /// 居中请求（配合 centerToken：token 变化才执行，避免重复 setCenter）。
@@ -109,6 +113,9 @@ struct AMapMapView: UIViewRepresentable {
         private var lastPolylines: [[MapCoordinate]] = []
         /// 已加折线 → 颜色 hex（按 overlay 身份登记；rendererFor 查色）
         private var strokeColorsByOverlay: [ObjectIdentifier: String] = [:]
+        /// 折线实例 → polylines 下标（V4.12.5 T17 高亮判定用）
+        private var polylineIndexByOverlay: [ObjectIdentifier: Int] = [:]
+        private var lastHighlightedPolylineIndexes: Set<Int>? = nil
         private var lastPolylineColors: [String] = []
         /// 已执行的居中指令 token（0 = 尚无指令，I1：首帧是否居中由 config 的 centerToken 决定）
         private var lastCenterToken = 0
@@ -282,6 +289,24 @@ struct AMapMapView: UIViewRepresentable {
                     view.add(polyline)
                     strokeColorsByOverlay[ObjectIdentifier(polyline)] =
                         index < newConfig.polylineColors.count ? newConfig.polylineColors[index] : "765CC4"
+                    polylineIndexByOverlay[ObjectIdentifier(polyline)] = index
+                }
+            }
+            // V4.12.5 T17：选中态变化 → 不重画折线，只让渲染器重取样式（摘旧例重加会丢身份；
+            // 走 renderer 的 strokeColor 需触发重绘——对每条折线执行 renderer.setNeedsUpdate 不可达，
+            // 因此用「移除 + 重新加入同一实例」让 SDK 重新创建 renderer）
+            if newConfig.highlightedPolylineIndexes != lastHighlightedPolylineIndexes {
+                lastHighlightedPolylineIndexes = newConfig.highlightedPolylineIndexes
+                let lines = (view.overlays ?? []).compactMap { $0 as? MAPolyline }
+                if !lines.isEmpty {
+                    view.removeOverlays(lines)
+                    for line in lines {
+                        view.add(line)
+                        if let idx = polylineIndexByOverlay[ObjectIdentifier(line)] {
+                            strokeColorsByOverlay[ObjectIdentifier(line)] = lastPolylineColors.indices.contains(idx)
+                                ? lastPolylineColors[idx] : "765CC4"
+                        }
+                    }
                 }
             }
             // M2 蓝点门控双向开关：want = 配置要求 && 已获授权——授权联动回调同口径。
@@ -315,6 +340,35 @@ struct AMapMapView: UIViewRepresentable {
                                                               longitude: center.longitude),
                                        animated: true)
                     }
+                case let .focus(lat, lng):
+                    // V4.12.5 T17：停留行 → 聚焦停留中心（街道级），先缩放后居中
+                    view.setZoomLevel(max(view.zoomLevel, 17), animated: true)
+                    view.setCenter(CLLocationCoordinate2D(latitude: lat, longitude: lng), animated: true)
+                case let .fit(points):
+                    // V4.12.5 T17：移动行 → 包络该段起终（单点退化为聚焦）
+                    guard let first = points.first else { return }
+                    if points.count == 1 {
+                        view.setZoomLevel(max(view.zoomLevel, 17), animated: true)
+                        view.setCenter(CLLocationCoordinate2D(latitude: first.lat, longitude: first.lng),
+                                       animated: true)
+                        return
+                    }
+                    // MAMapPoint 包络（与 FenceOverviewMapView.fitCamera 同口径，像素单位由 SDK 换算）
+                    let mapPoints = points.map {
+                        MAMapPointForCoordinate(CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng))
+                    }
+                    guard let firstPt = mapPoints.first else { return }
+                    var minX = firstPt.x, minY = firstPt.y, maxX = firstPt.x, maxY = firstPt.y
+                    for p in mapPoints.dropFirst() {
+                        minX = min(minX, p.x); minY = min(minY, p.y)
+                        maxX = max(maxX, p.x); maxY = max(maxY, p.y)
+                    }
+                    // 退化（单点 / 同一像素）：撑开最小跨度，避免 setVisibleMapRect 得到无穷缩放
+                    if maxX - minX < 200 { let c = (maxX + minX) / 2; minX = c - 100; maxX = c + 100 }
+                    if maxY - minY < 200 { let c = (maxY + minY) / 2; minY = c - 100; maxY = c + 100 }
+                    view.setVisibleMapRect(MAMapRectMake(minX, minY, maxX - minX, maxY - minY),
+                                           edgePadding: UIEdgeInsets(top: 48, left: 48, bottom: 48, right: 48),
+                                           animated: true)
                 }
             }
             if newConfig.fitOverlays != lastFitToken {
@@ -465,8 +519,16 @@ struct AMapMapView: UIViewRepresentable {
                 guard let renderer = MAPolylineRenderer(polyline: polyline) else { return nil }
                 // V4.12.3 TR05：按 overlay 身份取色（加入时登记）；3 pt 不透明实线、圆角
                 let hex = strokeColorsByOverlay[ObjectIdentifier(polyline)] ?? "765CC4"
-                renderer.strokeColor = Self.uiColor(hex: hex)
-                renderer.lineWidth = config.polylineWidth
+                // V4.12.5 T17：选中移动段时，非该段的折线淡化（保留色相，不另配色）
+                if let highlighted = config.highlightedPolylineIndexes, !highlighted.isEmpty,
+                   let idx = polylineIndexByOverlay[ObjectIdentifier(polyline)], !highlighted.contains(idx) {
+                    let base = Self.uiColor(hex: hex)
+                    renderer.strokeColor = base.withAlphaComponent(0.22)
+                    renderer.lineWidth = max(config.polylineWidth - 1, 1.5)
+                } else {
+                    renderer.strokeColor = Self.uiColor(hex: hex)
+                    renderer.lineWidth = config.polylineWidth
+                }
                 renderer.lineJoinType = kMALineJoinRound
                 renderer.lineCapType = kMALineCapRound
                 return renderer

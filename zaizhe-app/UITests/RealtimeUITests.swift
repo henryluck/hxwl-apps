@@ -48,7 +48,7 @@ final class RealtimeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["近 7 天守护概况"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["主动报平安"].waitForExistence(timeout: 5), "三项指标（StatsText）")
         XCTAssertTrue(app.staticTexts["每日报平安记录"].waitForExistence(timeout: 5), "打卡条带")
-        XCTAssertTrue(app.staticTexts["全部动态"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["家庭动态"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["妈妈近 12 小时未记录到外出"].waitForExistence(timeout: 5),
                       "按日明细（桩后端；动态主体 = 夹具创建者）")
         XCTAssertTrue(app.staticTexts["今天"].waitForExistence(timeout: 5), "分组标题")

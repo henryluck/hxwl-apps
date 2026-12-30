@@ -151,9 +151,11 @@ final class ServerContractTests: XCTestCase {
                     _ = try await client.post(entry.endpoint, body: EmptyBody(), as: InviteResult.self)
                 case APIEndpoint.familyMembersMe:
                     _ = try await client.post(entry.endpoint, body: EmptyBody(), as: User.self)
+                case APIEndpoint.familyDelete:
+                    _ = try await client.post(entry.endpoint, body: EmptyBody(), as: FamilyDeleteResponse.self)
                 case APIEndpoint.familyLog:
                     _ = try await client.post(entry.endpoint, body: EmptyBody(), as: [FamilyLogItem].self)
-                case APIEndpoint.familyLeave, APIEndpoint.familyAccountDelete,
+                case APIEndpoint.familyLeave,
                      APIEndpoint.deviceRegister, APIEndpoint.storeVerify, APIEndpoint.storeRestore,
                      APIEndpoint.storeState, APIEndpoint.telemetryEvent, APIEndpoint.telemetryProfile,
                      APIEndpoint.telemetryEventBatch, APIEndpoint.actionReport, APIEndpoint.deviceUnion:
@@ -478,8 +480,7 @@ final class ServerContractTests: XCTestCase {
     // MARK: 设备与空 result 接口（APIAny：result 为 null 也要走通）
 
     func testNullResultFixturesDecodeAsAPIAny() async throws {
-        for endpoint in [APIEndpoint.deviceRegister, APIEndpoint.familyLeave,
-                         APIEndpoint.familyAccountDelete] {
+        for endpoint in [APIEndpoint.deviceRegister, APIEndpoint.familyLeave] {
             _ = try await play(try entry(endpoint, "ok"), as: APIAny.self)   // result null → APIAny 短路返回
         }
     }

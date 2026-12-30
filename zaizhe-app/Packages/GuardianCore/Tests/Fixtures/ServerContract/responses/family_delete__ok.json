@@ -1,0 +1,10 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "billingMutation": false,
+    "home": "guest",
+    "result": "DELETED"
+  }
+}

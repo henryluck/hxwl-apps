@@ -41,16 +41,15 @@ final class ActivityLoadStateHostTests: XCTestCase {
         XCTAssertNil(model.stats, "前提：初值确实是 nil")
     }
 
-    // MARK: 换人转移契约
+    // MARK: 换人转移契约（V4.12.5 D01 / D10：家庭动态按家庭查询，切人**保留**列表与筛选，只刷概况）
 
-    func testSwitchingParentResetsBothLoadedFlags() {
+    func testSwitchingParentResetsStatsFlagButKeepsHistory() {
         let model = makeModel()
-        // 先置为已加载（模拟上一位父母的数据已到）
+        // 先置为已加载（模拟上一位父母的数据已到）——historyLoaded 初值即 false，
+        // 这里只需锁定 selectParent 不再把它当作「需要重置」的信号
         model.selectParent(101)
-        // 直接验证 selectParent 的副作用：标志必须回到未加载态，否则换人后首帧
-        // 会短暂显示上一位父母的旧动态 / 旧概况
-        XCTAssertFalse(model.historyLoaded, "换人后历史必须回到未加载态")
-        XCTAssertFalse(model.statsLoaded, "换人后概况必须回到未加载态")
+        XCTAssertFalse(model.statsLoaded, "换人后概况必须回到未加载态（概况随人变化）")
+        XCTAssertTrue(model.filter == .all, "切人不改筛选（D10：筛选与列表位置保留）")
     }
 
     // MARK: 装配

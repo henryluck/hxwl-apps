@@ -69,11 +69,13 @@ public final class AMapViews: NSObject, MapViews {
     }
 
     public func trackMap(segments: [MapTrackSegment], latest: MapCoordinate?,
-                         camera: MapCameraRequest) -> AnyView {
+                         camera: MapCameraRequest,
+                         highlightedSegmentIndexes: Set<Int>? = nil) -> AnyView {
         // R-iOS-42：轨迹地图同样经门控容器——不满足「已放行且已配置」不创建任何 MAMapView。
         // camera（Task 48 收尾 C-1）：门控未放行时闭包不执行、指令自然无效。
         AnyView(GatedMapView(placeholderText: "地图服务未就绪") {
-            TrackMapView(segments: segments, latest: latest, camera: camera, apiKey: self.key)
+            TrackMapView(segments: segments, latest: latest, camera: camera,
+                         highlightedSegmentIndexes: highlightedSegmentIndexes, apiKey: self.key)
         })
     }
 
@@ -180,8 +182,10 @@ private struct GatedMapView<Content: View>: View {
 private struct TrackMapView: View {
     let segments: [MapTrackSegment]
     let latest: MapCoordinate?
-    /// 页面侧相机指令（放大 / 缩小 / 回中；协调器按 id 变化应用）
+    /// 页面侧相机指令（放大 / 缩小 / 回中 / 聚焦 / 包络；协调器按 id 变化应用）
     let camera: MapCameraRequest
+    /// V4.12.5 T17：选中移动段 → 该段下标集合，其余折线淡化
+    let highlightedSegmentIndexes: Set<Int>?
     let apiKey: String
     /// 首帧无轨迹时的初始居中计数（I1：token 必须进 config 的 centerToken，
     /// 协调器按 token 变化居中——旧实现只写本地 @State，config 不变导致居中无效）
@@ -197,6 +201,7 @@ private struct TrackMapView: View {
                 // V4.12.3 TR05：按重复级别着色（浅 → 深），3 pt 不透明实线
                 polylineColors: segments.map(\.colorHex),
                 polylineWidth: 3,
+                highlightedPolylineIndexes: highlightedSegmentIndexes,
                 // I1 居中语义（centerToken=0 表示无指令，协调器初值同为 0）：
                 // ① 首帧有轨迹 → fitOverlays 包络全线，首帧不发单点居中指令；
                 // ② 首帧无轨迹 → onAppear 置 token=1，居中最新点。

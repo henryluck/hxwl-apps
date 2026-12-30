@@ -9,9 +9,12 @@ final class HomeUITests: XCTestCase {
     }
 
     /// 已订阅 + 已登录 + 加入夹具家庭（fixture：创建者妈妈）；join 后本人以 child 入家（2 人）
-    private func launchJoinedChild() -> XCUIApplication {
+    /// - Parameter guardianLocation: true → 夹具给妈妈下发有效位置（地图态）；false → latest=null，
+    ///   首页走 V4.12.5 统一不可用提示卡（L01/L02）
+    private func launchJoinedChild(guardianLocation: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["--ui-test", "--reset-state", "--dev-login", "--ui-test-join-fixture"]
+        if guardianLocation { app.launchArguments += ["--ui-test-guardian-location"] }
         app.launchEnvironment["ZAIZHE_UI_PAY_STATE"] = "subscribed"
         app.launchEnvironment["ZAIZHE_DEV_IDENTITY_TOKEN"] = "ui-test-identity-token"
         app.launch()
@@ -41,22 +44,29 @@ final class HomeUITests: XCTestCase {
         return app0
     }
 
-    func testChildHomeGuardianMapAndFeed() {
-        let app = launchJoinedChild()
-
-        // 子女端首页（选中妈妈 → 地图态占位 + 状态胶囊）
+    func testChildHomeGuardianUnavailableThenMapAndTrack() {
+        // —— 第一段：无位置 → 统一不可用提示卡（V4.12.5 L01/L02/L04）——
+        var app = launchJoinedChild(guardianLocation: false)
         XCTAssertTrue(app.staticTexts["幸福一家"].waitForExistence(timeout: 8), "家庭名顶栏")
-        XCTAssertTrue(app.staticTexts["暂无位置记录"].waitForExistence(timeout: 5),
-                      "妈妈无位置上报 → 兜底胶囊")
-        XCTAssertTrue(app.staticTexts["快速联系妈妈"].waitForExistence(timeout: 5), "快捷联系卡")
-        XCTAssertTrue(app.staticTexts["今日动态"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["暂时无法获取妈妈的位置"].waitForExistence(timeout: 5),
+                      "无位置上报 → 统一提示卡标题")
+        XCTAssertTrue(app.staticTexts["请确认家人的设备定位和网络是否正常"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["location.unavailable.retry"].waitForExistence(timeout: 5), "「重新获取」")
+        XCTAssertFalse(app.buttons["child.trackButton"].exists, "不可用态不出轨迹入口（L02）")
+        XCTAssertTrue(app.staticTexts["快速联系妈妈"].waitForExistence(timeout: 5), "快捷联系卡（L08 其他模块可用）")
+        XCTAssertTrue(app.staticTexts["今日家庭动态"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["妈妈已回到 家"].waitForExistence(timeout: 5), "动态条目（桩后端）")
-        XCTAssertTrue(app.buttons["tab.动态"].waitForExistence(timeout: 5), "三 Tab 底栏")
+        app.buttons["location.unavailable.retry"].tap()
+        XCTAssertTrue(app.staticTexts["暂时无法获取妈妈的位置"].waitForExistence(timeout: 5),
+                      "重试失败回原提示，可再次重试（L04）")
+        XCTAssertTrue(app.buttons["location.unavailable.retry"].isEnabled)
 
-        // 轨迹页地图控件（Task 48 收尾修复 C-1）：三个真按钮存在 + 准星点按冒烟
-        //（桩环境地图是占位、指令空转——冒烟口径 = 点后不崩、页面仍在；真机缩放/回中见
-        // docs/device-verification.md 走查项）
+        // —— 第二段：恢复有效位置 → 地图卡 + 轨迹入口 + 轨迹页控件（L05 + Task 48 C-1）——
+        app.terminate()
+        app = launchJoinedChild(guardianLocation: true)
         let trackButton = app.buttons["child.trackButton"]
+        XCTAssertTrue(trackButton.waitForExistence(timeout: 8), "有位置 → 地图卡「查看轨迹」入口恢复（L05）")
+        XCTAssertFalse(app.staticTexts["暂时无法获取妈妈的位置"].exists, "提示卡消失")
         XCTAssertTrue(trackButton.waitForExistence(timeout: 5), "「查看轨迹」入口")
         trackButton.tap()
         XCTAssertTrue(app.buttons["track.back"].waitForExistence(timeout: 8), "轨迹页已打开")

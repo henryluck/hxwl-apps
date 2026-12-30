@@ -199,7 +199,21 @@ V5 = """
 ALTER TABLE location_points ADD COLUMN motion TEXT NOT NULL DEFAULT ''
 """
 
-MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5)]
+# V6（2026-12-30 V4.12.5 删除家庭）：families 加 version——成员加入/移出、资料与规则变更时 +1，
+# 客户端确认删除时携带 expectedVersion，提交时重查不一致 → RELOAD（开发规格 04 G 组：
+# 「版本变化需重新确认」）。family_deletions 记录已删除家庭的 id、删除时刻与幂等键：
+# 同一请求重试返回同一结果（DELETED），旧请求不得命中新家庭；加入流程凭 families 行不存在
+# 自然拒绝旧邀请码（9023）。ALTER ADD COLUMN / CREATE TABLE 均可在事务内执行。
+V6 = """
+ALTER TABLE families ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE family_deletions (
+    family_id INTEGER PRIMARY KEY,
+    deleted_at INTEGER NOT NULL,
+    idempotency_key TEXT NOT NULL DEFAULT ''
+)
+"""
+
+MIGRATIONS: List[Tuple[int, str]] = [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5), (6, V6)]
 # 需要在事务外执行的迁移版本（含 DROP 被外键引用的表；见 V2 注释）
 OFF_MIGRATIONS = {2}
 

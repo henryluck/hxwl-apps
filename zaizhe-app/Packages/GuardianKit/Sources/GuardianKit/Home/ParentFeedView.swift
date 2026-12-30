@@ -55,7 +55,7 @@ public struct ParentFeedView: View {
                 }
                 .accessibilityIdentifier("parentfeed.back")
                 Spacer()
-                Text("今日动态")
+                Text("今日家庭动态")
                     .font(.system(size: 17, weight: .medium))
                     .foregroundColor(GuardianTheme.textPrimary)
                 Spacer()

@@ -80,7 +80,9 @@ final class SettingsUITests: XCTestCase {
         // 隐私与协议 / 支持与关于入口
         XCTAssertTrue(app.staticTexts["隐私政策"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["客服反馈"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["profile.deleteAccount"].waitForExistence(timeout: 5), "注销账号入口（A8）")
+        // V4.12.5 P 组（G01）：产品无应用账号，「我的」不再有注销入口——断言入口**不存在**
+        XCTAssertFalse(app.buttons["profile.deleteAccount"].exists, "V4.12.5：注销账号入口已废止")
+        XCTAssertFalse(app.staticTexts["注销账号"].exists, "V4.12.5：注销账号文案已废止")
     }
 
     /// [sim] 收尾 Task 43（修复轮补登，计划 -a4.md Step 15a）：我的页四个正式弹层走查。

@@ -650,14 +650,9 @@ struct RootView: View {
                               router: router,
                               onInviteTap: { flow.inviteTapped(origin: .homeButton) },
                               onOpenSettings: { router.homePath.append(HomeRoute.familySettings) },
-                              onOpenProfile: { router.selectedTab = .profile },
-                              // row=51 第 1 条：父母端静止时每 5 分钟上报一次心跳点（spec §5.6），
-                              // 最新位置超过 10 分钟没更新即视为「定位已关闭/无上报」，子女端挂提示。
-                              guardianLocationStale: { member in
-                                  guard let latest = member.latest else { return true }
-                                  let now = Int64(Date().timeIntervalSince1970 * 1000)
-                                  return now - latest.ts > 10 * 60_000
-                              })
+                              onOpenProfile: { router.selectedTab = .profile })
+                // V4.12.5 L 组：旧「父母已关闭定位」10 分钟静止提示（row=51）取消——定位关 / 失联 /
+                // 断网统一由服务端 latest=nil → LocationUnavailableCard 承接，不在客户端按时间猜原因。
             }
         case .activity:
             if session.snapshot.map({ $0.members.count <= 1 }) ?? true {

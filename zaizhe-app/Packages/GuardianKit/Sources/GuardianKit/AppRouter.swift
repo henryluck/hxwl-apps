@@ -236,6 +236,14 @@ public final class AppRouter: ObservableObject {
     /// 通知首页 / 动态页：消息回复状态已变更，请立即刷新
     public func notifyMessageStateChanged() { messageStateVersion += 1 }
 
+    /// 家庭成员关系变更信号（V4.12.5 L 组 L03 / L06 / L07）：移出成员 / 退出 / 删除家庭 / 加入后递增。
+    /// 带缓存的页面（轨迹、动态）观察到变化即校验所属家庭，不在本家庭 → 清缓存退出，
+    /// 原家庭的定位 / 行程 / 动态立即不可读，迟到响应不得写入新家庭。
+    @Published public private(set) var familyStateVersion: Int = 0
+
+    /// 通知：家庭成员关系已变更（移出 / 删除 / 加入），持有家庭缓存的数据页请重新校验
+    public func notifyFamilyStateChanged() { familyStateVersion += 1 }
+
     // MARK: - SOS 全屏警示层与续接（Task 41；R-rt-7 / R-rt-11）
 
     /// 前台 SOS 全屏警示层上下文（sosId + 推送 alert 里的发起人名；Task 42 的前台呈现填充）

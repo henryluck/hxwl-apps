@@ -89,6 +89,19 @@ public struct RemoveMemberRequest: Encodable, Equatable {
     public init(userId: Int) { self.userId = userId }
 }
 
+/// 删除家庭（/family/delete；V4.12.5 G 组）：不可变家庭 ID + 快照版本号 + 本次操作幂等键。
+/// 幂等键由调用方在弹确认窗时生成（UUID），重试 / 重复点击复用同一键 → 服务端返回同一结果。
+public struct FamilyDeleteRequest: Encodable, Equatable {
+    public var familyId: Int
+    public var expectedVersion: Int
+    public var idempotencyKey: String
+    public init(familyId: Int, expectedVersion: Int, idempotencyKey: String) {
+        self.familyId = familyId
+        self.expectedVersion = expectedVersion
+        self.idempotencyKey = idempotencyKey
+    }
+}
+
 /// 家庭消息分页（/family/log；before = createdAt 毫秒游标，严格小于才命中）
 public struct FamilyLogRequest: Encodable, Equatable {
     public var before: Int64?

@@ -159,8 +159,11 @@ public protocol MapViews: AnyObject {
     func homeMiniMap(members: [MapMemberMarker], onTapMember: @escaping (Int) -> Void) -> AnyView
     /// 轨迹地图（Task 48 收尾修复 C-1 起带相机指令：放大 / 缩小 / 回到最新位置——
     /// 原型 child.html:637–640 data-camera 三钮；Null / 门控态下指令自然无效）
+    /// `highlightedSegmentIndexes`（V4.12.5 T17）：选中移动段时该段路段下标集合，其余折线淡化；
+    /// nil / 空 = 无选中。下标对应 `segments` 顺序。
     func trackMap(segments: [MapTrackSegment], latest: MapCoordinate?,
-                  camera: MapCameraRequest) -> AnyView
+                  camera: MapCameraRequest,
+                  highlightedSegmentIndexes: Set<Int>?) -> AnyView
     func fenceMap(center: MapCoordinate, radiusMeters: Double, editable: Bool,
                   onCenterChanged: @escaping (MapCoordinate) -> Void) -> AnyView
     /// 全部地点的图钉与围栏圆（所选地点高亮），点图钉回调该地点 id
@@ -201,7 +204,8 @@ public final class NullMapViews: MapViews {
     }
 
     public func trackMap(segments: [MapTrackSegment], latest: MapCoordinate?,
-                         camera: MapCameraRequest) -> AnyView {
+                         camera: MapCameraRequest,
+                         highlightedSegmentIndexes: Set<Int>? = nil) -> AnyView {
         // Null 兜底：占位视图不消费相机指令（按钮在页面侧保持可点，指令空转）
         AnyView(MapPlaceholderView(text: "地图服务未就绪"))
     }
