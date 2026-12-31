@@ -62,6 +62,7 @@ class TianxuClient:
         self._expires_at_ms: int = 0  # Token 过期时间（毫秒时间戳）
         self._lock = asyncio.Lock()  # Token 刷新锁（进程内并发单飞）
         self._shared_loaded = False  # 本进程是否已成功加载过共享缓存（观测位，暂无消费方）
+        self._last_pull_ms = 0  # 本进程最近一次发起 provider 拉取的时刻（0=从未）；force_refresh 用它判「之后有没有人拉过」
 
     def _now_ms(self) -> int:
         """获取当前时间的毫秒时间戳"""
@@ -74,12 +75,13 @@ class TianxuClient:
 
     # MARK: - 共享 token 缓存（多 worker 共用同一 AccessToken，防止 refresh 互踢）
 
-    def _load_shared_token(self) -> tuple[str, int] | None:
+    def _load_shared_token(self) -> tuple[str, int, int] | None:
         """读取跨进程共享 token 文件。
 
         Returns:
-            (token, expires_at_ms)；未配置路径/不可读/损坏/临近过期时返回 None
-            （临近过期判定与内存缓存同口径：提前 lead 秒视为失效）
+            (token, expires_at_ms, pulled_at_ms)；未配置路径/不可读/损坏/临近过期时返回 None
+            （临近过期判定与内存缓存同口径：提前 lead 秒视为失效）。
+            pulled_at_ms = 写入该文件的 worker 发起 provider 拉取的时刻（旧版文件无此字段按 0）。
         """
         path = self._settings.token_cache_path
         if not path:
@@ -89,6 +91,7 @@ class TianxuClient:
                 payload = json.load(f)
             token = payload.get("token")
             expires_at_ms = int(payload.get("expires_at_ms") or 0)
+            pulled_at_ms = int(payload.get("pulled_at_ms") or 0)
         except (OSError, ValueError):
             return None  # 文件不存在/无权限/损坏：按无共享缓存处理
         if not token or expires_at_ms <= 0:
@@ -96,17 +99,22 @@ class TianxuClient:
         lead_ms = self._settings.access_token_refresh_lead_sec * 1000
         if self._now_ms() >= expires_at_ms - lead_ms:
             return None  # 已过期或进入提前刷新窗口 → 视为无效
-        return token, expires_at_ms
+        return token, expires_at_ms, pulled_at_ms
 
-    def _store_shared_token(self, token: str, expires_at_ms: int) -> None:
-        """原子写入共享 token 文件（tmp+rename，600 权限）；失败静默降级为仅进程内缓存。"""
+    def _store_shared_token(self, token: str, expires_at_ms: int, pulled_at_ms: int = 0) -> None:
+        """原子写入共享 token 文件（tmp+rename，600 权限）；失败静默降级为仅进程内缓存。
+
+        pulled_at_ms 记录本次拉取发起时刻，供其他 worker 判断「我上次拉取之后有没有人拉过」
+        （事件先后判据，不受各 worker 定时器漂移影响）。
+        """
         path = self._settings.token_cache_path
         if not path:
             return
         tmp = f"{path}.tmp.{os.getpid()}"
         try:
             with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"token": token, "expires_at_ms": expires_at_ms}, f)
+                json.dump({"token": token, "expires_at_ms": expires_at_ms,
+                           "pulled_at_ms": pulled_at_ms}, f)
                 f.flush()
                 os.fsync(f.fileno())
             os.chmod(tmp, 0o600)
@@ -167,6 +175,7 @@ class TianxuClient:
         url = self._settings.token_api_url  # provider 地址
         headers = {"X-API-Key": self._settings.token_api_key}  # 鉴权头
         logger.info("token 刷新请求: GET %s X-API-Key=%s", url, _mask(self._settings.token_api_key))
+        pulled_at_ms = self._now_ms()  # 发起拉取的时刻（先于 HTTP，保证「写文件的 pulled_at ≥ 任何等锁者的 last_pull」）
         try:
             resp = await self._http.get(url, headers=headers)
             resp.raise_for_status()  # 检查 HTTP 错误
@@ -186,7 +195,8 @@ class TianxuClient:
             raise TianxuError(CODE_UPSTREAM_UNREACHABLE, "AccessToken 响应缺少 accessToken")
         self._token = token  # 更新缓存
         self._expires_at_ms = int(data.get("expiresIn", 0))  # 更新过期时间（毫秒时间戳）
-        self._store_shared_token(token, self._expires_at_ms)  # 写共享缓存供其他 worker 复用
+        self._last_pull_ms = pulled_at_ms  # 本进程最近一次发起拉取的时刻（force_refresh 的判据）
+        self._store_shared_token(token, self._expires_at_ms, pulled_at_ms)  # 写共享缓存供其他 worker 复用
         return token
 
     async def get_access_token(self) -> str:
@@ -205,14 +215,14 @@ class TianxuClient:
                 return self._token  # type: ignore[return-value]
             shared = self._load_shared_token()  # 其他 worker 可能已刷新过，直接采用
             if shared:
-                self._token, self._expires_at_ms = shared
+                self._token, self._expires_at_ms = shared[0], shared[1]
                 self._shared_loaded = True
                 logger.info("天枢 token: 采用共享缓存 token=%s", _mask(self._token))
                 return self._token  # type: ignore[return-value]
             async with self._refresh_lock():  # 跨进程单飞（锁横跨 HTTP 刷新，杜绝并发 refresh 互踢）
                 shared = self._load_shared_token()  # 拿到锁后复查（等锁期间其他 worker 可能已刷新）
                 if shared:
-                    self._token, self._expires_at_ms = shared
+                    self._token, self._expires_at_ms = shared[0], shared[1]
                     self._shared_loaded = True
                     logger.info("天枢 token: 采用共享缓存(锁后复查) token=%s", _mask(self._token))
                     return self._token  # type: ignore[return-value]
@@ -251,12 +261,16 @@ class TianxuClient:
             TianxuError: 未配置凭证、网络失败或 provider 返回业务错误时抛出
         """
         async with self._lock:  # 进程内单飞
-            prev_expires = self._expires_at_ms  # 保留上一轮 token 的身份，用于判断共享文件是否已被别的 worker 换新
-            async with self._refresh_lock():  # 跨进程单飞
+            my_last_pull = self._last_pull_ms  # 我上次发起拉取的时刻；用于判「之后有没有人拉过」
+            async with self._refresh_lock():  # 跨进程单飞（清共享文件必须在锁内，否则会误删别的 worker 刚写入的新 token）
                 shared = self._load_shared_token()
-                if shared and self._shared_is_newer(shared[1], prev_expires):
-                    # 等锁期间其他 worker 已刷新（共享 token 的 expiresIn 已变）：直接采用，不再打 provider
-                    self._token, self._expires_at_ms = shared
+                if shared and self._pulled_after(shared[2], my_last_pull):
+                    # 等锁期间其他 worker 已拉过（文件里的拉取时刻晚于我上次拉取）：直接采用，不再打 provider
+                    self._token, self._expires_at_ms = shared[0], shared[1]
+                    # 对齐到写入方的拉取时刻：下一轮若文件未变则该自己拉。
+                    # 旧版文件无 pulled_at（=0）不对齐，保持 0 → 下一轮必定自己拉一次，自愈为新格式。
+                    if shared[2] > 0:
+                        self._last_pull_ms = shared[2]
                     self._shared_loaded = True
                     logger.info("天枢 token: 强制刷新采用其他worker新token token=%s", _mask(self._token))
                     return self._token  # type: ignore[return-value]
@@ -264,28 +278,29 @@ class TianxuClient:
                 return await self._fetch_token_locked()
 
     @staticmethod
-    def _shared_is_newer(shared_expires_ms: int, prev_expires_ms: int) -> bool:
-        """判断共享文件里的 token 是否是「我上一轮之后」别的 worker 刚拉的新 token。
+    def _pulled_after(file_pulled_at_ms: int, my_last_pull_ms: int) -> bool:
+        """判断共享文件是否是「我上次拉取之后」别的 worker 拉过写入的（事件先后判据）。
 
-        判据：provider 每次**真正签发**新 token 时 expiresIn 都会变（= 签发时刻 + 24h）；
-        同一 10 分钟窗口内多次拉取返回的是同一个 token、同一个 expiresIn（12-31 生产日志证实）。
-        因此「共享 expiresIn ≠ 我上一轮的 expiresIn」⇔ 本轮已有 worker 拉过。
+        判据：写入方把自己的拉取发起时刻写进 pulled_at_ms；读到 file_pulled_at_ms > 我上次拉取时刻
+        ⇔ 本轮已有 worker 拉过 → 采用。纯粹比较事件先后，**不做 now-X 的墙上时钟运算**，
+        因此各 worker 定时器漂移几秒都不影响。
 
-        prev_expires_ms == 0（本进程从未拉过，如刚启动）→ 一律视为「别人拉过」直接采用：
-        多 worker 同时启动时第一轮就不会 3 次齐打 provider；磁盘 token 即使偏旧，forward() 的
-        310002 重试兜底，且下一轮 5 分钟后必定再拉。
+        my_last_pull_ms == 0（本进程从未拉过，如刚启动）→ 一律采用：多 worker 同时启动第一轮
+        不齐打 provider；磁盘 token 偏旧由 forward() 的 310002 重试兜底，下一轮 5 分钟后必定再拉。
 
-        不用文件 mtime：各 worker asyncio.sleep 独立计时有漂移，按时间窗口判会要么多刷（严格边界）
-        要么漏刷（加容差后 299.6s 被判新鲜，12-31 21:20 实测整轮 0 次拉取）。
+        弃用的两版判据（12-31 踩坑）：
+        - mtime 时间窗口：严格边界三刷、加容差后 299.6s 被判新鲜整轮漏刷。
+        - expiresIn 身份：expiresIn 是 provider **响应时刻** + 24h，每次调用尾数都变，同一 token
+          也不相等（21:35 实测三 worker 各刷一次）。
 
         Args:
-            shared_expires_ms: 共享文件里的 expires_at_ms
-            prev_expires_ms: 本进程上一轮持有 token 的 expires_at_ms（0 = 从未拉过）
+            file_pulled_at_ms: 共享文件里的 pulled_at_ms（旧版文件无此字段为 0）
+            my_last_pull_ms: 本进程最近一次发起拉取的时刻（0 = 从未）
 
         Returns:
-            True 表示本轮已有 worker 刷新过，应直接采用而不必再打 provider
+            True 表示本轮已有 worker 拉过，应直接采用而不必再打 provider
         """
-        return shared_expires_ms != prev_expires_ms
+        return my_last_pull_ms == 0 or file_pulled_at_ms > my_last_pull_ms
 
 
     def invalidate_token(self) -> None:

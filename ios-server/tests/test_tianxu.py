@@ -346,7 +346,8 @@ async def test_force_refresh_cold_start_adopts_existing_shared(monkeypatch, tmp_
 
     calls = []
     cache = tmp_path / "tok.json"
-    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": int(time.time() * 1000) + 86400000}))
+    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": int(time.time() * 1000) + 86400000,
+                                 "pulled_at_ms": int(time.time() * 1000) - 1000}))
     base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
     tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
     assert await tx.force_refresh() == "TOK-OLD"
@@ -476,3 +477,83 @@ async def test_token_refresher_calls_force_refresh_periodically(monkeypatch):
         await _token_refresher(fake, 300)
     assert fake.forced == 2  # 两轮都走 force_refresh（第一轮失败不退出）
     assert fake.gets == 0    # 从不走 get_access_token
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_multi_cycle_single_pull_with_short_lived_token(monkeypatch, tmp_path):
+    """端到端回归（12-31 21:35 现场）：token 寿命 8 分钟、3 个 worker、多轮并发刷新——
+    每轮恰好 1 次打 provider，其余采用；轮间 get_access_token 不打 provider；三 worker token 一致。
+    此前因 ACCESS_TOKEN_REFRESH_LEAD_SEC=600 > 寿命，_load_shared_token 恒 None → 每轮三刷。"""
+    import dataclasses
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    # 预置共享文件（上一进程留下的，pulled_at 1s 前）→ 冷启动第一轮直接采用
+    now_ms = int(time.time() * 1000)
+    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": now_ms + 480_000,
+                                 "pulled_at_ms": now_ms - 1000}))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/api/accesstoken":
+            return httpx.Response(200, json={"success": True, "code": 0, "data": {
+                "accessToken": f"TOK-{calls.count('/api/accesstoken')}",
+                "expiresIn": int(time.time() * 1000) + 480_000}})  # 8 分钟寿命（生产 17:00 后的真实形态）
+        return httpx.Response(200, json={"success": True, "code": 0, "data": None})
+
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache),
+                               access_token_refresh_lead_sec=30)
+    ws = [TianxuClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base) for _ in range(3)]
+    pulls = lambda: calls.count("/api/accesstoken")  # noqa: E731
+
+    await asyncio.gather(*[w.force_refresh() for w in ws])
+    assert pulls() == 0                                  # 冷启动：采用磁盘 token
+    for expected in (1, 2, 3):                           # 三轮并发，每轮恰好 +1
+        await asyncio.gather(*[w.force_refresh() for w in ws])
+        assert pulls() == expected, f"cycle {expected}: {pulls()} pulls"
+    n = pulls()
+    await asyncio.gather(*[w.get_access_token() for w in ws] * 2)
+    assert pulls() == n                                  # 轮间读缓存不打 provider
+    assert len({w._token for w in ws}) == 1              # 三 worker 持同一 token
+    for w in ws:
+        await w._http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_multi_cycle_single_pull_with_short_lived_token(monkeypatch, tmp_path):
+    """端到端回归（12-31 21:35 现场）：token 寿命 8 分钟、3 个 worker、多轮并发刷新——
+    每轮恰好 1 次打 provider，其余采用；轮间 get_access_token 不打 provider；三 worker token 一致。
+    此前因 ACCESS_TOKEN_REFRESH_LEAD_SEC=600 > 寿命，_load_shared_token 恒 None → 每轮三刷。"""
+    import dataclasses
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    # 预置共享文件（上一进程留下的，pulled_at 1s 前）→ 冷启动第一轮直接采用
+    now_ms = int(time.time() * 1000)
+    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": now_ms + 480_000,
+                                 "pulled_at_ms": now_ms - 1000}))
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/api/accesstoken":
+            return httpx.Response(200, json={"success": True, "code": 0, "data": {
+                "accessToken": f"TOK-{calls.count('/api/accesstoken')}",
+                "expiresIn": int(time.time() * 1000) + 480_000}})  # 8 分钟寿命（生产 17:00 后的真实形态）
+        return httpx.Response(200, json={"success": True, "code": 0, "data": None})
+
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache),
+                               access_token_refresh_lead_sec=30)
+    ws = [TianxuClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), base) for _ in range(3)]
+    pulls = lambda: calls.count("/api/accesstoken")  # noqa: E731
+
+    await asyncio.gather(*[w.force_refresh() for w in ws])
+    assert pulls() == 0                                  # 冷启动：采用磁盘 token
+    for expected in (1, 2, 3):                           # 三轮并发，每轮恰好 +1
+        await asyncio.gather(*[w.force_refresh() for w in ws])
+        assert pulls() == expected, f"cycle {expected}: {pulls()} pulls"
+    n = pulls()
+    await asyncio.gather(*[w.get_access_token() for w in ws] * 2)
+    assert pulls() == n                                  # 轮间读缓存不打 provider
+    assert len({w._token for w in ws}) == 1              # 三 worker 持同一 token
+    for w in ws:
+        await w._http.aclose()

@@ -135,7 +135,10 @@ def load_settings() -> Settings:
         server_port=int(os.getenv("SERVER_PORT", "8000")),  # 服务器端口（默认 8000）
         aes_key=os.getenv("AES_KEY", "CHANGE_ME_AES_KEY_16"),  # AES 密钥（16 字节占位默认值，生产环境必须从环境变量读取真实密钥）
         aes_iv=os.getenv("AES_IV", "CHANGE_ME_AES_IV_16"),  # AES IV（16 字节占位默认值，生产环境必须从环境变量读取真实 IV）
-        access_token_refresh_lead_sec=int(os.getenv("ACCESS_TOKEN_REFRESH_LEAD_SEC", "600")),  # Token 提前刷新时间（秒）
+        # 12-31 17:00 起 provider 返回的 expiresIn 只剩 +5~60min（此前 +24h）；lead=600 会让 ≤10min 的 token
+        # 一签发就判「无效」：_load_shared_token 恒 None、_token_valid 恒 False → 多 worker 共享失效、
+        # 每次转发都打 provider。真正的刷新由 TOKEN_FORCE_REFRESH_SEC（5min）负责，lead 只需防发已过期 token。
+        access_token_refresh_lead_sec=int(os.getenv("ACCESS_TOKEN_REFRESH_LEAD_SEC", "30")),  # Token 提前刷新时间（秒）
         # 12-31 实测：provider 返回的 expiresIn 是 24h 后的绝对时间，但旧 token 实际 1~20 分钟就被天枢判
         # 310002 过期。按 expiresIn 判断「缓存有效」会让后台刷新器形同虚设，故后台按固定间隔强制拉取。
         # 0 = 关闭强制刷新（退回仅按 expiresIn 判断）。
