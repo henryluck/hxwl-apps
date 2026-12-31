@@ -323,23 +323,57 @@ async def test_force_refresh_shared_single_flight(monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_force_refresh_when_shared_stale_repulls(monkeypatch, tmp_path):
-    """共享文件 mtime 超过一个刷新间隔（上一轮的 token）→ 不采用，重新打 provider。"""
+async def test_force_refresh_shared_same_as_mine_repulls(monkeypatch, tmp_path):
+    """共享文件里的 token 与我上一轮相同（expiresIn 未变）→ 本轮没人拉过，自己打 provider。"""
     import dataclasses
-    import os
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
+    tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    t1 = await tx.force_refresh()               # 第 1 轮：拉 TOK-1，写共享
+    assert t1 == "TOK-1" and calls.count("/api/accesstoken") == 1
+    t2 = await tx.force_refresh()               # 第 2 轮：共享仍是 TOK-1（= 我上一轮）→ 再拉
+    assert t2 == "TOK-2" and calls.count("/api/accesstoken") == 2
+    await tx._http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_cold_start_adopts_existing_shared(monkeypatch, tmp_path):
+    """进程刚启动（从未拉过 token）时，磁盘上已有的共享 token 直接采用，不打 provider。
+    多 worker 同时启动第一轮不会 3 次齐打；磁盘 token 偏旧由 forward() 的 310002 重试兜底。"""
+    import dataclasses
 
     calls = []
     cache = tmp_path / "tok.json"
     cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": int(time.time() * 1000) + 86400000}))
-    stale = time.time() - 3600  # 1 小时前写入
-    os.utime(cache, (stale, stale))
     base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
     tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
-    assert await tx.force_refresh() == "TOK-1"  # 没有采用 TOK-OLD
-    assert calls.count("/api/accesstoken") == 1
+    assert await tx.force_refresh() == "TOK-OLD"
+    assert calls.count("/api/accesstoken") == 0
     await tx._http.aclose()
 
 
+@pytest.mark.asyncio
+async def test_force_refresh_worker_b_adopts_a_pull_even_with_drift(monkeypatch, tmp_path):
+    """worker A 先拉（TOK-1）；worker B 晚几秒才到，共享 expiresIn 已变 → 采用不打 provider。
+    背景：此前按 mtime 判，严格边界三刷、加容差整轮漏刷（12-31 21:20 实测 0 次拉取）。"""
+    import dataclasses
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
+    a = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    b = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    # 先让 B 也有「上一轮」身份，再模拟 A 单独刷新
+    await a.force_refresh(); await b.force_refresh()      # A→TOK-1, B 采用 TOK-1（1 次）
+    await asyncio.sleep(0.01)
+    await a.force_refresh()                                # A 第 2 轮先到：拉 TOK-2
+    await asyncio.sleep(0.01)
+    tb = await b.force_refresh()                           # B 晚到：应采用 TOK-2，不打 provider
+    assert tb == "TOK-2"
+    assert calls.count("/api/accesstoken") == 2           # 两轮各 1 次，无三刷、无漏刷
+    await a._http.aclose(); await b._http.aclose()
 # MARK: - prdId 透传校验（权威来源迁移到客户端：App 的 spec.json）
 
 
@@ -442,82 +476,3 @@ async def test_token_refresher_calls_force_refresh_periodically(monkeypatch):
         await _token_refresher(fake, 300)
     assert fake.forced == 2  # 两轮都走 force_refresh（第一轮失败不退出）
     assert fake.gets == 0    # 从不走 get_access_token
-
-
-@pytest.mark.asyncio
-async def test_token_refresher_calls_force_refresh_periodically(monkeypatch):
-    """main._token_refresher：按间隔调用 force_refresh（而非按缓存判断的 get_access_token）；
-    某轮抛 TianxuError 不退出，下一轮继续。"""
-    from app.main import _token_refresher
-
-    class Fake:
-        def __init__(self):
-            self.forced = 0
-            self.gets = 0
-            self.fail_first = True
-
-        async def force_refresh(self):
-            self.forced += 1
-            if self.fail_first:
-                self.fail_first = False
-                raise TianxuError(CODE_UPSTREAM_UNREACHABLE, "boom")
-            return "TOK"
-
-        async def get_access_token(self):
-            self.gets += 1
-            return "TOK"
-
-    fake = Fake()
-    real_sleep = asyncio.sleep
-    ticks = 0
-
-    async def fast_sleep(_sec):
-        nonlocal ticks
-        ticks += 1
-        if ticks >= 3:
-            raise asyncio.CancelledError()  # 跑满 3 轮后结束
-        await real_sleep(0)
-
-    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
-    with pytest.raises(asyncio.CancelledError):
-        await _token_refresher(fake, 300)
-    assert fake.forced == 2  # 两轮都走 force_refresh（第一轮失败不退出）
-    assert fake.gets == 0    # 从不走 get_access_token
-
-
-@pytest.mark.asyncio
-async def test_force_refresh_tolerates_timer_drift(monkeypatch, tmp_path):
-    """共享文件 mtime 距今 = 间隔 + 5s（在 15s 容差内）→ 视为本轮已刷，采用而不打 provider。
-    背景：12-31 生产各 worker sleep 漂移导致每小时 :33/:38 三刷；mtime 恰为 300.0x 秒被判过期。"""
-    import dataclasses
-    import os
-
-    calls = []
-    cache = tmp_path / "tok.json"
-    cache.write_text(json.dumps({"token": "TOK-DRIFT", "expires_at_ms": int(time.time() * 1000) + 86400000}))
-    drift = time.time() - (300 + 5)  # 间隔 300s + 5s 漂移
-    os.utime(cache, (drift, drift))
-    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
-    tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
-    assert await tx.force_refresh() == "TOK-DRIFT"  # 容差内：采用，不打 provider
-    assert calls.count("/api/accesstoken") == 0
-    await tx._http.aclose()
-
-
-@pytest.mark.asyncio
-async def test_force_refresh_tolerates_timer_drift(monkeypatch, tmp_path):
-    """共享文件 mtime 距今 = 间隔 + 5s（在 15s 容差内）→ 视为本轮已刷，采用而不打 provider。
-    背景：12-31 生产各 worker sleep 漂移导致每小时 :33/:38 三刷；mtime 恰为 300.0x 秒被判过期。"""
-    import dataclasses
-    import os
-
-    calls = []
-    cache = tmp_path / "tok.json"
-    cache.write_text(json.dumps({"token": "TOK-DRIFT", "expires_at_ms": int(time.time() * 1000) + 86400000}))
-    drift = time.time() - (300 + 5)  # 间隔 300s + 5s 漂移
-    os.utime(cache, (drift, drift))
-    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
-    tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
-    assert await tx.force_refresh() == "TOK-DRIFT"  # 容差内：采用，不打 provider
-    assert calls.count("/api/accesstoken") == 0
-    await tx._http.aclose()

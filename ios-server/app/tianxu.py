@@ -26,7 +26,6 @@ logger = logging.getLogger("edge")
 
 CODE_TOKEN_EXPIRED = 310002  # 天枢业务码：ACCESS_TOKEN过期（被其他实例刷新作废，或自然过期）
 
-_FRESH_GRACE_SEC = 15  # 共享 token「本轮已刷」判定的时间容差（吸收多 worker 定时器漂移）
 
 
 def _mask(value: str | None, keep: int = 4) -> str:
@@ -252,12 +251,11 @@ class TianxuClient:
             TianxuError: 未配置凭证、网络失败或 provider 返回业务错误时抛出
         """
         async with self._lock:  # 进程内单飞
-            self._token = None  # 作废内存缓存
-            self._expires_at_ms = 0
-            async with self._refresh_lock():  # 跨进程单飞（清共享文件必须在锁内，否则会误删别的 worker 刚写入的新 token）
+            prev_expires = self._expires_at_ms  # 保留上一轮 token 的身份，用于判断共享文件是否已被别的 worker 换新
+            async with self._refresh_lock():  # 跨进程单飞
                 shared = self._load_shared_token()
-                if shared and self._shared_is_fresh():
-                    # 等锁期间其他 worker 已刷新（共享文件刚被改写）：直接采用，不再打 provider
+                if shared and self._shared_is_newer(shared[1], prev_expires):
+                    # 等锁期间其他 worker 已刷新（共享 token 的 expiresIn 已变）：直接采用，不再打 provider
                     self._token, self._expires_at_ms = shared
                     self._shared_loaded = True
                     logger.info("天枢 token: 强制刷新采用其他worker新token token=%s", _mask(self._token))
@@ -265,29 +263,30 @@ class TianxuClient:
                 self._clear_shared_token()  # 作废磁盘旧 token，防止别处再读到
                 return await self._fetch_token_locked()
 
-    def _shared_is_fresh(self) -> bool:
-        """判断共享 token 文件是否「刚被其他 worker 刷新过」（按文件 mtime，距今不足一个刷新间隔 + 容差）。
+    @staticmethod
+    def _shared_is_newer(shared_expires_ms: int, prev_expires_ms: int) -> bool:
+        """判断共享文件里的 token 是否是「我上一轮之后」别的 worker 刚拉的新 token。
 
-        用 mtime 而非 expiresIn 反推：expiresIn 是 provider 侧的标称值，与实际存活不符；
-        文件写入时刻才是「本轮刷新发生过」的可靠信号。
+        判据：provider 每次**真正签发**新 token 时 expiresIn 都会变（= 签发时刻 + 24h）；
+        同一 10 分钟窗口内多次拉取返回的是同一个 token、同一个 expiresIn（12-31 生产日志证实）。
+        因此「共享 expiresIn ≠ 我上一轮的 expiresIn」⇔ 本轮已有 worker 拉过。
 
-        容差 _FRESH_GRACE_SEC 的必要性（12-31 生产观察）：各 worker 的 asyncio.sleep(300)
-        独立计时，彼此有几秒漂移；当 worker B 的定时器恰比 A 的刷新晚 300.0x 秒触发时，
-        严格 `< interval` 会判为过期 → B 也去打 provider（每小时 :33/:38 出现 3 次刷新而非 1 次）。
-        加 15s 容错后同一轮内只刷一次；下一轮间隔 300s 远大于容差，不会被吞掉。
+        prev_expires_ms == 0（本进程从未拉过，如刚启动）→ 一律视为「别人拉过」直接采用：
+        多 worker 同时启动时第一轮就不会 3 次齐打 provider；磁盘 token 即使偏旧，forward() 的
+        310002 重试兜底，且下一轮 5 分钟后必定再拉。
+
+        不用文件 mtime：各 worker asyncio.sleep 独立计时有漂移，按时间窗口判会要么多刷（严格边界）
+        要么漏刷（加容差后 299.6s 被判新鲜，12-31 21:20 实测整轮 0 次拉取）。
+
+        Args:
+            shared_expires_ms: 共享文件里的 expires_at_ms
+            prev_expires_ms: 本进程上一轮持有 token 的 expires_at_ms（0 = 从未拉过）
 
         Returns:
             True 表示本轮已有 worker 刷新过，应直接采用而不必再打 provider
         """
-        path = self._settings.token_cache_path
-        if not path:
-            return False
-        try:
-            mtime_ms = int(os.stat(path).st_mtime * 1000)
-        except OSError:
-            return False
-        window_ms = (self._settings.token_force_refresh_sec + _FRESH_GRACE_SEC) * 1000
-        return self._now_ms() - mtime_ms < window_ms
+        return shared_expires_ms != prev_expires_ms
+
 
     def invalidate_token(self) -> None:
         """作废当前 token（内存 + 共享文件），下次 get_access_token 强制刷新。"""
