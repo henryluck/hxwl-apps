@@ -267,10 +267,7 @@ class TianxuClient:
                 if shared and self._pulled_after(shared[2], my_last_pull):
                     # 等锁期间其他 worker 已拉过（文件里的拉取时刻晚于我上次拉取）：直接采用，不再打 provider
                     self._token, self._expires_at_ms = shared[0], shared[1]
-                    # 对齐到写入方的拉取时刻：下一轮若文件未变则该自己拉。
-                    # 旧版文件无 pulled_at（=0）不对齐，保持 0 → 下一轮必定自己拉一次，自愈为新格式。
-                    if shared[2] > 0:
-                        self._last_pull_ms = shared[2]
+                    self._last_pull_ms = shared[2]  # 对齐到写入方拉取时刻：下一轮若文件未变则该自己拉
                     self._shared_loaded = True
                     logger.info("天枢 token: 强制刷新采用其他worker新token token=%s", _mask(self._token))
                     return self._token  # type: ignore[return-value]
@@ -285,8 +282,10 @@ class TianxuClient:
         ⇔ 本轮已有 worker 拉过 → 采用。纯粹比较事件先后，**不做 now-X 的墙上时钟运算**，
         因此各 worker 定时器漂移几秒都不影响。
 
-        my_last_pull_ms == 0（本进程从未拉过，如刚启动）→ 一律采用：多 worker 同时启动第一轮
-        不齐打 provider；磁盘 token 偏旧由 forward() 的 310002 重试兜底，下一轮 5 分钟后必定再拉。
+        my_last_pull_ms == 0（本进程从未拉过，如刚启动）→ 只采用**新格式**文件（pulled_at>0）：
+        多 worker 同时启动第一轮不齐打 provider。旧格式文件（pulled_at=0，上一版本写入）没有
+        时效信息 → 不采用，自己拉一次并写回新格式，此后各 worker 对齐。
+        12-31 21:46 实测：此前此处对 0 一律返回 True，导致升级后三轮 0 次拉取。
 
         弃用的两版判据（12-31 踩坑）：
         - mtime 时间窗口：严格边界三刷、加容差后 299.6s 被判新鲜整轮漏刷。
@@ -300,6 +299,8 @@ class TianxuClient:
         Returns:
             True 表示本轮已有 worker 拉过，应直接采用而不必再打 provider
         """
+        if file_pulled_at_ms <= 0:
+            return False  # 旧格式文件无时效信息 → 不采用，自己拉一次（写回新格式后即对齐）
         return my_last_pull_ms == 0 or file_pulled_at_ms > my_last_pull_ms
 
 

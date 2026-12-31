@@ -557,3 +557,47 @@ async def test_force_refresh_multi_cycle_single_pull_with_short_lived_token(monk
     assert len({w._token for w in ws}) == 1              # 三 worker 持同一 token
     for w in ws:
         await w._http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_old_format_shared_file_pulls_once(monkeypatch, tmp_path):
+    """回归（12-31 21:46 生产）：共享文件是上一版本写的旧格式（无 pulled_at_ms）→ 冷启动不采用，
+    自己拉一次并写回新格式；之后各 worker 对齐，每轮 1 次。此前对 pulled_at=0 一律采用 → 三轮 0 次拉取。"""
+    import dataclasses
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": int(time.time() * 1000) + 480_000}))  # 无 pulled_at_ms
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache),
+                               access_token_refresh_lead_sec=30)
+    ws = [TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base) for _ in range(3)]
+    pulls = lambda: calls.count("/api/accesstoken")  # noqa: E731
+    await asyncio.gather(*[w.force_refresh() for w in ws])
+    assert pulls() == 1                                  # 旧格式：不采用，拉一次（flock 单飞仍成立）
+    assert "pulled_at_ms" in cache.read_text()           # 已写回新格式
+    await asyncio.gather(*[w.force_refresh() for w in ws])
+    assert pulls() == 2                                  # 下一轮恰好 +1
+    for w in ws:
+        await w._http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_old_format_shared_file_pulls_once(monkeypatch, tmp_path):
+    """回归（12-31 21:46 生产）：共享文件是上一版本写的旧格式（无 pulled_at_ms）→ 冷启动不采用，
+    自己拉一次并写回新格式；之后各 worker 对齐，每轮 1 次。此前对 pulled_at=0 一律采用 → 三轮 0 次拉取。"""
+    import dataclasses
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": int(time.time() * 1000) + 480_000}))  # 无 pulled_at_ms
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache),
+                               access_token_refresh_lead_sec=30)
+    ws = [TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base) for _ in range(3)]
+    pulls = lambda: calls.count("/api/accesstoken")  # noqa: E731
+    await asyncio.gather(*[w.force_refresh() for w in ws])
+    assert pulls() == 1                                  # 旧格式：不采用，拉一次（flock 单飞仍成立）
+    assert "pulled_at_ms" in cache.read_text()           # 已写回新格式
+    await asyncio.gather(*[w.force_refresh() for w in ws])
+    assert pulls() == 2                                  # 下一轮恰好 +1
+    for w in ws:
+        await w._http.aclose()
