@@ -78,4 +78,29 @@ public enum TrackInfoText {
         }
         return minutes == 0 ? "不足 1 分钟" : "\(minutes) 分钟"
     }
+
+    // MARK: V4.12.6 今日行程 · 地点汇总（visits）
+
+    /// 行程行标题 = 服务端地点名（家 / 文欣路附近 / 地点待确认 / 散步），V4.12.6 无名停留
+    /// 可由高德补名覆盖（清溪公园）。名字由服务端按可信场所 + 道路/区域降级产出，
+    /// 客户端不再自己拿围栏名冒充。
+    public static func visitTitle(_ name: String) -> String {
+        name.isEmpty ? "地点待确认" : name
+    }
+
+    public static func visitTitle(_ visit: TrackVisit) -> String {
+        visitTitle(visit.name)
+    }
+
+    /// 行程行右列：stay「停留 X」/ activity「活动 X」（时长按完整分钟向下取整）
+    public static func visitTrailing(kind: TrackVisitKind, durationMs: Millis) -> String {
+        let verb = kind == .activity ? "活动" : "停留"
+        return "\(verb) \(durationText(durationMs))"
+    }
+
+    /// 整行文案（无障碍 label）：`HH:mm–HH:mm · {地名} · 停留 X`
+    public static func visitRow(_ visit: TrackVisit, displayName: String? = nil) -> String {
+        "\(sectionTime(start: visit.start, end: visit.end)) · \(displayName.map(visitTitle) ?? visitTitle(visit))"
+            + " · \(visitTrailing(kind: visit.kind, durationMs: visit.durationMs))"
+    }
 }

@@ -87,3 +87,33 @@ final class TrackInfoTextTests: XCTestCase {
         XCTAssertEqual(TrackInfoText.itineraryTitle, "今日行程")
     }
 }
+
+// MARK: - V4.12.6 今日行程 · 地点汇总文案
+
+final class TrackVisitTextTests: XCTestCase {
+
+    private func visit(_ kind: TrackVisitKind, _ durationMs: Millis, name: String = "清溪公园") -> TrackVisit {
+        TrackVisit(id: "x", kind: kind, name: name, start: 1_700_000_000_000, end: 1_700_000_000_000 + durationMs,
+                   durationMs: durationMs, firstId: "a", lastId: "b", lat: 31.23, lng: 121.47)
+    }
+
+    func testVisitTitleUsesServerNameAndFallsBackWhenEmpty() {
+        XCTAssertEqual(TrackInfoText.visitTitle(visit(.stay, 600_000)), "清溪公园")
+        XCTAssertEqual(TrackInfoText.visitTitle(visit(.stay, 600_000, name: "")), "地点待确认")
+        XCTAssertEqual(TrackInfoText.visitTitle(visit(.activity, 600_000, name: "散步")), "散步")
+    }
+
+    func testVisitTrailingUsesVerbByKindAndFloorsMinutes() {
+        XCTAssertEqual(TrackInfoText.visitTrailing(kind: .stay, durationMs: 26 * 60_000), "停留 26 分钟")
+        XCTAssertEqual(TrackInfoText.visitTrailing(kind: .activity, durationMs: 60 * 60_000), "活动 1 小时")
+        XCTAssertEqual(TrackInfoText.visitTrailing(kind: .activity, durationMs: 85 * 60_000), "活动 1 小时 25 分钟")
+        XCTAssertEqual(TrackInfoText.visitTrailing(kind: .stay, durationMs: 10 * 60_000 + 59_999), "停留 10 分钟",
+                       "完整分钟向下取整")
+    }
+
+    func testVisitRowCombinesTimeTitleAndTrailing() {
+        let row = TrackInfoText.visitRow(visit(.stay, 26 * 60_000))
+        XCTAssertTrue(row.contains("清溪公园") && row.contains("停留 26 分钟"), row)
+        XCTAssertTrue(row.contains("–"), "起止时间用 en dash：\(row)")
+    }
+}

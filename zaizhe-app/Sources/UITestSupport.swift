@@ -684,6 +684,14 @@ final class StubURLProtocol: URLProtocol {
             point(t5, 30.0015, 120.0015), point(t6, 30.002, 120.002),
             point(t7, 30.0, 120.0),                                                    // 回家
         ]
+        func edge(_ from: Double, _ to: Double, _ a: (Double, Double), _ b: (Double, Double),
+                  level: Int) -> JSONValue {
+            .object(["from": .string("\(Int64(from))"), "to": .string("\(Int64(to))"),
+                     "level": .number(Double(level)),
+                     "fromTs": .number(from), "toTs": .number(to),
+                     "fromLat": .number(a.0), "fromLng": .number(a.1),
+                     "toLat": .number(b.0), "toLng": .number(b.1)])
+        }
         func stroke(_ from: Double, _ to: Double, _ a: (Double, Double), _ b: (Double, Double),
                     level: Int, color: String) -> JSONValue {
             .object(["from": .number(from), "to": .number(to), "level": .number(Double(level)),
@@ -718,6 +726,21 @@ final class StubURLProtocol: URLProtocol {
             "rejected": .number(0),
             "stops": .array([.object(["lat": .number(30.0), "lng": .number(120.0),
                                       "arriveAt": .number(t0), "leaveAt": .number(t3), "pointCount": .number(3)])]),
+            // V4.12.6 今日行程 · 地点汇总：家（15 min）+ 回家（t6–t7 只有 5 min 不成行 → 不列）
+            "visits": .array([
+                .object(["id": .string("stay/\(Int64(t0))"), "kind": .string("stay"), "name": .string("家"),
+                         "start": .number(t0), "end": .number(t3), "durationMs": .number(t3 - t0),
+                         "firstId": .string("\(Int64(t0))"), "lastId": .string("\(Int64(t3))"),
+                         "lat": .number(30.0), "lng": .number(120.0)]),
+            ]),
+            "itineraryStatus": .string("ok"),
+            "itineraryEdges": .array([
+                edge(t3, t4, (30.0005, 120.0005), (30.001, 120.001), level: 1),
+                edge(t4, t5, (30.001, 120.001), (30.0015, 120.0015), level: 1),
+                edge(t5, t6, (30.0015, 120.0015), (30.002, 120.002), level: 1),
+                edge(t6, t7, (30.002, 120.002), (30.0, 120.0), level: 2),
+            ]),
+            "itineraryBreaks": .number(0),
             "serverTime": .number(t7 + 60_000),
         ])
     }

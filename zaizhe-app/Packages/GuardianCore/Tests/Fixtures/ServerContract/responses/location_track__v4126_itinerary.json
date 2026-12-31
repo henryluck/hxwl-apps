@@ -1,0 +1,43 @@
+{
+  "code": 0,
+  "message": "",
+  "ok": true,
+  "result": {
+    "latest": {
+      "acc": 8.0,
+      "lat": 31.23,
+      "lng": 121.47,
+      "placeName": "家",
+      "ts": 1799999970000
+    },
+    "points": [
+      {"acc": 10.0, "lat": 31.23, "lng": 121.47, "ts": 1799999880000},
+      {"acc": 10.0, "lat": 31.23, "lng": 121.47, "ts": 1799999940000},
+      {"acc": 8.0, "lat": 31.23, "lng": 121.47, "ts": 1799999970000}
+    ],
+    "segments": [
+      [
+        {"acc": 10.0, "lat": 31.23, "lng": 121.47, "ts": 1799999880000},
+        {"acc": 10.0, "lat": 31.23, "lng": 121.47, "ts": 1799999940000},
+        {"acc": 8.0, "lat": 31.23, "lng": 121.47, "ts": 1799999970000}
+      ]
+    ],
+    "serverTime": 1800000000000,
+    "sections": [
+      {"kind": "stay", "start": 1799999880000, "end": 1799999970000, "durationMs": 90000,
+       "anchorTs": 1799999880000, "anchorLat": 31.23, "anchorLng": 121.47, "pointCount": 3}
+    ],
+    "strokes": [],
+    "breaks": [],
+    "rejected": 0,
+    "stops": [],
+    "visits": [
+      {"id": "stay/1799999880000", "kind": "stay", "name": "家",
+       "start": 1799999880000, "end": 1799999970000, "durationMs": 90000,
+       "firstId": "1799999880000", "lastId": "1799999970000", "lat": 31.23, "lng": 121.47}
+    ],
+    "itineraryStatus": "ok",
+    "itineraryEdges": [],
+    "itineraryBreaks": 0
+  }
+}

@@ -720,6 +720,13 @@ public struct TrackResult: Decodable, Equatable {
     public let sections: [TrackSection]
     public let strokes: [TrackStroke]
     public let breaks: [TrackBreak]
+    /// V4.12.6 今日行程 · 地点汇总：停留 / 连续活动（≥ 10 分钟成行，按开始时间倒序）；
+    /// 旧服务端不带 → 空，页面退回 V4.12.5 的 sections 渲染
+    public let visits: [TrackVisit]
+    /// V4.12.6：服务端行程状态 ok / empty / unavailable / denied / invalid
+    public let itineraryStatus: String?
+    /// V4.12.6：带重复着色级别的移动边（地图可信路线；替代旧 strokes 口径）
+    public let itineraryEdges: [TrackItineraryEdge]
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -731,10 +738,77 @@ public struct TrackResult: Decodable, Equatable {
         sections = try c.decodeIfPresent([TrackSection].self, forKey: .sections) ?? []
         strokes = try c.decodeIfPresent([TrackStroke].self, forKey: .strokes) ?? []
         breaks = try c.decodeIfPresent([TrackBreak].self, forKey: .breaks) ?? []
+        visits = try c.decodeIfPresent([TrackVisit].self, forKey: .visits) ?? []
+        itineraryStatus = try c.decodeIfPresent(String.self, forKey: .itineraryStatus)
+        itineraryEdges = try c.decodeIfPresent([TrackItineraryEdge].self, forKey: .itineraryEdges) ?? []
     }
 
     enum CodingKeys: String, CodingKey {
         case latest, points, segments, serverTime, stops, sections, strokes, breaks
+        case visits, itineraryStatus, itineraryEdges, itineraryBreaks
+    }
+}
+
+// MARK: - V4.12.6 今日行程 · 地点汇总
+
+/// 行程行类型：stay 停留 / activity 连续活动（可信小区散步）
+public enum TrackVisitKind: String, Decodable, Equatable {
+    case stay, activity
+}
+
+/// 一行有意义的行程（服务端 itinerary.project 的 visits[]；倒序 = 开始时间新 → 旧）。
+/// 只按本数组渲染列表；以 id 为界面键，不按名称合并同名行。
+public struct TrackVisit: Decodable, Equatable, Hashable, Identifiable {
+    public let id: String
+    public let kind: TrackVisitKind
+    public let name: String
+    public let start: Millis
+    public let end: Millis
+    public let durationMs: Millis
+    public let firstId: String
+    public let lastId: String
+    /// 聚焦用代表位置（停留 = 固定锚点 = 首个可靠点；活动 = 起点）
+    public let lat: Double
+    public let lng: Double
+
+    public init(id: String, kind: TrackVisitKind, name: String, start: Millis, end: Millis,
+                durationMs: Millis, firstId: String, lastId: String, lat: Double, lng: Double) {
+        self.id = id
+        self.kind = kind
+        self.name = name
+        self.start = start
+        self.end = end
+        self.durationMs = durationMs
+        self.firstId = firstId
+        self.lastId = lastId
+        self.lat = lat
+        self.lng = lng
+    }
+}
+
+/// 带重复着色级别的移动边（服务端 itineraryEdges[]；第 1 / 2 / 3 次及以上分别浅 → 深）
+public struct TrackItineraryEdge: Decodable, Equatable {
+    public let from: String
+    public let to: String
+    public let level: TrackStrokeLevel
+    public let fromTs: Millis
+    public let toTs: Millis
+    public let fromLat: Double
+    public let fromLng: Double
+    public let toLat: Double
+    public let toLng: Double
+
+    public init(from: String, to: String, level: TrackStrokeLevel, fromTs: Millis, toTs: Millis,
+                fromLat: Double, fromLng: Double, toLat: Double, toLng: Double) {
+        self.from = from
+        self.to = to
+        self.level = level
+        self.fromTs = fromTs
+        self.toTs = toTs
+        self.fromLat = fromLat
+        self.fromLng = fromLng
+        self.toLat = toLat
+        self.toLng = toLng
     }
 }
 

@@ -1,6 +1,7 @@
 import AMapKit
 import Capabilities
 import CoreKit
+import GuardianCore
 import CoreLocation
 import Foundation
 
@@ -63,6 +64,10 @@ public final class AMapMapService: NSObject, MapService {
     /// 区分新旧，旧响应不落到新等待者（Task 36 输入即搜会连发请求，两轮检索交错更多）
     private var activePOIRequest: AMapPOISearchBaseRequest?
     private var activeReGeocodeRequest: AMapReGeocodeSearchRequest?
+    /// 周边场所检索槽（V4.12.6 今日行程补名）：与关键字搜索分槽——补名是页面后台异步发起，
+    /// 会与用户在地点编辑页的关键字搜索并发，共用一个槽会互相顶掉
+    private var aroundContinuation: CheckedContinuation<[TrackVenueCandidate], Error>?
+    private var activeAroundRequest: AMapPOIAroundSearchRequest?
 
     public init(key: String) {
         self.key = key
@@ -178,6 +183,29 @@ public final class AMapMapService: NSObject, MapService {
         return Array((exact + prefix + restLocal + restOther).prefix(pageSize))
     }
 
+    // MARK: 周边场所检索（V4.12.6 今日行程：无名停留 → 可信场所候选；裁决在 GuardianCore）
+
+    public func venueCandidates(near latitude: Double, longitude: Double) async throws -> [TrackVenueCandidate] {
+        guard ensureReady() else { throw MapServiceError.unavailable }
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[TrackVenueCandidate], Error>) in
+            if let old = aroundContinuation {
+                aroundContinuation = nil
+                old.resume(returning: [])   // 同槽并发防抖：旧请求按被替代如实结束
+            }
+            aroundContinuation = continuation
+            let request = AMapPOIAroundSearchRequest()
+            request.location = AMapGeoPoint.location(withLatitude: CGFloat(latitude), longitude: CGFloat(longitude))
+            request.radius = TrackVenueResolver.searchRadiusM
+            // types 必须显式传：周边检索 types 为空时高德默认只搜餐饮 / 生活服务 / 商务住宅，公园不返回
+            request.types = TrackVenueResolver.searchTypes
+            request.sortrule = 0   // 按距离排序（AMapPOISearchSortRuleDistance = 0）
+            request.offset = 10
+            request.page = 1
+            activeAroundRequest = request
+            searchAPI?.aMapPOIAroundSearch(request)
+        }
+    }
+
     // MARK: 逆地理编码（GCJ-02 → 结构化地址；地点编辑页自动填地址用，spec §5.6）
 
     public func reGeocode(latitude: Double, longitude: Double) async throws -> MapReGeocode {
@@ -211,6 +239,23 @@ public final class AMapMapService: NSObject, MapService {
 extension AMapMapService: @preconcurrency AMapSearchDelegate {
     public func onPOISearchDone(_ request: AMapPOISearchBaseRequest,
                                 response: AMapPOISearchResponse) {
+        // 周边场所检索（V4.12.6）：同一通用回调，按请求类型分流到独立槽；只做字段映射，
+        // 不在这里裁决——距离 / 类型 / 附属设施复核统一在 GuardianCore.TrackVenueResolver
+        if let around = request as? AMapPOIAroundSearchRequest {
+            guard around === activeAroundRequest, let continuation = aroundContinuation else { return }
+            aroundContinuation = nil
+            activeAroundRequest = nil
+            var out: [TrackVenueCandidate] = []
+            for poi in response.pois ?? [] {
+                let name = poi.name ?? ""
+                let typecode = poi.typecode ?? ""
+                guard !name.isEmpty, !typecode.isEmpty else { continue }
+                out.append(TrackVenueCandidate(id: poi.uid ?? "", name: name,
+                                               typecode: typecode, distance: Double(poi.distance)))
+            }
+            continuation.resume(returning: out)
+            return
+        }
         // M1：只认当前活跃请求——被顶掉的旧请求响应按身份忽略（新请求顶掉旧请求时
         // 旧 continuation 已以 [] 结束，这里的迟到响应不能再落到新等待者）
         guard request === activePOIRequest, let continuation = poiContinuation else { return }
@@ -259,6 +304,12 @@ extension AMapMapService: @preconcurrency AMapSearchDelegate {
         if request == nil {
             // N2 兜底：SDK 契约保证带请求对象，但万一传 nil（无身份可匹配）→ 收口全部
             // 在途槽，绝不因契约外输入挂起调用方
+            if let continuation = aroundContinuation {
+                aroundContinuation = nil
+                activeAroundRequest = nil
+                continuation.resume(returning: [])
+                matched = true
+            }
             if let continuation = reGeocodeContinuation {
                 reGeocodeContinuation = nil
                 activeReGeocodeRequest = nil
@@ -284,6 +335,14 @@ extension AMapMapService: @preconcurrency AMapSearchDelegate {
             activePOIRequest = nil
             if let continuation = poiContinuation {
                 poiContinuation = nil
+                continuation.resume(returning: [])
+                matched = true
+            }
+        }
+        if let sent = request as? AMapPOIAroundSearchRequest, sent === activeAroundRequest {
+            activeAroundRequest = nil
+            if let continuation = aroundContinuation {
+                aroundContinuation = nil
                 continuation.resume(returning: [])
                 matched = true
             }

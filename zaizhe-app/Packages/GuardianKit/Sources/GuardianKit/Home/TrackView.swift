@@ -3,12 +3,13 @@ import CoreKit
 import GuardianCore
 import SwiftUI
 
-/// 位置与今日轨迹（V4.12.3 今日轨迹专项：只展示北京时间当天的记录；地图与「今日行程」
-/// 共用服务端同一份 sections / strokes）。
+/// 位置与今日轨迹（V4.12.6 地点汇总：只展示北京时间当天的记录；地图与「今日行程」
+/// 共用服务端同一份 visits / itineraryEdges）。
 /// 骨架 = 导航栏 + 居中灰色副标题 + 地图（右侧 ＋/−/定位控件；吃掉剩余高度）+ 白色底部面板
-/// （「今日行程」两列行：地名 + 时间段 | 停留/移动 + 时长；按本段结束时间倒序；最大半屏高、内部滚动）。
-/// V4.12.5 T 组：取消点详情弹层 / 坐标 / 记录点计数 / 右箭头；点停留聚焦单点、点移动高亮该段
-/// 路段并包络起终，再点一次取消；准星回最新位置（T17）。
+/// （「今日行程」两列行：地名 + 时间段 | 停留/活动 + 时长；按开始时间倒序；最大半屏高、内部滚动）。
+/// V4.12.6：列表不再出现「移动 N 分钟」「位置记录」「0 分钟单点」——只有 ≥ 10 分钟的停留与
+/// 可信连续活动；点停留聚焦代表点、点活动高亮该时段路段并包络，再点一次取消；准星回最新位置。
+/// 旧服务端（无 visits）退回 V4.12.5 的 sections / strokes 渲染。
 public struct TrackView: View {
     @ObservedObject var router: AppRouter
     /// 保留：接口签名按前序计划冻结（本页未消费——锁态由入口 LockBlockView 承担；审查 M-4）
@@ -43,7 +44,8 @@ public struct TrackView: View {
         self.memberName = memberName
         self.places = places
         _model = StateObject(wrappedValue: TrackModel(familyService: familyService, userId: userId,
-                                                       familyId: familyService.snapshot?.family.id ?? 0))
+                                                       familyId: familyService.snapshot?.family.id ?? 0,
+                                                       mapService: mapService))
     }
 
     public var body: some View {
@@ -159,10 +161,10 @@ public struct TrackView: View {
             } else {
                 // TR08：回到当前位置 = 取消选中，回被查看家长最新可用位置
                 let latest = model.result?.latest.map { MapCoordinate(latitude: $0.lat, longitude: $0.lng) }
+                let highlighted = model.hasItinerary ? model.highlightedEdgeIndexes : model.highlightedStrokeIndexes
                 mapViews.trackMap(segments: mapSegments, latest: latest,
                                   camera: MapCameraRequest(camera),
-                                  highlightedSegmentIndexes: model.highlightedStrokeIndexes.isEmpty
-                                      ? nil : model.highlightedStrokeIndexes)
+                                  highlightedSegmentIndexes: highlighted.isEmpty ? nil : highlighted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottomLeading) {
                         if latest != nil {
@@ -174,9 +176,17 @@ public struct TrackView: View {
         }
     }
 
-    /// 地图折线：优先用 V4.12.3 的 strokes（带重复级别着色）；旧服务端无 strokes 时
-    /// 退回 segments 深紫单色
+    /// 地图折线：V4.12.6 优先用 itineraryEdges（带重复级别着色，未证实的越界候选已由服务端剔除）；
+    /// 旧服务端无 edges 时退回 V4.12.3 strokes → segments 深紫单色
     private var mapSegments: [MapTrackSegment] {
+        if model.hasItinerary, let edges = model.result?.itineraryEdges, !edges.isEmpty {
+            return edges.map { e in
+                MapTrackSegment(points: [
+                    MapCoordinate(latitude: e.fromLat, longitude: e.fromLng),
+                    MapCoordinate(latitude: e.toLat, longitude: e.toLng),
+                ], level: e.level.rawValue)
+            }
+        }
         if let strokes = model.result?.strokes, !strokes.isEmpty {
             return strokes.map { stroke in
                 MapTrackSegment(points: [
@@ -303,27 +313,105 @@ public struct TrackView: View {
         .accessibilityIdentifier("track.infoCard")
     }
 
-    /// 今日行程列表（TR07 按 end 倒序 → V4.12.5 T17 两列行：点停留聚焦单点、点移动高亮并包络，
-    /// 再点一次取消；无右箭头 / 无弹层 / 无坐标）
+    /// 今日行程列表（V4.12.6：服务端 visits，按开始时间倒序；两列行：点停留聚焦代表点、
+    /// 点活动高亮并包络，再点一次取消；无右箭头 / 无弹层 / 无坐标）。
+    /// 旧服务端（无 visits）退回 V4.12.5 sections 渲染。
     private var itineraryList: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let rows = model.itinerary
-            if rows.isEmpty {
-                Text(model.result == nil ? "" : "今日暂无行程")
-                    .font(.system(size: 13))
-                    .foregroundColor(GuardianTheme.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                    .accessibilityIdentifier("track.itinerary.empty")
+            if model.hasItinerary {
+                let rows = model.itinerary
+                if rows.isEmpty {
+                    Text(model.result == nil ? "" : "今日暂无行程")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .accessibilityIdentifier("track.itinerary.empty")
+                } else {
+                    ForEach(rows, id: \.id) { visit in
+                        visitRow(visit)
+                        Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+                    }
+                }
             } else {
-                ForEach(rows, id: \.self) { section in
-                    itineraryRow(section)
-                    Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+                let rows = model.legacySections
+                if rows.isEmpty {
+                    Text(model.result == nil ? "" : "今日暂无行程")
+                        .font(.system(size: 13))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                        .accessibilityIdentifier("track.itinerary.empty")
+                } else {
+                    ForEach(rows, id: \.self) { section in
+                        itineraryRow(section)
+                        Rectangle().fill(Color(hex: "EEE9F4")).frame(height: 1)
+                    }
                 }
             }
         }
     }
 
-    /// 两列行（原型 02）：左 = 图标 + 地名 + 时间段；右 = 「停留 / 移动 X」；选中行浅紫底
+    /// V4.12.6 两列行：左 = 图标 + 地名 + 时间段；右 = 「停留 / 活动 X」；选中行浅紫底
+    private func visitRow(_ visit: TrackVisit) -> some View {
+        let selected = TrackSelection.key(visit) == model.selectedKey
+        let title = TrackInfoText.visitTitle(model.displayName(for: visit))
+        let trailing = TrackInfoText.visitTrailing(kind: visit.kind, durationMs: visit.durationMs)
+        return Button {
+            select(visit)
+        } label: {
+            HStack(alignment: .center, spacing: 8) {
+                Image(systemName: visit.kind == .stay ? "house.fill" : "figure.walk")
+                    .font(.system(size: 14))
+                    .foregroundColor(GuardianTheme.primary)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(GuardianTheme.textPrimary)
+                        .lineLimit(1)
+                    Text(TrackInfoText.sectionTime(start: visit.start, end: visit.end))
+                        .font(.system(size: 12))
+                        .foregroundColor(GuardianTheme.textSecondary)
+                }
+                Spacer(minLength: 8)
+                Text(trailing)
+                    .font(.system(size: 12.5))
+                    .foregroundColor(GuardianTheme.textSecondary)
+                    .lineLimit(1)
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(selected ? GuardianTheme.lightPurple : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(TrackInfoText.visitRow(visit, displayName: model.displayName(for: visit)))
+        .accessibilityIdentifier("track.itinerary.row.\(visit.start)")
+    }
+
+    /// V4.12.6 联动：停留 → 聚焦代表点（固定锚点）；活动 → 高亮该时段路段并包络；再点一次取消
+    private func select(_ visit: TrackVisit) {
+        if TrackSelection.key(visit) == model.selectedKey {
+            model.clearSelection()
+            return
+        }
+        model.toggle(visit)
+        switch visit.kind {
+        case .stay:
+            camera.perform(.focus(lat: visit.lat, lng: visit.lng))
+        case .activity:
+            let pts = TrackSelection.fitPoints(for: visit, edges: model.result?.itineraryEdges ?? [])
+            if !pts.isEmpty {
+                camera.perform(.fit(points: pts))
+            } else {
+                camera.perform(.focus(lat: visit.lat, lng: visit.lng))
+            }
+        }
+    }
+
+    /// 旧服务端兼容：V4.12.5 两列行（停留 / 移动 / 位置记录）
     private func itineraryRow(_ section: TrackSection) -> some View {
         let selected = TrackSelection.key(section) == model.selectedKey
         let context = model.moveTitleContext(for: section, places: places)
@@ -370,7 +458,7 @@ public struct TrackView: View {
         .accessibilityIdentifier("track.itinerary.row.\(section.start)")
     }
 
-    /// T17 联动：停留 → 聚焦停留中心；移动 → 高亮该段路段并包络起终；再点一次取消（相机不动）
+    /// 旧服务端兼容：V4.12.5 T17 联动
     private func select(_ section: TrackSection) {
         if TrackSelection.key(section) == model.selectedKey {
             model.clearSelection()

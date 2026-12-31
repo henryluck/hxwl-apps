@@ -44,4 +44,41 @@ public enum TrackSelection {
     public static func fitPoints(for section: TrackSection, points: [TrackPoint]) -> [TrackPoint] {
         points.filter { $0.ts >= section.start && $0.ts <= section.end }
     }
+
+    // MARK: V4.12.6 今日行程 · 地点汇总（visits / itineraryEdges）
+
+    /// 行程行标识（服务端 id = kind/首点 ID，已含家庭/成员/日期作用域；轮询重算后同一行不变）
+    public static func key(_ visit: TrackVisit) -> String {
+        visit.id
+    }
+
+    /// 选中行在 visits 里的当前实例（重算后按 id 找回；找不到 → nil = 取消选中）
+    public static func resolve(visitKey: String?, in visits: [TrackVisit]) -> TrackVisit? {
+        guard let visitKey else { return nil }
+        return visits.first { $0.id == visitKey }
+    }
+
+    /// 选中活动行时需高亮的 edges 下标：边两端时间都落在该活动 [start, end] 内。
+    /// 停留不高亮（聚焦代表点）。
+    public static func highlightedEdgeIndexes(for visit: TrackVisit?, edges: [TrackItineraryEdge]) -> Set<Int> {
+        guard let visit, visit.kind == .activity else { return [] }
+        var out: Set<Int> = []
+        for (i, e) in edges.enumerated() {
+            if e.fromTs >= visit.start, e.toTs <= visit.end {
+                out.insert(i)
+            }
+        }
+        return out
+    }
+
+    /// 活动行包络用的点（该时段内所有边的端点）
+    public static func fitPoints(for visit: TrackVisit, edges: [TrackItineraryEdge]) -> [TrackCameraPoint] {
+        guard visit.kind == .activity else { return [] }
+        var out: [TrackCameraPoint] = []
+        for e in edges where e.fromTs >= visit.start && e.toTs <= visit.end {
+            out.append(TrackCameraPoint(lat: e.fromLat, lng: e.fromLng))
+            out.append(TrackCameraPoint(lat: e.toLat, lng: e.toLng))
+        }
+        return out
+    }
 }

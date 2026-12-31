@@ -787,6 +787,18 @@
         "token": "session-token-placeholder"
       },
       "scenario": "unauthenticated_9021"
+    },
+    {
+      "endpoint": "/api/v1/location/track",
+      "file": "location_track__v4126_itinerary.json",
+      "note": "V4.12.6 今日行程·地点汇总：visits（stay ≥ 10 分钟成行）+ itineraryStatus + itineraryEdges",
+      "request": {
+        "data": {
+          "userId": 1
+        },
+        "token": "session-token-placeholder"
+      },
+      "scenario": "v4126_itinerary"
     }
   ],
   "envelope": "明文包络 {ok, code, message, result}（ENCRYPT_RESPONSES=false）",

@@ -380,3 +380,44 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(m.templateVersion, 1)
     }
 }
+
+// MARK: - V4.12.6 今日行程 · 地点汇总（visits / itineraryEdges）
+
+final class TrackResultV4126DecodingTests: XCTestCase {
+    private func decode(_ json: String) throws -> TrackResult {
+        try JSONDecoder().decode(TrackResult.self, from: Data(json.utf8))
+    }
+
+    func testDecodesVisitsAndEdges() throws {
+        let result = try decode("""
+        {"latest":{"lat":31.23,"lng":121.47,"acc":8,"ts":1700000000000,"placeName":"家"},
+         "points":[],"segments":[],"serverTime":1700000100000,
+         "itineraryStatus":"ok",
+         "visits":[
+           {"id":"stay/1700000000000","kind":"stay","name":"家","start":1700000000000,"end":1700000600000,
+            "durationMs":600000,"firstId":"1700000000000","lastId":"1700000600000","lat":31.23,"lng":121.47},
+           {"id":"activity/1700001000000","kind":"activity","name":"阳光花园小区","start":1700001000000,
+            "end":1700001600000,"durationMs":600000,"firstId":"1700001000000","lastId":"1700001600000",
+            "lat":31.2301,"lng":121.4701}],
+         "itineraryEdges":[
+           {"from":"a","to":"b","level":1,"fromTs":1700001000000,"toTs":1700001100000,
+            "fromLat":31.2301,"fromLng":121.4701,"toLat":31.2302,"toLng":121.4702},
+           {"from":"b","to":"a","level":2,"fromTs":1700001200000,"toTs":1700001300000,
+            "fromLat":31.2302,"fromLng":121.4702,"toLat":31.2301,"toLng":121.4701}]}
+        """)
+        XCTAssertEqual(result.itineraryStatus, "ok")
+        XCTAssertEqual(result.visits.map(\.kind), [.stay, .activity])
+        XCTAssertEqual(result.visits.map(\.name), ["家", "阳光花园小区"])
+        XCTAssertEqual(result.visits[0].durationMs, 600_000)
+        XCTAssertEqual(result.itineraryEdges.map(\.level), [.first, .second])
+        XCTAssertEqual(result.itineraryEdges[1].fromTs, 1_700_001_200_000)
+    }
+
+    func testLegacyServerWithoutV4126FieldsFallsBack() throws {
+        // ≤ V4.12.5 服务端：无 visits / itineraryStatus / itineraryEdges → 空且 nil，页面退回 sections
+        let result = try decode(#"{"latest":null,"points":[],"segments":[],"serverTime":1700000000000,"sections":[],"strokes":[],"breaks":[]}"#)
+        XCTAssertNil(result.itineraryStatus)
+        XCTAssertTrue(result.visits.isEmpty)
+        XCTAssertTrue(result.itineraryEdges.isEmpty)
+    }
+}

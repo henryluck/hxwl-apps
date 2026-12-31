@@ -128,6 +128,11 @@ public protocol MapService: AnyObject {
     func agreePrivacy()
     func searchPOI(keyword: String, near: MapCoordinate?, city: String?) async throws -> [MapPlace]
     func reGeocode(latitude: Double, longitude: Double) async throws -> MapReGeocode
+    /// 周边场所候选（V4.12.6 今日行程：无名停留 → 可信场所名）。
+    /// 返回检索中心点附近、已按 `TrackVenueResolver.searchTypes` 限定类型的高德 POI 原始候选；
+    /// 是否算「到访场所」由 GuardianCore.TrackVenueResolver 复核，本层不裁决。
+    /// 失败抛 unavailable；调用方按「保持道路级展示」处理。
+    func venueCandidates(near latitude: Double, longitude: Double) async throws -> [TrackVenueCandidate]
 }
 
 // MARK: - 视图工厂（返回 AnyView，GuardianKit 经环境注入消费；契约 §4）
@@ -190,6 +195,10 @@ public final class NullMapService: MapService {
     }
 
     public func reGeocode(latitude: Double, longitude: Double) async throws -> MapReGeocode {
+        throw MapServiceError.unavailable
+    }
+
+    public func venueCandidates(near latitude: Double, longitude: Double) async throws -> [TrackVenueCandidate] {
         throw MapServiceError.unavailable
     }
 }

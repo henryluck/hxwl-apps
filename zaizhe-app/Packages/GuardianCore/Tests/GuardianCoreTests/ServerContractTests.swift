@@ -323,6 +323,15 @@ final class ServerContractTests: XCTestCase {
         XCTAssertNil(empty.latest)
         XCTAssertTrue(empty.points.isEmpty)
         XCTAssertTrue(empty.segments.isEmpty)
+        XCTAssertNil(empty.itineraryStatus, "≤ V4.12.5 服务端无 visits 字段 → 页面退回 sections 渲染")
+
+        // V4.12.6 今日行程 · 地点汇总
+        let v4126 = try await play(try entry(APIEndpoint.locationTrack, "v4126_itinerary"), as: TrackResult.self)
+        XCTAssertEqual(v4126.itineraryStatus, "ok")
+        XCTAssertEqual(v4126.visits.map(\.kind), [.stay])
+        XCTAssertEqual(v4126.visits.first?.name, "家")
+        XCTAssertEqual(v4126.visits.first?.durationMs, 90_000)
+        XCTAssertTrue(v4126.itineraryEdges.isEmpty, "停留不画移动边")
 
         try await playError(try entry(APIEndpoint.locationTrack, "not_parent_9028")) { $0.isBusinessInvalid }
     }

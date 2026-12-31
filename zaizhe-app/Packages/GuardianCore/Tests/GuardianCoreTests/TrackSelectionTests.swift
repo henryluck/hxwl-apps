@@ -65,3 +65,51 @@ final class TrackSelectionTests: XCTestCase {
         XCTAssertTrue(TrackSelection.fitPoints(for: sec(.move, 400, 500), points: pts).isEmpty)
     }
 }
+
+// MARK: - V4.12.6 今日行程 · 地点汇总（visits / itineraryEdges 联动）
+
+final class TrackVisitSelectionTests: XCTestCase {
+
+    private func visit(_ kind: TrackVisitKind, _ id: String, _ start: Millis, _ end: Millis,
+                       name: String = "家") -> TrackVisit {
+        TrackVisit(id: id, kind: kind, name: name, start: start, end: end, durationMs: end - start,
+                   firstId: "p0", lastId: "p1", lat: 31.23, lng: 121.47)
+    }
+
+    private func edge(_ from: Millis, _ to: Millis, level: TrackStrokeLevel = .first) -> TrackItineraryEdge {
+        TrackItineraryEdge(from: "a", to: "b", level: level, fromTs: from, toTs: to,
+                           fromLat: 31.23, fromLng: 121.47, toLat: 31.2301, toLng: 121.4701)
+    }
+
+    func testKeyIsServerID() {
+        XCTAssertEqual(TrackSelection.key(visit(.stay, "stay/p0", 100, 200)), "stay/p0")
+    }
+
+    func testResolveFindsVisitAfterRecomputeAndDropsVanished() {
+        let v = visit(.activity, "activity/p1", 300, 900)
+        let key = TrackSelection.key(v)
+        let recomputed = [visit(.stay, "stay/p0", 0, 300), visit(.activity, "activity/p1", 300, 900, name: "散步")]
+        XCTAssertEqual(TrackSelection.resolve(visitKey: key, in: recomputed)?.id, "activity/p1",
+                       "重算后行名可能补全，但 id 不变 → 选中态保持")
+        XCTAssertNil(TrackSelection.resolve(visitKey: key, in: [visit(.stay, "stay/p0", 0, 500)]), "行消失 → 取消选中")
+        XCTAssertNil(TrackSelection.resolve(visitKey: nil, in: recomputed))
+    }
+
+    func testHighlightOnlyForActivityAndOnlyEdgesInsideRange() {
+        let act = visit(.activity, "activity/p1", 1000, 2000)
+        let edges = [edge(900, 1100), edge(1200, 1400), edge(1500, 1900), edge(1900, 2100)]
+        XCTAssertEqual(TrackSelection.highlightedEdgeIndexes(for: act, edges: edges), [1, 2],
+                       "两端都落在活动时段内的边才高亮")
+        XCTAssertTrue(TrackSelection.highlightedEdgeIndexes(for: visit(.stay, "stay/p0", 1000, 2000), edges: edges).isEmpty,
+                      "停留不高亮路段")
+        XCTAssertTrue(TrackSelection.highlightedEdgeIndexes(for: nil, edges: edges).isEmpty)
+    }
+
+    func testFitPointsCollectEdgeEndpointsInsideActivity() {
+        let act = visit(.activity, "activity/p1", 1000, 2000)
+        let pts = TrackSelection.fitPoints(for: act, edges: [edge(900, 1100), edge(1200, 1400), edge(1500, 1900)])
+        XCTAssertEqual(pts.count, 4, "两条在时段内的边 → 4 个端点（跨界边不算）")
+        XCTAssertTrue(TrackSelection.fitPoints(for: visit(.stay, "stay/p0", 1000, 2000), edges: [edge(1000, 1500)]).isEmpty,
+                      "停留不走包络")
+    }
+}
