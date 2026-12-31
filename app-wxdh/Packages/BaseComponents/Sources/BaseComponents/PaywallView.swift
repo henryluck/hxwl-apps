@@ -301,6 +301,16 @@ public struct PaywallView: View {
             // 商品/资格可能在启动时尚未就绪（StoreKit 异步、无沙盒账号、网络抖动）：
             // 进页面主动重拉一次商品并重判资格，完成后由 resolvedEligibility 触发重绘。
             await resolveEligibility()
+            #if DEBUG
+            // 联调：PAY_DEBUG_AUTO_CTA=1（或 UserDefaults debug.autoCTA=1）→ 进页 1.5s 后
+            // 自动点一次购买 CTA（模拟首装首次点击，免手动操作；仅 DEBUG）。
+            if ProcessInfo.processInfo.environment["PAY_DEBUG_AUTO_CTA"] == "1"
+                || UserDefaults.standard.bool(forKey: "debug.autoCTA") {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                Log.info("[Paywall] DEBUG 自动触发 CTA")
+                ctaTapped()
+            }
+            #endif
         }
     }
 
@@ -1051,7 +1061,7 @@ public struct PaywallView: View {
         }
         inlineError = nil
         purchasing = true
-        Log.info("[PaywallctaTapped：plan=\(plan.rawValue) split=\(envSplitEnabled) frozen=\(frozenProductID ?? "nil") phase=\(phase) hasOnClose=\(onClose != nil)")
+        Log.info("[Paywall] ctaTapped：plan=\(plan.rawValue) split=\(envSplitEnabled) frozen=\(frozenProductID ?? "nil") phase=\(phase) hasOnClose=\(onClose != nil)")
         Task {
             do {
                 let t = Date()
@@ -1061,7 +1071,7 @@ public struct PaywallView: View {
                     // 【I-2】买冻结展示的商品，不读实时 active（决策晚到切 active 会致展示/扣款分叉）
                     try await pay.purchaseDisplayed(productID: envSplitEnabled ? frozenProductID : nil)
                 }
-                Log.info("[Paywallpurchase 调用返回 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s isPro=\(pay.isPro)")
+                Log.info("[Paywall] purchase 调用返回 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s isPro=\(pay.isPro)")
                 if pay.isPro {
                     analytics?.track("purchase_result",
                                      ["scenario": scenarioID, "plan": plan.rawValue,

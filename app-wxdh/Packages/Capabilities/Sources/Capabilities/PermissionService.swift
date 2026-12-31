@@ -145,16 +145,18 @@ public enum PermissionFlowController {
     /// `.userCancelled`——购买路径据此决定是否等待后重试（见 PayService.purchase）。
     public static private(set) var isFlowRunning = false
 
-    /// 等待权限流程结束（最多 timeout 秒；流程未在跑时立即返回）。
-    /// 结束后再等 App 真正回到 active（弹窗收起动画期间仍 inactive，此时发起
-    /// StoreKit 支付会被吞）。
+    /// 等待权限流程结束（最多 timeout 秒；流程未在跑时立即返回、零开销）。
+    /// 只有流程**确实在跑**时才顺带等 App 回到 active（弹窗收起动画期间仍 inactive，
+    /// 此时发起 StoreKit 支付会被吞）；流程没跑时不等 active——模拟器实测 App 冷启后
+    /// applicationState 可能长时间读 inactive，无条件等会白等 3s 超时。
     @MainActor
     public static func waitUntilFlowFinished(timeout: TimeInterval = 8) async {
+        let wasRunning = isFlowRunning
         let deadline = Date().addingTimeInterval(timeout)
         while isFlowRunning, Date() < deadline {
             try? await Task.sleep(nanoseconds: 200_000_000)
         }
-        await waitForActiveScene()
+        if wasRunning { await waitForActiveScene() }
     }
 
     /// 重置（DEBUG / spec revision 变化重装时用）
