@@ -26,11 +26,6 @@ from app.tianxu import TianxuClient, TianxuError
 
 logger = logging.getLogger("edge")
 
-# AccessToken 集中管理：后台刷新间隔（秒）。本 server 作为消费方，
-# 后台每 5 分钟从 provider 拉取 token 确保新鲜（缓存有效则不发 HTTP，
-# 进入提前刷新窗口才真正拉取）。
-_TOKEN_REFRESH_INTERVAL_SEC = 300  # 5 分钟
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -96,18 +91,28 @@ async def lifespan(app: FastAPI):
                 "on" if app.state.settings.docs_enabled else "off",
                 "on" if app.state.settings.family_enabled else "off")
 
-    # AccessToken 集中管理：本 server 作为消费方，后台每 5 分钟从 provider
-    # 拉取 token 确保新鲜（缓存有效则不发 HTTP，进入提前刷新窗口才真正拉取）。
-    token_task = asyncio.create_task(_token_refresher(app.state.tianxu))
+    # AccessToken 集中管理：本 server 作为消费方，后台每 token_force_refresh_sec（默认 5 分钟）
+    # **强制**从 provider 拉取新 token。不能用 get_access_token()：它按 provider 返回的 expiresIn
+    # （24h 后的绝对时间）判断缓存有效，而实测旧 token 1~20 分钟就被天枢判 310002 过期，
+    # 用它后台永远不会真正刷新（12-31 日志证实：刷新只发生在 310002 重试时）。
+    # 多 worker 下 force_refresh 走 flock 单飞：同一轮只有一个 worker 打 provider，其余直接采用新 token。
+    token_task = None
+    interval = app.state.settings.token_force_refresh_sec
+    if interval > 0:
+        token_task = asyncio.create_task(_token_refresher(app.state.tianxu, interval))
+        logger.info("token refresher: started interval=%ss", interval)
+    else:
+        logger.info("token refresher: disabled (TOKEN_FORCE_REFRESH_SEC<=0)")
 
     yield
 
     # 停止后台刷新任务
-    token_task.cancel()
-    try:
-        await token_task
-    except asyncio.CancelledError:
-        pass
+    if token_task is not None:
+        token_task.cancel()
+        try:
+            await token_task
+        except asyncio.CancelledError:
+            pass
     if not injected:
         await app.state.http.aclose()
     if app.state.jobs_task is not None:
@@ -119,19 +124,20 @@ async def lifespan(app: FastAPI):
         await app.state.apns_http.aclose()
 
 
-async def _token_refresher(tianxu: TianxuClient) -> None:
-    """后台定时从 provider 拉取天枢 AccessToken（每 5 分钟检查一次，仅进入提前刷新窗口才发 HTTP）。
+async def _token_refresher(tianxu: TianxuClient, interval_sec: int) -> None:
+    """后台定时**强制**从 provider 拉取天枢 AccessToken（每 interval_sec 一次，无视缓存 expiresIn）。
 
+    启动后先等一个间隔再刷（启动时 get_access_token 会按需拉取，无需立刻再打 provider）。
     失败不退出：日志告警后继续等下一轮（provider 不可达恢复后自动恢复）。
     """
     while True:
+        await asyncio.sleep(interval_sec)
         try:
-            await tianxu.get_access_token()
+            await tianxu.force_refresh()
         except TianxuError as e:
             logger.warning("token refresher: failed code=%s msg=%s", e.code, e.msg)
         except Exception as e:  # noqa: BLE001
             logger.warning("token refresher: unexpected %s", e)
-        await asyncio.sleep(_TOKEN_REFRESH_INTERVAL_SEC)
 
 
 def create_app(settings: Optional[Settings] = None,

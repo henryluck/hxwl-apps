@@ -61,6 +61,7 @@ class Settings:
     aes_key: str  # AES 加密密钥（需 16 字节）
     aes_iv: str  # AES 加密 IV（需 16 字节）
     access_token_refresh_lead_sec: int  # AccessToken 提前刷新秒数（避免过期）
+    token_force_refresh_sec: int  # 后台强制从 provider 拉取 token 的间隔（秒）；provider 实际作废旧 token 远早于 expiresIn
     tianxu_timeout_sec: float  # 天枢 API 请求超时秒数
     log_level: str  # 日志级别
     feedback_db_path: str  # 意见反馈 SQLite 数据库路径
@@ -135,6 +136,10 @@ def load_settings() -> Settings:
         aes_key=os.getenv("AES_KEY", "CHANGE_ME_AES_KEY_16"),  # AES 密钥（16 字节占位默认值，生产环境必须从环境变量读取真实密钥）
         aes_iv=os.getenv("AES_IV", "CHANGE_ME_AES_IV_16"),  # AES IV（16 字节占位默认值，生产环境必须从环境变量读取真实 IV）
         access_token_refresh_lead_sec=int(os.getenv("ACCESS_TOKEN_REFRESH_LEAD_SEC", "600")),  # Token 提前刷新时间（秒）
+        # 12-31 实测：provider 返回的 expiresIn 是 24h 后的绝对时间，但旧 token 实际 1~20 分钟就被天枢判
+        # 310002 过期。按 expiresIn 判断「缓存有效」会让后台刷新器形同虚设，故后台按固定间隔强制拉取。
+        # 0 = 关闭强制刷新（退回仅按 expiresIn 判断）。
+        token_force_refresh_sec=int(os.getenv("TOKEN_FORCE_REFRESH_SEC", "300")),  # 后台强制拉取间隔（秒）
         tianxu_timeout_sec=float(os.getenv("TIANXU_TIMEOUT_SEC", "10")),  # 天枢 API 超时（秒）
         log_level=os.getenv("LOG_LEVEL", "INFO"),  # 日志级别
         feedback_db_path=os.getenv("FEEDBACK_DB_PATH", "data/feedback.db"),  # 意见反馈 SQLite 路径

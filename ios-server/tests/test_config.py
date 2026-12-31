@@ -138,3 +138,23 @@ def test_token_api_url_and_key_default_and_env(monkeypatch):
     s = load_settings()
     assert s.token_api_url == "https://provider.example.com/api/accesstoken"
     assert s.token_api_key == "my-secret-key"
+
+
+def test_token_force_refresh_sec_default_and_env(monkeypatch):
+    """验证后台强制刷新间隔默认 300s（5 分钟），可被 TOKEN_FORCE_REFRESH_SEC 覆盖（含 0=关闭）。"""
+    monkeypatch.delenv("TOKEN_FORCE_REFRESH_SEC", raising=False)
+    assert load_settings().token_force_refresh_sec == 300
+    monkeypatch.setenv("TOKEN_FORCE_REFRESH_SEC", "120")
+    assert load_settings().token_force_refresh_sec == 120
+    monkeypatch.setenv("TOKEN_FORCE_REFRESH_SEC", "0")  # 0 = 关闭后台刷新
+    assert load_settings().token_force_refresh_sec == 0
+
+
+def test_token_force_refresh_sec_default_and_env(monkeypatch):
+    """验证后台强制刷新间隔默认 300s（5 分钟），可被 TOKEN_FORCE_REFRESH_SEC 覆盖（含 0=关闭）。"""
+    monkeypatch.delenv("TOKEN_FORCE_REFRESH_SEC", raising=False)
+    assert load_settings().token_force_refresh_sec == 300
+    monkeypatch.setenv("TOKEN_FORCE_REFRESH_SEC", "120")
+    assert load_settings().token_force_refresh_sec == 120
+    monkeypatch.setenv("TOKEN_FORCE_REFRESH_SEC", "0")  # 0 = 关闭后台刷新
+    assert load_settings().token_force_refresh_sec == 0

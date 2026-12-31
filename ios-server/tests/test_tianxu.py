@@ -275,6 +275,71 @@ async def test_shared_token_adopted_across_clients(monkeypatch, tmp_path):
     await b._http.aclose()
 
 
+# MARK: - force_refresh（后台定时强制拉取：provider 实际作废旧 token 远早于 expiresIn）
+
+
+def _rotating_token_transport(calls):
+    """mock transport：每次拉取返回递增 token（TOK-N），模拟 provider 刷新即换 token。"""
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/api/accesstoken":
+            return httpx.Response(200, json={"success": True, "code": 0, "data": {
+                "accessToken": f"TOK-{calls.count('/api/accesstoken')}",
+                "expiresIn": int(time.time() * 1000) + 86400000}})
+        return httpx.Response(200, json={"success": True, "code": 0, "data": None})
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_ignores_valid_cache(monkeypatch):
+    """缓存按 expiresIn 仍有效时，force_refresh 仍打 provider 拉新 token（get_access_token 则不会）。"""
+    calls = []
+    client = httpx.AsyncClient(transport=_rotating_token_transport(calls))
+    tx = TianxuClient(client, _settings(monkeypatch))
+    assert await tx.get_access_token() == "TOK-1"
+    assert await tx.get_access_token() == "TOK-1"      # 缓存命中，不打 provider
+    assert calls.count("/api/accesstoken") == 1
+    assert await tx.force_refresh() == "TOK-2"          # 强制刷新：无视缓存
+    assert calls.count("/api/accesstoken") == 2
+    assert await tx.get_access_token() == "TOK-2"       # 新 token 已进入缓存
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_shared_single_flight(monkeypatch, tmp_path):
+    """多 worker：同一轮两个实例 force_refresh，只有一个打 provider，另一个直接采用新 token。"""
+    import dataclasses
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
+    a = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    b = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    t1, t2 = await asyncio.gather(a.force_refresh(), b.force_refresh())
+    assert t1 == t2 == "TOK-1"
+    assert calls.count("/api/accesstoken") == 1  # flock 单飞：provider 只被打一次
+    await a._http.aclose()
+    await b._http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_when_shared_stale_repulls(monkeypatch, tmp_path):
+    """共享文件 mtime 超过一个刷新间隔（上一轮的 token）→ 不采用，重新打 provider。"""
+    import dataclasses
+    import os
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    cache.write_text(json.dumps({"token": "TOK-OLD", "expires_at_ms": int(time.time() * 1000) + 86400000}))
+    stale = time.time() - 3600  # 1 小时前写入
+    os.utime(cache, (stale, stale))
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
+    tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    assert await tx.force_refresh() == "TOK-1"  # 没有采用 TOK-OLD
+    assert calls.count("/api/accesstoken") == 1
+    await tx._http.aclose()
+
+
 # MARK: - prdId 透传校验（权威来源迁移到客户端：App 的 spec.json）
 
 
@@ -336,3 +401,85 @@ async def test_forward_accepts_any_prd_id(monkeypatch):
         resp = await tx.forward("commerce_account_service/api/account/login", {"prdId": prd}, {})
         assert resp["code"] == 0, prd
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_token_refresher_calls_force_refresh_periodically(monkeypatch):
+    """main._token_refresher：按间隔调用 force_refresh（而非按缓存判断的 get_access_token）；
+    某轮抛 TianxuError 不退出，下一轮继续。"""
+    from app.main import _token_refresher
+
+    class Fake:
+        def __init__(self):
+            self.forced = 0
+            self.gets = 0
+            self.fail_first = True
+
+        async def force_refresh(self):
+            self.forced += 1
+            if self.fail_first:
+                self.fail_first = False
+                raise TianxuError(CODE_UPSTREAM_UNREACHABLE, "boom")
+            return "TOK"
+
+        async def get_access_token(self):
+            self.gets += 1
+            return "TOK"
+
+    fake = Fake()
+    real_sleep = asyncio.sleep
+    ticks = 0
+
+    async def fast_sleep(_sec):
+        nonlocal ticks
+        ticks += 1
+        if ticks >= 3:
+            raise asyncio.CancelledError()  # 跑满 3 轮后结束
+        await real_sleep(0)
+
+    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
+    with pytest.raises(asyncio.CancelledError):
+        await _token_refresher(fake, 300)
+    assert fake.forced == 2  # 两轮都走 force_refresh（第一轮失败不退出）
+    assert fake.gets == 0    # 从不走 get_access_token
+
+
+@pytest.mark.asyncio
+async def test_token_refresher_calls_force_refresh_periodically(monkeypatch):
+    """main._token_refresher：按间隔调用 force_refresh（而非按缓存判断的 get_access_token）；
+    某轮抛 TianxuError 不退出，下一轮继续。"""
+    from app.main import _token_refresher
+
+    class Fake:
+        def __init__(self):
+            self.forced = 0
+            self.gets = 0
+            self.fail_first = True
+
+        async def force_refresh(self):
+            self.forced += 1
+            if self.fail_first:
+                self.fail_first = False
+                raise TianxuError(CODE_UPSTREAM_UNREACHABLE, "boom")
+            return "TOK"
+
+        async def get_access_token(self):
+            self.gets += 1
+            return "TOK"
+
+    fake = Fake()
+    real_sleep = asyncio.sleep
+    ticks = 0
+
+    async def fast_sleep(_sec):
+        nonlocal ticks
+        ticks += 1
+        if ticks >= 3:
+            raise asyncio.CancelledError()  # 跑满 3 轮后结束
+        await real_sleep(0)
+
+    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
+    with pytest.raises(asyncio.CancelledError):
+        await _token_refresher(fake, 300)
+    assert fake.forced == 2  # 两轮都走 force_refresh（第一轮失败不退出）
+    assert fake.gets == 0    # 从不走 get_access_token

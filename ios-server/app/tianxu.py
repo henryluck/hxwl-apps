@@ -151,6 +151,43 @@ class TianxuClient:
                 finally:
                     os.close(fd)
 
+    async def _fetch_token_locked(self) -> str:
+        """真正向 provider 拉取新 token 并写入内存 + 共享缓存（调用方必须已持有进程锁与跨进程锁）。
+
+        Returns:
+            新拉取的 AccessToken 字符串
+
+        Raises:
+            TianxuError: 未配置凭证、网络失败或 provider 返回业务错误时抛出
+        """
+        if not self._settings.token_api_url or not self._settings.token_api_key:
+            raise TianxuError(CODE_NO_CREDENTIALS,
+                              "TOKEN_API_URL/TOKEN_API_KEY 未配置，请在 .env 填入 token provider 地址和密钥")
+        url = self._settings.token_api_url  # provider 地址
+        headers = {"X-API-Key": self._settings.token_api_key}  # 鉴权头
+        logger.info("token 刷新请求: GET %s X-API-Key=%s", url, _mask(self._settings.token_api_key))
+        try:
+            resp = await self._http.get(url, headers=headers)
+            resp.raise_for_status()  # 检查 HTTP 错误
+        except httpx.HTTPError as e:
+            logger.warning("token 刷新失败(网络): %s", e)
+            raise TianxuError(CODE_UPSTREAM_UNREACHABLE, f"获取 AccessToken 失败: {e}") from e
+        payload = resp.json()
+        _data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+        logger.info("token 刷新响应: HTTP %s success=%s code=%s msg=%s token=%s expiresIn=%s",
+                    resp.status_code, payload.get("success"), payload.get("code"),
+                    payload.get("msg"), _mask(_data.get("accessToken")), _data.get("expiresIn"))
+        if not payload.get("success"):  # provider 业务错误（success != true）
+            raise TianxuError(CODE_UPSTREAM_UNREACHABLE, f"获取 AccessToken 失败: {payload.get('msg')}")
+        data = payload.get("data") or {}
+        token = data.get("accessToken")
+        if not token:
+            raise TianxuError(CODE_UPSTREAM_UNREACHABLE, "AccessToken 响应缺少 accessToken")
+        self._token = token  # 更新缓存
+        self._expires_at_ms = int(data.get("expiresIn", 0))  # 更新过期时间（毫秒时间戳）
+        self._store_shared_token(token, self._expires_at_ms)  # 写共享缓存供其他 worker 复用
+        return token
+
     async def get_access_token(self) -> str:
         """获取有效的 AccessToken（内存缓存 → 共享文件缓存 → 跨进程单飞刷新）
 
@@ -178,35 +215,71 @@ class TianxuClient:
                     self._shared_loaded = True
                     logger.info("天枢 token: 采用共享缓存(锁后复查) token=%s", _mask(self._token))
                     return self._token  # type: ignore[return-value]
-                if not self._settings.token_api_url or not self._settings.token_api_key:
-                    raise TianxuError(CODE_NO_CREDENTIALS,
-                                      "TOKEN_API_URL/TOKEN_API_KEY 未配置，请在 .env 填入 token provider 地址和密钥")
-                url = self._settings.token_api_url  # Token provider 地址
-                headers = {"X-API-Key": self._settings.token_api_key}  # 鉴权头
-                logger.info("token 刷新请求: GET %s X-API-Key=%s",
-                            url, _mask(self._settings.token_api_key))
-                try:
-                    resp = await self._http.get(url, headers=headers)
-                    resp.raise_for_status()  # 检查 HTTP 错误
-                except httpx.HTTPError as e:
-                    logger.warning("token 刷新失败(网络): %s", e)
-                    raise TianxuError(CODE_UPSTREAM_UNREACHABLE, f"获取 AccessToken 失败: {e}") from e
-                payload = resp.json()
-                _data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-                logger.info("token 刷新响应: HTTP %s success=%s code=%s msg=%s token=%s expiresIn=%s",
-                            resp.status_code, payload.get("success"), payload.get("code"),
-                            payload.get("msg"), _mask(_data.get("accessToken")), _data.get("expiresIn"))
-                if not payload.get("success"):  # provider 业务错误（success != true）
-                    raise TianxuError(CODE_UPSTREAM_UNREACHABLE,
-                                      f"获取 AccessToken 失败: {payload.get('msg')}")
-                data = payload.get("data") or {}
-                token = data.get("accessToken")
-                if not token:
-                    raise TianxuError(CODE_UPSTREAM_UNREACHABLE, "AccessToken 响应缺少 accessToken")
-                self._token = token  # 更新缓存
-                self._expires_at_ms = int(data.get("expiresIn", 0))  # 更新过期时间（毫秒时间戳）
-                self._store_shared_token(token, self._expires_at_ms)  # 写共享缓存供其他 worker 复用
-                return token
+                return await self._fetch_token_locked()
+
+    async def force_refresh(self) -> str:
+        """无视缓存的 expiresIn，强制从 provider 拉取新 token（后台定时刷新用）。
+
+        背景：provider 返回的 expiresIn 是 24h 后的绝对时间，但旧 token 实际 1~20 分钟就被天枢
+        判 310002 过期。按 expiresIn 判断「缓存有效」会让后台刷新器永远不发 HTTP，因此需要
+        本方法绕过缓存判断。仍走进程锁 + 跨进程 flock：3 个 worker 同一轮只有一个真正打 provider，
+        其余 worker 等锁后复查共享文件、直接采用新 token。
+
+        共享缓存未配置时（单 worker / 测试）退化为直接拉取。
+
+        Returns:
+            新拉取的 AccessToken 字符串
+
+        Raises:
+            TianxuError: 未配置凭证、网络失败或 provider 返回业务错误时抛出
+        """
+    async def force_refresh(self) -> str:
+        """无视缓存的 expiresIn，强制从 provider 拉取新 token（后台定时刷新用）。
+
+        背景：provider 返回的 expiresIn 是 24h 后的绝对时间，但旧 token 实际 1~20 分钟就被天枢
+        判 310002 过期。按 expiresIn 判断「缓存有效」会让后台刷新器永远不发 HTTP，因此需要
+        本方法绕过缓存判断。仍走进程锁 + 跨进程 flock：3 个 worker 同一轮只有一个真正打 provider，
+        其余 worker 等锁后复查共享文件、直接采用新 token。
+
+        共享缓存未配置时（单 worker / 测试）退化为直接拉取。
+
+        Returns:
+            新拉取的 AccessToken 字符串
+
+        Raises:
+            TianxuError: 未配置凭证、网络失败或 provider 返回业务错误时抛出
+        """
+        async with self._lock:  # 进程内单飞
+            self._token = None  # 作废内存缓存
+            self._expires_at_ms = 0
+            async with self._refresh_lock():  # 跨进程单飞（清共享文件必须在锁内，否则会误删别的 worker 刚写入的新 token）
+                shared = self._load_shared_token()
+                if shared and self._shared_is_fresh():
+                    # 等锁期间其他 worker 已刷新（共享文件刚被改写）：直接采用，不再打 provider
+                    self._token, self._expires_at_ms = shared
+                    self._shared_loaded = True
+                    logger.info("天枢 token: 强制刷新采用其他worker新token token=%s", _mask(self._token))
+                    return self._token  # type: ignore[return-value]
+                self._clear_shared_token()  # 作废磁盘旧 token，防止别处再读到
+                return await self._fetch_token_locked()
+
+    def _shared_is_fresh(self) -> bool:
+        """判断共享 token 文件是否「刚被其他 worker 刷新过」（按文件 mtime，距今不足一个刷新间隔）。
+
+        用 mtime 而非 expiresIn 反推：expiresIn 是 provider 侧的标称值，与实际存活不符；
+        文件写入时刻才是「本轮刷新发生过」的可靠信号。
+
+        Returns:
+            True 表示本轮已有 worker 刷新过，应直接采用而不必再打 provider
+        """
+        path = self._settings.token_cache_path
+        if not path:
+            return False
+        try:
+            mtime_ms = int(os.stat(path).st_mtime * 1000)
+        except OSError:
+            return False
+        return self._now_ms() - mtime_ms < self._settings.token_force_refresh_sec * 1000
 
     def invalidate_token(self) -> None:
         """作废当前 token（内存 + 共享文件），下次 get_access_token 强制刷新。"""
