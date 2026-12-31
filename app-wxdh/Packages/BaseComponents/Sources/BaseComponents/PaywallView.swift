@@ -1051,14 +1051,17 @@ public struct PaywallView: View {
         }
         inlineError = nil
         purchasing = true
+        Log.info("[PaywallctaTapped：plan=\(plan.rawValue) split=\(envSplitEnabled) frozen=\(frozenProductID ?? "nil") phase=\(phase) hasOnClose=\(onClose != nil)")
         Task {
             do {
+                let t = Date()
                 if plan == .lifetime {
                     try await pay.purchaseLifetime()
                 } else {
                     // 【I-2】买冻结展示的商品，不读实时 active（决策晚到切 active 会致展示/扣款分叉）
                     try await pay.purchaseDisplayed(productID: envSplitEnabled ? frozenProductID : nil)
                 }
+                Log.info("[Paywallpurchase 调用返回 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s isPro=\(pay.isPro)")
                 if pay.isPro {
                     analytics?.track("purchase_result",
                                      ["scenario": scenarioID, "plan": plan.rawValue,
