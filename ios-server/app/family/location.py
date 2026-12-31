@@ -3,7 +3,7 @@ import json
 from typing import Any
 
 from app.errors import CODE_BUSINESS_INVALID, FamilyError
-from app.family import families, geofence, trajectory
+from app.family import families, geofence, itinerary, trajectory
 from app.family.db import Database
 from app.family.timeutil import bjt_day_start_ms
 
@@ -177,12 +177,78 @@ async def _place_name(db: Database, family_id: int, place_ids: list) -> str:
     return "、".join(names)
 
 
-async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
-    """某位父母成员的今日轨迹：最新位置、当天的点、行程分段与重复路段着色（V4.12.3）。
+def _itinerary_rows(points: list, places: list, family_id: int, subject_id: int) -> list:
+    """trajectory.project 的有效点 → itinerary.project 的输入（V4.12.6 生产形态）。
 
-    返回 points / sections / strokes / breaks（trajectory.project 的投影结果，地图与
-    「今日行程」共用同一份），同时保留旧字段 segments（30 分钟分段，旧客户端兼容）与
-    stops（由 sections 的 stay 段派生，V4.12.3 口径：固定中心 30 m / ≥ 15 分钟）。
+    · id = 该成员当日 ts（点已按 ts 去重，稳定且唯一）；
+    · siteID / alias / placeName：坐标落在已保存地点围栏内时填充（「家」alias=家），
+      仅在坐标确在围栏内才命中，不用最近商户或围栏命中冒充；
+    · link.kind：沿用 trajectory._motion_kind（motion 证据须过位移 > 两点精度之和校验），
+      unknown 一律断开不猜。
+    """
+    out = []
+    for i, p in enumerate(points):
+        hit = None
+        for place in places:
+            if itinerary.distance_m(p["lat"], p["lng"], place["lat"], place["lng"]) <= place["radius"]:
+                if hit is None or place["isHome"] or not hit["isHome"]:
+                    hit = place
+        row = {"id": str(p["ts"]), "ts": p["ts"], "lat": p["lat"], "lng": p["lng"],
+               "familyId": str(family_id), "subjectId": str(subject_id), "quality": "ok"}
+        if hit is not None:
+            row["siteID"] = str(hit["id"])
+            row["placeName"] = hit["name"]
+            if hit["isHome"]:
+                row["alias"] = "家"
+        if i > 0:
+            prev = points[i - 1]
+            row["link"] = {"from": str(prev["ts"]), "kind": trajectory._motion_kind(
+                {"lat": prev["lat"], "lng": prev["lng"], "acc": prev["acc"]},
+                {"lat": p["lat"], "lng": p["lng"], "acc": p["acc"], "motion": p.get("motion")})}
+        out.append(row)
+    return out
+
+
+def _itinerary_rows(points: list, places: list, family_id: int, subject_id: int) -> list:
+    """trajectory.project 的有效点 → itinerary.project 的输入（V4.12.6 生产形态）。
+
+    · id = 该成员当日 ts（点已按 ts 去重，稳定且唯一）；
+    · siteID / alias / placeName：坐标落在已保存地点围栏内时填充（「家」alias=家），
+      仅在坐标确在围栏内才命中，不用最近商户或围栏命中冒充；
+    · link.kind：沿用 trajectory._motion_kind（motion 证据须过位移 > 两点精度之和校验），
+      unknown 一律断开不猜。
+    """
+    out = []
+    for i, p in enumerate(points):
+        hit = None
+        for place in places:
+            if itinerary.distance_m(p["lat"], p["lng"], place["lat"], place["lng"]) <= place["radius"]:
+                if hit is None or place["isHome"] or not hit["isHome"]:
+                    hit = place
+        row = {"id": str(p["ts"]), "ts": p["ts"], "lat": p["lat"], "lng": p["lng"],
+               "familyId": str(family_id), "subjectId": str(subject_id), "quality": "ok"}
+        if hit is not None:
+            row["siteID"] = str(hit["id"])
+            row["placeName"] = hit["name"]
+            if hit["isHome"]:
+                row["alias"] = "家"
+        if i > 0:
+            prev = points[i - 1]
+            row["link"] = {"from": str(prev["ts"]), "kind": trajectory._motion_kind(
+                {"lat": prev["lat"], "lng": prev["lng"], "acc": prev["acc"]},
+                {"lat": p["lat"], "lng": p["lng"], "acc": p["acc"], "motion": p.get("motion")})}
+        out.append(row)
+    return out
+
+
+async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
+    """某位父母成员的今日轨迹（V4.12.3 分段 → V4.12.6 地点汇总）。
+
+    V4.12.6 起「今日行程」由 visits / itineraryEdges（itinerary.project）驱动：
+    · visits[]  stay 停留 / activity 连续活动，≥ 10 分钟成行，按开始时间新 → 旧倒序；
+    · itineraryEdges[]  带重复着色级别的移动边，供地图画可信路线。
+    旧字段 points / segments / sections / strokes / breaks / stops 继续返回（≤ V4.12.5 客户端兼容）。
+    无名停留（places 未命中）的可信场所名由客户端用高德 iOS SDK 周边检索回填（V4.12.6）。
     """
     m = await families.require_membership(db, viewer_id)
     try:
@@ -213,7 +279,14 @@ async def track(db: Database, viewer_id: int, target_id, now: int) -> dict:
         latest = {"lat": loc["lat"], "lng": loc["lng"], "acc": loc["accuracy"], "ts": loc["ts"],
                   "placeName": await _place_name(db, m["family_id"],
                                                  json.loads(loc["inside_place_ids"]))}
+    places = await _places_with_coords(db, m["family_id"])
+    iti = itinerary.project(_itinerary_rows(points, places, m["family_id"], target_id),
+                            {"familyId": str(m["family_id"]), "subjectId": str(target_id),
+                             "canView": True, "positionAvailable": latest is not None, "now": now})
+    visits = iti["visits"]
     return {"latest": latest, "points": points, "segments": segments,
             "sections": proj["sections"], "strokes": proj["strokes"], "breaks": proj["breaks"],
             "rejected": proj["rejected"],
-            "stops": trajectory.stays(proj), "serverTime": now}
+            "stops": trajectory.stays(proj), "serverTime": now,
+            "visits": visits, "itineraryStatus": iti["status"],
+            "itineraryEdges": iti["edges"], "itineraryBreaks": iti["breaks"]}

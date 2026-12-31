@@ -1,0 +1,5552 @@
+[
+  {
+    "id": "F01",
+    "label": "在家停留",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 6,
+        "y": -3,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 6,
+        "y": -8,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 1,
+        "y": -12,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": -5,
+        "y": -10,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": -7,
+        "y": -4,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": -2,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 5,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 7,
+        "y": -7,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 3,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p10",
+        "at": 1798090860000,
+        "x": -4,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p11",
+        "at": 1798091160000,
+        "x": -7,
+        "y": -6,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p12",
+        "at": 1798091460000,
+        "x": -4,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p13",
+        "at": 1798091760000,
+        "x": 3,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p14",
+        "at": 1798092360000,
+        "x": 7,
+        "y": -5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p15",
+        "at": 1798092660000,
+        "x": 5,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 5100000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F02",
+    "label": "小区绕行",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798087650000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798087740000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798087830000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798087920000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798088010000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p6",
+        "at": 1798088100000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p7",
+        "at": 1798088190000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p8",
+        "at": 1798088280000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p9",
+        "at": 1798088370000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p10",
+        "at": 1798088460000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p11",
+        "at": 1798088550000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p12",
+        "at": 1798088640000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p13",
+        "at": 1798088730000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p14",
+        "at": 1798088820000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p15",
+        "at": 1798088910000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p16",
+        "at": 1798089000000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p15",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p17",
+        "at": 1798089090000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p16",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p18",
+        "at": 1798089180000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p17",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p19",
+        "at": 1798089270000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p18",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p20",
+        "at": 1798089360000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p19",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p21",
+        "at": 1798089450000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p20",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p22",
+        "at": 1798089540000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p21",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p23",
+        "at": 1798089630000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p22",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p24",
+        "at": 1798089720000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p23",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p25",
+        "at": 1798089810000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p24",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p26",
+        "at": 1798089900000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p25",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p27",
+        "at": 1798089990000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p26",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p28",
+        "at": 1798090080000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p27",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p29",
+        "at": 1798090170000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p28",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p30",
+        "at": 1798090260000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p29",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p31",
+        "at": 1798090350000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p30",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p32",
+        "at": 1798090440000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p31",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p33",
+        "at": 1798090530000,
+        "x": 24,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p32",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p34",
+        "at": 1798090620000,
+        "x": 56,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p33",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p35",
+        "at": 1798090710000,
+        "x": 56,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p34",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p36",
+        "at": 1798090800000,
+        "x": 56,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p35",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p37",
+        "at": 1798090890000,
+        "x": 28,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p36",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p38",
+        "at": 1798090980000,
+        "x": 0,
+        "y": 60,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p37",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p39",
+        "at": 1798091070000,
+        "x": 0,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p38",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p40",
+        "at": 1798091160000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p39",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "activity",
+          "name": "阳光花园小区",
+          "durationMs": 3600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 40
+    }
+  },
+  {
+    "id": "F03",
+    "label": "近距离往返",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087680000,
+        "x": 20,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087800000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798087920000,
+        "x": 20,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088040000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 4,
+      "levels": [
+        1,
+        2,
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "id": "F04",
+    "label": "超市内有真实走动",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p1",
+        "at": 1798087740000,
+        "x": 0,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p2",
+        "at": 1798087920000,
+        "x": 6,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p3",
+        "at": 1798088100000,
+        "x": 6,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p4",
+        "at": 1798088280000,
+        "x": 12,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p5",
+        "at": 1798088460000,
+        "x": 12,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p6",
+        "at": 1798088640000,
+        "x": 18,
+        "y": 26,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p7",
+        "at": 1798088820000,
+        "x": 18,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p8",
+        "at": 1798089000000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "阳光超市",
+          "durationMs": 1440000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 8
+    }
+  },
+  {
+    "id": "F05",
+    "label": "家 → 超市 → 家",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088760000,
+        "x": 55,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "onRoute": true
+      },
+      {
+        "id": "p3",
+        "at": 1798089060000,
+        "x": 100,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p4",
+        "at": 1798089960000,
+        "x": 98,
+        "y": 31,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p5",
+        "at": 1798090860000,
+        "x": 100,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p6",
+        "at": 1798091760000,
+        "x": 102,
+        "y": 29,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p7",
+        "at": 1798092660000,
+        "x": 100,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p8",
+        "at": 1798092960000,
+        "x": 55,
+        "y": 30,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "onRoute": true
+      },
+      {
+        "id": "p9",
+        "at": 1798093260000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p10",
+        "at": 1798094160000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        },
+        {
+          "kind": "stay",
+          "name": "阳光超市",
+          "durationMs": 3600000
+        },
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 4
+    }
+  },
+  {
+    "id": "F06",
+    "label": "单次漂移",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 2,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088010000,
+        "x": 96,
+        "y": 77,
+        "quality": "outlier",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "unknown"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798088160000,
+        "x": 1,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F07",
+    "label": "同地断档",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798088460000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798091160000,
+        "x": 1,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798092060000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        },
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F08",
+    "label": "半径与时间边界",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798088010000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 30,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F09",
+    "label": "固定中心内的近距离偏移",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798088010000,
+        "x": 16,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088460000,
+        "x": 31,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F10",
+    "label": "不足 10 分钟不单列",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088159000,
+        "x": 0,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F11",
+    "label": "相隔 30 分钟",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798089360000,
+        "x": 100,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 1
+    }
+  },
+  {
+    "id": "F12",
+    "label": "超出 1 秒",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798089361000,
+        "x": 100,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F13",
+    "label": "定位中断",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 80,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "breakBefore": true
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 80,
+        "y": 70,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 1
+    }
+  },
+  {
+    "id": "F14",
+    "label": "证据不足",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798088760000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "unknown"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F15",
+    "label": "只有一个点",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F16",
+    "label": "暂无记录",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [],
+    "expect": {
+      "visits": [],
+      "status": "empty",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F17",
+    "label": "跨过零点",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798041540000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798041600000,
+        "x": 25,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F18",
+    "label": "无查看资格",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": false,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 6,
+        "y": -3,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 6,
+        "y": -8,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 1,
+        "y": -12,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": -5,
+        "y": -10,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": -7,
+        "y": -4,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": -2,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 5,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 7,
+        "y": -7,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 3,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p10",
+        "at": 1798090860000,
+        "x": -4,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p11",
+        "at": 1798091160000,
+        "x": -7,
+        "y": -6,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p12",
+        "at": 1798091460000,
+        "x": -4,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p13",
+        "at": 1798091760000,
+        "x": 3,
+        "y": -1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p14",
+        "at": 1798092360000,
+        "x": 7,
+        "y": -5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "quiet"
+        }
+      },
+      {
+        "id": "p15",
+        "at": 1798092660000,
+        "x": 5,
+        "y": -11,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "quiet"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "denied",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F19",
+    "label": "乱序及重复",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p2",
+        "at": 1798088040000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p1",
+        "at": 1798087800000,
+        "x": 60,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087800000,
+        "x": 60,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F20",
+    "label": "零长度边",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087620000,
+        "x": 5,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087680000,
+        "x": 5,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798087740000,
+        "x": 25,
+        "y": 25,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F21",
+    "label": "低精度与断链",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087620000,
+        "x": 200,
+        "y": 90,
+        "quality": "poor",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087860000,
+        "x": 10,
+        "y": 5,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F22",
+    "label": "真实远行",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 3200,
+        "y": 1500,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 6600,
+        "y": 3050,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "F23",
+    "label": "对象隔离",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 30,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m02",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 45,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "another",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798107560000,
+        "x": 75,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F24",
+    "label": "同一时刻冲突",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 23,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087860000,
+        "x": 100,
+        "y": 50,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798088160000,
+        "x": 10,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F25",
+    "label": "有偏差的原路返回",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01"
+      },
+      {
+        "id": "p1",
+        "at": 1798087710000,
+        "x": 40,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "segmentKey": "A",
+          "confirmed": true
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798087860000,
+        "x": 0,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "segmentKey": "A",
+          "confirmed": true
+        }
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 2,
+      "levels": [
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "id": "F26",
+    "label": "同一超市停留两小时",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 1,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 2,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 3,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": 4,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": 0,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 2,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 3,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 4,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p10",
+        "at": 1798090560000,
+        "x": 0,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p11",
+        "at": 1798090860000,
+        "x": 1,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p12",
+        "at": 1798091160000,
+        "x": 2,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p13",
+        "at": 1798091460000,
+        "x": 3,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p12",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p14",
+        "at": 1798091760000,
+        "x": 4,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p13",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p15",
+        "at": 1798092060000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p14",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p16",
+        "at": 1798092360000,
+        "x": 1,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p15",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p17",
+        "at": 1798092660000,
+        "x": 2,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p16",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p18",
+        "at": 1798092960000,
+        "x": 3,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p17",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p19",
+        "at": 1798093260000,
+        "x": 4,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p18",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p20",
+        "at": 1798093560000,
+        "x": 0,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p19",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p21",
+        "at": 1798093860000,
+        "x": 1,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p20",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p22",
+        "at": 1798094160000,
+        "x": 2,
+        "y": 1,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p21",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p23",
+        "at": 1798094460000,
+        "x": 3,
+        "y": 2,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p22",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p24",
+        "at": 1798094760000,
+        "x": 4,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p23",
+          "kind": "quiet"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "阳光超市",
+          "durationMs": 7200000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "F27",
+    "label": "小范围内连续绕行",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798087860000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088160000,
+        "x": 15,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798088760000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798089060000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p4",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p6",
+        "at": 1798089360000,
+        "x": 15,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p5",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p7",
+        "at": 1798089660000,
+        "x": 0,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p6",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p8",
+        "at": 1798089960000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p7",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p9",
+        "at": 1798090260000,
+        "x": 15,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p8",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p10",
+        "at": 1798090560000,
+        "x": 15,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p9",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p11",
+        "at": 1798090860000,
+        "x": 0,
+        "y": 15,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p10",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p12",
+        "at": 1798091160000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p11",
+          "kind": "moving",
+          "confirmed": true,
+          "walkID": "loop1"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "activity",
+          "name": "阳光花园小区",
+          "durationMs": 3600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 12,
+      "levels": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "id": "F28",
+    "label": "20 米短时折返仍在同一区域",
+    "ctx": {
+      "familyId": "demo",
+      "subjectId": "m01",
+      "canView": true,
+      "now": 1798106400000,
+      "positionAvailable": true
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798087560000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798088460000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p0",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798088580000,
+        "x": 20,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p1",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798088700000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p2",
+          "kind": "moving",
+          "confirmed": true
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798089600000,
+        "x": 0,
+        "y": 0,
+        "quality": "ok",
+        "familyId": "demo",
+        "subjectId": "m01",
+        "link": {
+          "from": "p3",
+          "kind": "quiet"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 2040000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 2
+    }
+  },
+  {
+    "id": "A01",
+    "label": "截图时间段 · 家附近反复跳点",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798615320000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613100000,
+        "x": 9,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613160000,
+        "x": -24,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798613220000,
+        "x": 36,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798613280000,
+        "x": -55,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798613400000,
+        "x": 18,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p4"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p6",
+        "at": 1798613820000,
+        "x": -6,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p5"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p7",
+        "at": 1798613880000,
+        "x": 9,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p6"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p8",
+        "at": 1798614240000,
+        "x": 49,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p7"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p9",
+        "at": 1798614480000,
+        "x": -17,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p8"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 1560000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A02",
+    "label": "距中心恰好 80 米",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok"
+      },
+      {
+        "id": "p1",
+        "at": 1798613220000,
+        "x": 45,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798613520000,
+        "x": 80,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "地点待确认",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A03",
+    "label": "已停留后进入 80 至 120 米缓冲区再回到中心",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613700000,
+        "x": 80.01,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798614060000,
+        "x": 120,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798614360000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 1440000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A04",
+    "label": "边界恰好 120 米且未返回",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613580000,
+        "x": 120,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798613940000,
+        "x": 120,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A05",
+    "label": "越界 2 分 59 秒内返回",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613580000,
+        "x": 121,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798613759000,
+        "x": 124,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798613880000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 960000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A06",
+    "label": "越界满 3 分钟，短途往返不新增目的地",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613580000,
+        "x": 120.01,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798613760000,
+        "x": 125,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798613940000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798614540000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p4"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        },
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok"
+    }
+  },
+  {
+    "id": "A07",
+    "label": "越界确认不抹掉到达时间",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613820000,
+        "x": 200,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p3",
+        "at": 1798614000000,
+        "x": 200,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p4",
+        "at": 1798614420000,
+        "x": 200,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "阳光超市",
+          "durationMs": 600000
+        },
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok"
+    }
+  },
+  {
+    "id": "A08",
+    "label": "跨过公园内多个区域仍为同一可信场所",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      },
+      {
+        "id": "p1",
+        "at": 1798613220000,
+        "x": 90,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      },
+      {
+        "id": "p2",
+        "at": 1798613520000,
+        "x": 310,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      },
+      {
+        "id": "p3",
+        "at": 1798614120000,
+        "x": 660,
+        "y": 20,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      },
+      {
+        "id": "p4",
+        "at": 1798614720000,
+        "x": 400,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "清溪公园",
+          "durationMs": 1800000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A09",
+    "label": "不同门店同名不可合并",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p1",
+        "at": 1798613640000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p2",
+        "at": 1798614060000,
+        "x": 70,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "shop2",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p3",
+        "at": 1798614720000,
+        "x": 74,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "shop2",
+        "placeName": "阳光超市"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "阳光超市",
+          "durationMs": 660000
+        },
+        {
+          "kind": "stay",
+          "name": "阳光超市",
+          "durationMs": 720000
+        }
+      ],
+      "status": "ok"
+    }
+  },
+  {
+    "id": "A10",
+    "label": "近处短暂误匹配商户不切段",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613580000,
+        "x": 40,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p3",
+        "at": 1798613820000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A11",
+    "label": "同一公园中断后恢复",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 8,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      },
+      {
+        "id": "p2",
+        "at": 1798613640000,
+        "x": 5,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园",
+        "breakBefore": true
+      },
+      {
+        "id": "p3",
+        "at": 1798614360000,
+        "x": 3,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "park1",
+        "placeName": "清溪公园"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "清溪公园",
+          "durationMs": 720000
+        },
+        {
+          "kind": "stay",
+          "name": "清溪公园",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0,
+      "breaks": 1
+    }
+  },
+  {
+    "id": "A12",
+    "label": "没有可信地点 ID，降级到道路",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "placeName": "可疑商家",
+        "road": "文欣路"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 1,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "文欣路附近",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A13",
+    "label": "全部为途中点",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "onRoute": true
+      },
+      {
+        "id": "p1",
+        "at": 1798613220000,
+        "x": 125,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "onRoute": true
+      },
+      {
+        "id": "p2",
+        "at": 1798613520000,
+        "x": 250,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "onRoute": true
+      },
+      {
+        "id": "p3",
+        "at": 1798614120000,
+        "x": 500,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "onRoute": true
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 3
+    }
+  },
+  {
+    "id": "A14",
+    "label": "不可用位置不返回旧图层",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": false,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "unavailable",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A15",
+    "label": "小区内散步与前后在家",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613820000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798614120000,
+        "x": 30,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1",
+          "walkID": "a"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p3",
+        "at": 1798614420000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2",
+          "walkID": "a"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p4",
+        "at": 1798614720000,
+        "x": 30,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3",
+          "walkID": "a"
+        },
+        "siteID": "zone1",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798615020000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p4",
+          "walkID": "a"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p6",
+        "at": 1798615920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p5"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        },
+        {
+          "kind": "activity",
+          "name": "阳光花园小区",
+          "durationMs": 1200000
+        },
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 4,
+      "levels": [
+        1,
+        2,
+        3,
+        3
+      ]
+    }
+  },
+  {
+    "id": "A16",
+    "label": "同一锚点不随逐点漂移",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok"
+      },
+      {
+        "id": "p1",
+        "at": 1798613220000,
+        "x": 50,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        }
+      },
+      {
+        "id": "p2",
+        "at": 1798613520000,
+        "x": 79,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798613820000,
+        "x": 100,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798614120000,
+        "x": 130,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798614420000,
+        "x": 160,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p4"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "地点待确认",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok"
+    }
+  },
+  {
+    "id": "A17",
+    "label": "单个远点不能中止停留",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613580000,
+        "x": 275,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798613820000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 900000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A18",
+    "label": "短暂路过未达门槛",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613760000,
+        "x": 200,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p3",
+        "at": 1798614300000,
+        "x": 200,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        },
+        "siteID": "shop1",
+        "placeName": "阳光超市"
+      },
+      {
+        "id": "p4",
+        "at": 1798614480000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p5",
+        "at": 1798615080000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p4"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        },
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 600000
+        }
+      ],
+      "status": "ok"
+    }
+  },
+  {
+    "id": "A19",
+    "label": "有家别名但无场所确认",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "alias": "家",
+        "district": "泉山区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613640000,
+        "x": 3,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        }
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "泉山区附近",
+          "durationMs": 720000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A20",
+    "label": "不把静止时长补到当前时间",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798615320000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798614060000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 1140000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A21",
+    "label": "只差一毫秒未满十分钟",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613519999,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A22",
+    "label": "恰好 30 分钟有连续依据",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798614720000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 1800000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  },
+  {
+    "id": "A23",
+    "label": "断档超过 30 分钟一毫秒",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798614720001,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [],
+      "status": "ok",
+      "edgeCount": 0,
+      "breaks": 1
+    }
+  },
+  {
+    "id": "A24",
+    "label": "多次越界不能相加",
+    "ctx": {
+      "canView": true,
+      "positionAvailable": true,
+      "now": 1798623720000,
+      "familyId": "demo",
+      "subjectId": "m01"
+    },
+    "rows": [
+      {
+        "id": "p0",
+        "at": 1798612920000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p1",
+        "at": 1798613520000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p0"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      },
+      {
+        "id": "p2",
+        "at": 1798613580000,
+        "x": 133,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p1"
+        }
+      },
+      {
+        "id": "p3",
+        "at": 1798613640000,
+        "x": 90,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p2"
+        }
+      },
+      {
+        "id": "p4",
+        "at": 1798613820000,
+        "x": 155,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p3"
+        }
+      },
+      {
+        "id": "p5",
+        "at": 1798613880000,
+        "x": 0,
+        "y": 0,
+        "familyId": "demo",
+        "subjectId": "m01",
+        "quality": "ok",
+        "link": {
+          "kind": "moving",
+          "from": "p4"
+        },
+        "siteID": "home1",
+        "alias": "家",
+        "placeName": "阳光花园小区"
+      }
+    ],
+    "expect": {
+      "visits": [
+        {
+          "kind": "stay",
+          "name": "家",
+          "durationMs": 960000
+        }
+      ],
+      "status": "ok",
+      "edgeCount": 0
+    }
+  }
+]
