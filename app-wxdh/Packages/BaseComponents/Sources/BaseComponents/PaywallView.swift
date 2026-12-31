@@ -1,6 +1,7 @@
 import Capabilities
 import CoreKit
 import SwiftUI
+import UIKit
 
 // MARK: - 策略决策环境键（多策略商品映射：深层订阅页无需逐层传参）
 
@@ -167,6 +168,8 @@ public struct PaywallView: View {
     @State private var inlineError: String?        // 行内错误（购买失败 / 未勾选同意）
     @State private var restoreMessage: String?     // 恢复购买结果提示（nil=不显示）
     @State private var purchaseSuccess = false     // 购买成功提示
+    /// 诊断模式：购买链路快照（非 nil 时弹 alert 展示，截图用）
+    @State private var diagText: String?
     @State private var legalDoc: LegalKind?        // 协议弹窗
     @State private var plan: PaywallPlan           // 当前选中方案
     /// 我已阅读并同意隐私政策及会员协议（原型默认勾选，可取消）
@@ -266,6 +269,16 @@ public struct PaywallView: View {
             LegalDocSheet(kind: kind,
                           url: kind == .privacy ? config.privacyURL : config.termsURL,
                           html: kind == .privacy ? config.privacyHTML : config.termsHTML)
+        }
+        .alert("购买诊断", isPresented: Binding(get: { diagText != nil },
+                                                set: { if !$0 { diagText = nil } })) {
+            Button("复制") {
+                UIPasteboard.general.string = diagText
+                diagText = nil
+            }
+            Button("关闭", role: .cancel) { diagText = nil }
+        } message: {
+            Text(diagText ?? "")
         }
         .onAppear {
             // 冻结决策与曝光埋点：只在本视图生命周期首显时执行（重建视图才用新决策）；
@@ -1062,6 +1075,11 @@ public struct PaywallView: View {
         inlineError = nil
         purchasing = true
         Log.info("[Paywall] ctaTapped：plan=\(plan.rawValue) split=\(envSplitEnabled) frozen=\(frozenProductID ?? "nil") phase=\(phase) hasOnClose=\(onClose != nil)")
+        // 【诊断模式】UserDefaults debug.diag=1（或 PAY_DEBUG_DIAG=1）：购买调用返回后把
+        // 全链路关键数据弹 alert 展示——真机无 Mac 连接时靠截图定位，不依赖 Console/日志文件。
+        // 诊断信息由 PayService 写入 PayDiag（全局追加），这里只负责展示。
+        let diagEnabled = Self.diagEnabled
+        if diagEnabled { PayDiag.begin("ctaTapped plan=\(plan.rawValue) split=\(envSplitEnabled) frozen=\(frozenProductID ?? "nil") phase=\(phase) hasOnClose=\(onClose != nil)") }
         Task {
             do {
                 let t = Date()
@@ -1072,6 +1090,10 @@ public struct PaywallView: View {
                     try await pay.purchaseDisplayed(productID: envSplitEnabled ? frozenProductID : nil)
                 }
                 Log.info("[Paywall] purchase 调用返回 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s isPro=\(pay.isPro)")
+                if diagEnabled {
+                    PayDiag.append("返回 isPro=\(pay.isPro) 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s")
+                    diagText = PayDiag.consume()
+                }
                 if pay.isPro {
                     analytics?.track("purchase_result",
                                      ["scenario": scenarioID, "plan": plan.rawValue,
@@ -1087,11 +1109,22 @@ public struct PaywallView: View {
                 analytics?.track("purchase_result",
                                  ["scenario": scenarioID, "plan": plan.rawValue,
                                   "verifiedOutcome": "failed"])
+                if diagEnabled {
+                    PayDiag.append("抛错 \(error)")
+                    diagText = PayDiag.consume()
+                }
                 // 展示映射后的中文文案（StoreKitError.unknown 原文是英文，审核曾因此被拒）
                 inlineError = error.payUserMessage
             }
             purchasing = false
         }
+    }
+
+    /// 诊断模式开关。【诊断包 24】默认开启——真机无 Mac 连接无法写 UserDefaults，
+    /// 靠诊断 alert 截图定位首装首次购买无响应。正式包必须改为 false（或设 debug.diagOff=1）。
+    private static var diagEnabled: Bool {
+        if UserDefaults.standard.bool(forKey: "debug.diagOff") { return false }
+        return true
     }
 
     private func restoreTapped() {

@@ -12,6 +12,45 @@ public enum Log {
     public static func error(_ message: String) { logger.error("\(message)") }
 }
 
+// MARK: - 购买诊断缓冲（debug.diag 开启时收集购买链路关键节点，购买返回后以系统 alert 弹出供截图）
+
+public enum PayDiag {
+    private static let lock = NSLock()
+    private static var lines: [String] = []
+    private static var enabled = false
+
+    /// 是否处于诊断模式（每次 ctaTapped 由 PaywallView 调 begin 刷新）
+    public static var isEnabled: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return enabled
+    }
+
+    /// 开启一轮诊断并写入首行
+    public static func begin(_ first: String) {
+        lock.lock(); defer { lock.unlock() }
+        enabled = true
+        lines = ["[0] \(first)"]
+    }
+
+    /// 追加一条节点（未开启时静默忽略，PayService 各节点可无脑调用）
+    public static func append(_ line: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard enabled else { return }
+        let idx = lines.count
+        let ts = String(format: "%.3f", Date().timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60))
+        lines.append("[\(idx)] \(line) @\(ts)")
+    }
+
+    /// 取走全部内容并结束本轮诊断
+    public static func consume() -> String {
+        lock.lock(); defer { lock.unlock() }
+        let text = lines.joined(separator: "\n")
+        lines = []
+        enabled = false
+        return text
+    }
+}
+
 // MARK: - 颜色工具
 
 extension Color {

@@ -330,8 +330,10 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
 
     public func purchase(productID: String) async throws {
         Log.info("[Pay] purchase(\(productID)) 开始：inProgress=\(purchaseInProgress) isPro=\(isPro) 已加载=\(products.keys.sorted())")
+        PayDiag.append("purchase(\(productID)) inProgress=\(purchaseInProgress) isPro=\(isPro) 已加载=\(products.keys.count)个")
         guard !purchaseInProgress else {
             Log.info("[Pay] purchase 静默返回：purchaseInProgress 已置位（重入）")
+            PayDiag.append("⚠️ 重入静默返回 purchaseInProgress=true")
             return
         }
         // 已是会员（取消续费未到期/续订到账/恢复完成）：StoreKit 对已有有效订阅的
@@ -339,6 +341,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         // 此处短路，由订阅页收起页面，不再走"购买成功"提示。
         guard !isPro else {
             Log.info("[Pay] purchase skipped: already pro")
+            PayDiag.append("⚠️ 已是会员短路返回")
             return
         }
         // 置位必须在 loadProducts 的 await 之前，否则商品未加载时两个快速调用
@@ -348,17 +351,21 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         if products[productID] == nil {
             // 可能是启动时加载失败/未完成，点击时再补加载一次
             Log.info("[Pay] purchase：商品 \(productID) 未加载，补拉一次")
+            PayDiag.append("商品未加载，补拉…")
             await loadProducts()
             Log.info("[Pay] purchase：补拉完成，已加载=\(products.keys.sorted())")
+            PayDiag.append("补拉完成 已加载=\(products.keys.count)个")
         }
         guard let product = products[productID] else {
             reportPurchaseEvent(state: 2, orderId: "", transactionId: "", sandbox: false, msg: "product not found: \(productID)")
+            PayDiag.append("❌ 商品仍未到货 productNotFound")
             throw PayError.productNotFound
         }
         // 文档 8.5.2：用户发起购买前先服务端下单（拿 orderId；失败降级为无订单购买，不阻断）
         let tOrder = Date()
         let orderId = await createServerOrder(productID: productID)
         Log.info("[Pay] purchase：下单完成 orderId=\(orderId ?? "nil") 耗时\(String(format: "%.2f", Date().timeIntervalSince(tOrder)))s")
+        PayDiag.append("下单完成 orderId=\(orderId ?? "nil") 耗时\(String(format: "%.2f", Date().timeIntervalSince(tOrder)))s")
         pendingOrderID = orderId
         // 【首装首次点击无响应修复 2026-12-31】ATT/通知权限弹窗是启动即申请（12-30 口径），
         // 首装用户在引导末页订阅页点购买时，系统权限弹窗可能还在屏上（或正在收起）——
@@ -370,8 +377,10 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         if flowRunning { Log.info("[Pay] purchase：权限流程进行中，等待其结束…") }
         await PermissionFlowController.waitUntilFlowFinished()
         if flowRunning { Log.info("[Pay] purchase：权限流程等待结束") }
+        PayDiag.append("权限流程 running=\(flowRunning) → 继续")
         let tPurchase = Date()
         Log.info("[Pay] purchase：调 product.purchase() 前 appState=\(UIApplication.shared.applicationState.rawValue) (0=active 1=inactive 2=background)")
+        PayDiag.append("purchase() 前 appState=\(UIApplication.shared.applicationState.rawValue)")
         var result: Product.PurchaseResult
         do {
             reportPurchaseEvent(state: 3, orderId: orderId ?? "", transactionId: "", sandbox: Self.isSandboxEnv, msg: "")
@@ -380,6 +389,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             // 沙盒/审核环境常见 StoreKitError.unknown("Unable to Complete Request") 等
             // 瞬时故障：自动重试一次再向用户报错（抛错即未扣款，重试安全；不弹第二次
             // 支付确认框以外的副作用）。非瞬时错误（用户取消不走到这/商品问题）直接抛。
+            PayDiag.append("purchase() 抛错 transient=\(error.isTransientPurchaseFailure): \(error)")
             guard error.isTransientPurchaseFailure else {
                 Log.warn("[Pay] ❌ purchase failed (non-retryable): \(error)")
                 reportPurchaseEvent(state: 5, orderId: orderId ?? "", transactionId: "", sandbox: Self.isSandboxEnv, msg: error.localizedDescription)
@@ -391,6 +401,7 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             result = try await product.purchase()
         }
         Self.logPurchaseResult(result, since: tPurchase)
+        PayDiag.append("purchase() 结果=\(Self.resultName(result)) 耗时\(String(format: "%.2f", Date().timeIntervalSince(tPurchase)))s")
         // 【首装首次点击无响应修复 2026-12-31·第二版】模拟器复现确认购买链路本身畅通
         //（商品全到货、下单 0.15s、purchase() 立即呈现系统弹窗）。真机首装首次的差异在
         // StoreKit 侧：storekitd 对新装 App 无缓存，首次 purchase() 要先完成与 App Store 的
@@ -402,15 +413,18 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         // 长耗时 .userCancelled 视为用户主动取消，不重试（避免多弹一次打扰）。
         if case .userCancelled = result, Date().timeIntervalSince(tPurchase) < 1.0 {
             Log.warn("[Pay] ⚠️ purchase 瞬时 userCancelled（<1s，判定为系统吞弹窗），自动重试一次")
+            PayDiag.append("⚠️ 瞬时 userCancelled，0.6s 后自动重试")
             try? await Task.sleep(nanoseconds: 600_000_000)
             let tRetry = Date()
             do {
                 result = try await product.purchase()
             } catch {
                 Log.warn("[Pay] ❌ purchase 重试失败: \(error)")
+                PayDiag.append("❌ 重试抛错: \(error)")
                 throw error
             }
             Self.logPurchaseResult(result, since: tRetry, prefix: "重试")
+            PayDiag.append("重试结果=\(Self.resultName(result)) 耗时\(String(format: "%.2f", Date().timeIntervalSince(tRetry)))s")
         }
         if case .success(let verification) = result {
             let transaction = try Self.checkVerified(verification)
@@ -454,6 +468,16 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             Log.info("[Pay] purchase：\(prefix)返回 .pending（等待批准/家庭共享）耗时\(elapsed)s")
         @unknown default:
             Log.info("[Pay] purchase：\(prefix)返回未知结果 耗时\(elapsed)s")
+        }
+    }
+
+    /// 购买结果短名（诊断 alert 用）
+    static func resultName(_ result: Product.PurchaseResult) -> String {
+        switch result {
+        case .success: return "success"
+        case .userCancelled: return "userCancelled"
+        case .pending: return "pending"
+        @unknown default: return "unknown"
         }
     }
 
