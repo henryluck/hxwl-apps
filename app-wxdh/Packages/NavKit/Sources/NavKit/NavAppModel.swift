@@ -92,10 +92,13 @@ public final class NavAppModel: ObservableObject {
     @Published public var showProfile = false
 
     // 定位权限时机
-    /// 宿主权限流程（ATT → 通知）已走完、订阅链路已结束 → 允许向用户索要定位授权。
-    /// 由 NavRootView 收 `.permissionFlowDidFinish` 置位；真正的请求在首页可见时执行
-    ///（见 requestLocationPermissionIfNeeded），避免弹窗压在引导页末尾上。
+    /// 宿主权限流程（ATT → 通知）已走完 → 允许向用户索要定位授权。
+    /// 由 NavRootView 收 `.permissionFlowDidFinish` 置位；只表示「前置弹窗已结束」，
+    /// 不代表首页已可见——真正弹窗还需 homeVisible，见 requestLocationPermissionIfNeeded。
     @Published public internal(set) var locationPermissionAllowed = false
+    /// 宿主首页真正可见（引导走完、订阅页/挽留页均未显示）。
+    /// 【2026-12-31 需求】定位弹窗必须落在首页上，由 `.homeDidBecomeVisible` 置位。
+    @Published public internal(set) var homeVisible = false
     /// 本会话是否已主动弹过定位授权窗（防重复触发）
     private var didRequestLocationPermission = false
 
@@ -222,10 +225,13 @@ public final class NavAppModel: ObservableObject {
         location.snapshot?.place
     }
 
-    /// 首页可见时请求定位授权（只在 allowed 标记已置位且权限未决时弹一次）。
+    /// 首页可见且前置权限弹窗（ATT/通知）已结束时请求定位授权（只在未决时弹一次）。
+    /// 两个条件缺一不可：homeVisible 保证弹窗落在首页而非引导页/订阅页上；
+    /// locationPermissionAllowed 保证不会与 ATT/通知弹窗叠发（系统一次只显示一个，后发会被吞）。
     /// 已授权/已拒绝时 LocationService.requestAuthorization 内部短路，不弹系统窗。
     public func requestLocationPermissionIfNeeded() {
-        guard locationPermissionAllowed, !didRequestLocationPermission else { return }
+        guard locationPermissionAllowed, homeVisible, !didRequestLocationPermission else { return }
+        guard tab == .navigate, flow == .home else { return }
         location.refreshAuthState()
         guard location.authState == .notDetermined else { return }
         didRequestLocationPermission = true

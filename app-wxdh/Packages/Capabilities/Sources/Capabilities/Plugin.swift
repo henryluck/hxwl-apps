@@ -17,6 +17,9 @@ public extension Notification.Name {
     static let presentLegalDoc = Notification.Name("com.factory.core.presentLegalDoc")
     /// 开机序列（开机图/视频）播放完毕、功能页面已显示（宿主据此拉起启动订阅页）
     static let splashSequenceDidFinish = Notification.Name("com.factory.core.splashSequenceDidFinish")
+    /// 宿主主界面（首页）真正可见：引导已走完、订阅页/挽留页均未显示。
+    /// 插件据此申请定位等需要在首页上呈现的系统权限弹窗（不再以 permissionFlowDidFinish 为时机）。
+    static let homeDidBecomeVisible = Notification.Name("com.factory.core.homeDidBecomeVisible")
     /// 插件请求宿主补启百度地图 SDK（隐私已同意但冷启门控漏启时兜底）。
     /// AR 页在 `BaiduMapSDK.isStarted == false` 时发；宿主收到后按同一门控幂等启动。
     static let requestBaiduSDKStart = Notification.Name("com.factory.core.requestBaiduSDKStart")

@@ -65,8 +65,9 @@ struct NavigateHomeView: View {
             // 【Bug 行43·行51】首页地图不承载规划线：规划/导航残留的 overlay 一律清掉
             // （此前导航结束切 tab 回首页会看到上次导航线路）
             model.mapController.clearRoute()
-            // 【2026-12-29】定位授权窗在首页真正可见时才弹（权限流程已走完才会真的弹）。
-            // 引导期间首页只是透明预热，locationPermissionAllowed 尚未置位，这里不会触发。
+            // 定位授权窗：需宿主确认首页可见（homeVisible）且 ATT/通知弹窗已结束才会真的弹。
+            // 引导期间首页只是透明预热，两个标记都未置位，这里不会触发；它只兜底
+            // 「标记早已置位、用户从其它 Tab 切回首页」的场景。
             model.requestLocationPermissionIfNeeded()
         }
     }

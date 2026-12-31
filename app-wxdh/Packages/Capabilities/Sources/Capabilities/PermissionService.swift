@@ -10,8 +10,9 @@ import UserNotifications
 //   1. ATT 弹窗：**启动 App 立刻申请**（ShellRootView.onAppear 即跑），不再等 splash/引导/
 //      订阅页结束。runIfNeeded 内部先等 App 回到 active 再弹。
 //   2. 通知权限：ATT 之后立刻弹（系统限制一次只显示一个系统弹窗，串行排队）。
-//   3. 定位权限：不在这里弹——由 NavKit 在收到 `.permissionFlowDidFinish` 通知后置标记，
-//      首页（NavigateHomeView）真正可见时再调 LocationService.requestAuthorization()。
+//   3. 定位权限：不在这里弹——宿主在首页真正可见（引导走完、订阅页/挽留页均未显示）时发
+//      `.homeDidBecomeVisible`，NavKit 收到且本流程（ATT/通知）已结束才调 LocationService.requestAuthorization()。
+//      弹窗因此落在首页上，不会压在引导页/订阅页上（2026-12-31 调整）。
 //   4. 网络权限：iOS 无「网络权限弹窗」（蜂窝数据开关在系统设置，国内设备联网弹窗由
 //      系统在首次网络请求时自动触发），无需代码索权。
 //

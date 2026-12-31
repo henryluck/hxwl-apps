@@ -36,7 +36,7 @@ struct ShellRootView: View {
     /// 订阅页场景变体：功能拦截 / 我的-会员卡 → 解锁场景（场景 02/04，周+终身双框）；
     /// 引导末页由 OnboardingFlow 自带启动场景（场景 01/03，只有价格行）
     @State private var paywallVariant: PaywallVariant = .unlock
-    /// 调用方指定的默认选中方案（nil=按 spec defaultPlan；会员入口传 .lifetime）
+    /// 调用方指定的默认选中方案（nil=按 spec defaultPlan；当前各入口统一 nil → 周方案）
     @State private var paywallPreferredPlan: PaywallPlan?
     @State private var showRetention = false       // 挽留诱导页（订阅页关闭后弹）
     @State private var didTriggerPaywall = false   // 防重入：本次启动只触发一次订阅页
@@ -125,10 +125,11 @@ struct ShellRootView: View {
                 if ProcessInfo.processInfo.environment["PAY_DEBUG_VARIANT"] == "startup" {
                     paywallVariant = .startup
                 }
-                // PAY_DEBUG_MEMBER_ENTRY=1 走「会员入口」路径：终身默认选中
-                //（验证页头会员按钮行为；配合 PAY_DEBUG_UNLOCKED=1 验已订阅形态）
+                // PAY_DEBUG_MEMBER_ENTRY=1 走「会员入口」路径（验证页头会员按钮行为；
+                // 配合 PAY_DEBUG_UNLOCKED=1 验已订阅形态）。2026-12-31 起会员入口与功能解锁
+                // 一致默认周方案，此开关不再改变默认选中。
                 if ProcessInfo.processInfo.environment["PAY_DEBUG_MEMBER_ENTRY"] == "1" {
-                    paywallPreferredPlan = .lifetime
+                    paywallPreferredPlan = nil
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { showPaywall = true }
             }
@@ -177,6 +178,10 @@ struct ShellRootView: View {
             // 【2026-12-30 需求】ATT + 通知权限：启动 App 立刻申请，不再等 splash/引导/订阅链路结束。
             // PermissionFlowController 内部会先等 App 回到 active 再弹，且只在未决时弹一次。
             tryTriggerPermissionFlow()
+            // 【2026-12-31 需求】复访/无引导配置：冷启首帧首页即满足可见条件（订阅页要等
+            // splash 结束才可能弹），此刻通知插件申请定位权限；若稍后弹了订阅页/挽留页，
+            // 其关闭时 onChange 会再次通知。新用户（needsOnboarding）此处不触发，等引导走完。
+            notifyHomeIfVisible()
         }
         .onChange(of: finishedOnboarding) { done in
             // 引导页走完（含末尾订阅页被关闭）→ 检查 isPro + retention 决定是否弹挽留页（已购挽留不再弹）
@@ -201,15 +206,16 @@ struct ShellRootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .presentPaywall)) { note in
             // 插件内会员拦截统一弹宿主订阅页（价格/商品只在此处）
-            // 拦截场景一律走解锁场景（场景 02/04：四卖点 + 周/终身双框，默认周）。
-            // 【会员入口】页头「会员」按钮带 preferredPlan=lifetime：未订阅 → 终身默认选中；
+            // 拦截场景一律走解锁场景（场景 02/04：四卖点 + 周/终身双框）。
+            // 【2026-12-31 需求】会员入口与功能解锁统一默认选中周会员：不再传
+            // preferredPlan=lifetime（nil = 按 spec default_plan，当前为 weekly）。
             // 已订阅 → PaywallView 自动呈现「会员权益已生效」卡（同一页面两种形态）。
             // 【Bug 行22】日志定位"会员按钮无响应"：确认宿主是否收到通知、走了哪个分支
             let fromMemberEntry = (note.userInfo?["source"] as? String) == "memberEntry"
             Log.warn("[Paywall] 收到 presentPaywall 通知 memberEntry=\(fromMemberEntry) isPro=\(capabilities.pay.isPro)")
             if !capabilities.pay.isPro {
                 paywallVariant = .unlock
-                paywallPreferredPlan = fromMemberEntry ? .lifetime : nil
+                paywallPreferredPlan = nil
                 DispatchQueue.main.async { showPaywall = true }
             } else if fromMemberEntry {
                 // 已订阅点「会员」：打开已订阅页面（会员权益已生效卡）
@@ -253,10 +259,15 @@ struct ShellRootView: View {
                 } else {
                     seenPaywall = true
                 }
+                // 无挽留页时订阅链路到此结束 → 通知首页可见
+                notifyHomeIfVisible()
             }
         }
         .onChange(of: showRetention) { shown in
-            if !shown { seenPaywall = true }
+            if !shown {
+                seenPaywall = true
+                notifyHomeIfVisible()
+            }
         }
         .onChange(of: finishedOnboarding) { done in
             // 广点通转化 SDK：新用户走完引导（隐私同意完成）→ 初始化 + 启动上报
@@ -271,6 +282,9 @@ struct ShellRootView: View {
             // PlatformViewHost.updateNestedHosts 内 dynamicCast 失败崩溃（线上：首次启动点
             // AR 导航必崩、二次启动正常）。此处与 gdt/bda 同一时机（隐私同意完成）。
             if done { startBaiduIfNeeded() }
+            // 【2026-12-31 需求】引导走完（末页订阅页已关）→ 若无挽留页则首页已可见，
+            // 通知插件申请定位权限（弹窗落在首页而非引导页上）。
+            if done { notifyHomeIfVisible() }
         }
         // 插件侧兜底：AR 页发现 SDK 未就绪时请求宿主补启（如引导态被 DEBUG 覆盖、
         // 或首次启动补启失败后重试）。幂等。
@@ -440,10 +454,21 @@ struct ShellRootView: View {
         DispatchQueue.main.async { showPaywall = true }
     }
 
+    /// 首页可见 → 通知插件（NavKit 据此申请定位权限）。
+    /// 【2026-12-31 需求】定位权限弹窗必须在首页显示时再申请，不能压在引导页/订阅页/挽留页上。
+    /// 门控：引导已结束（含 DEBUG 老用户覆盖）∧ 订阅页未显示 ∧ 挽留页未显示。
+    /// 调用点：引导完成、订阅页关闭、挽留页关闭、冷启（复访/无引导首帧即满足）。
+    /// NavKit 内部仍只在权限未决且本会话未弹过时才真正弹系统窗，重复通知幂等安全。
+    private func notifyHomeIfVisible() {
+        guard !needsOnboarding, !showPaywall, !showRetention else { return }
+        NotificationCenter.default.post(name: .homeDidBecomeVisible, object: nil)
+    }
+
     /// 触发权限流程（ATT → 通知 → 定位）。
     /// 【2026-12-30 需求】改为 **启动 App 立刻申请**：onAppear 即跑，不再等 splash/引导/订阅页/挽留页结束。
     /// 系统权限弹窗一次只显示一个，PermissionFlowController 内部 await 串行并先等 App 回到 active；
-    /// 定位由 NavKit 监听 `.permissionFlowDidFinish` 后调 LocationService 请求（首页可见时才弹）。
+    /// ATT 与通知两项时机不变；定位不在此链路里弹——由宿主 `.homeDidBecomeVisible` 通知放行，
+    /// NavKit 收到后在首页可见时调 LocationService 请求。
     /// 首次之后不重复弹（UserDefaults 标记 + 本会话防重入）。
     private func tryTriggerPermissionFlow() {
         guard !permissionFlowStarted else { return }

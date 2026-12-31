@@ -48,12 +48,18 @@ public struct NavRootView: View {
             #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: .permissionFlowDidFinish)) { _ in
-            // 宿主权限流程（ATT → 通知）走完且订阅页/挽留页已消失 → 此时才允许弹定位授权。
-            // 【2026-12-29 用户反馈】不在这里直接弹：本通知在引导末页订阅页关闭的同一帧到达，
-            // 主界面刚淡入、引导层还在收尾，系统窗视觉上压在引导页上。改为置标记，
-            // 由首页（NavigateHomeView）在真正可见时执行请求；首页已在屏上则立即请求。
+            // 宿主 ATT/通知弹窗已结束：只置「前置弹窗已走完」标记，**不在这里弹定位**。
+            // 【2026-12-31 用户反馈】ATT/通知 12-30 起改为启动即申请，本通知到达时新用户
+            // 还在引导页，若此时弹定位，系统窗视觉上就压在引导页上。定位弹窗改由
+            // `.homeDidBecomeVisible`（宿主判定首页真正可见）放行。
             model.locationPermissionAllowed = true
-            if model.tab == .navigate && model.flow == .home { model.requestLocationPermissionIfNeeded() }
+            model.requestLocationPermissionIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .homeDidBecomeVisible)) { _ in
+            // 宿主首页真正可见（引导走完、订阅页/挽留页均未显示）→ 允许弹定位授权。
+            // 内部仍要求前置权限弹窗已结束（locationPermissionAllowed）且权限未决，幂等。
+            model.homeVisible = true
+            model.requestLocationPermissionIfNeeded()
         }
         .onReceive(NotificationCenter.default.publisher(for: .presentPaywall)) { _ in
             // 【Bug 行11】「我的」是本视图的 sheet，宿主的订阅页是 fullScreenCover：
