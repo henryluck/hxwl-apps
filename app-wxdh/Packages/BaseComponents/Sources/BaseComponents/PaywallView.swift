@@ -1133,11 +1133,12 @@ public struct PaywallView: View {
         }
     }
 
-    /// 诊断模式开关。【诊断包 24】默认开启——真机无 Mac 连接无法写 UserDefaults，
-    /// 靠诊断 alert 截图定位首装首次购买无响应。正式包必须改为 false（或设 debug.diagOff=1）。
+    /// 诊断模式开关（UserDefaults debug.diag=1 或 PAY_DEBUG_DIAG=1；Release 也生效，仅手动开启）。
+    /// 【正式包】默认关闭。真机无 Mac 连接时需诊断购买链路，可临时改 true 打诊断包
+    ///（购买返回后弹系统 alert 展示全链路，截图即可定位；见 PayDiag / 2026-12-31 build 24–26）。
     private static var diagEnabled: Bool {
-        if UserDefaults.standard.bool(forKey: "debug.diagOff") { return false }
-        return true
+        ProcessInfo.processInfo.environment["PAY_DEBUG_DIAG"] == "1"
+            || UserDefaults.standard.bool(forKey: "debug.diag")
     }
 
     private func restoreTapped() {
