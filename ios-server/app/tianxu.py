@@ -26,6 +26,8 @@ logger = logging.getLogger("edge")
 
 CODE_TOKEN_EXPIRED = 310002  # 天枢业务码：ACCESS_TOKEN过期（被其他实例刷新作废，或自然过期）
 
+_FRESH_GRACE_SEC = 15  # 共享 token「本轮已刷」判定的时间容差（吸收多 worker 定时器漂移）
+
 
 def _mask(value: str | None, keep: int = 4) -> str:
     """脱敏字符串（保留首尾各 keep 个字符），用于日志中隐藏凭证。
@@ -264,10 +266,15 @@ class TianxuClient:
                 return await self._fetch_token_locked()
 
     def _shared_is_fresh(self) -> bool:
-        """判断共享 token 文件是否「刚被其他 worker 刷新过」（按文件 mtime，距今不足一个刷新间隔）。
+        """判断共享 token 文件是否「刚被其他 worker 刷新过」（按文件 mtime，距今不足一个刷新间隔 + 容差）。
 
         用 mtime 而非 expiresIn 反推：expiresIn 是 provider 侧的标称值，与实际存活不符；
         文件写入时刻才是「本轮刷新发生过」的可靠信号。
+
+        容差 _FRESH_GRACE_SEC 的必要性（12-31 生产观察）：各 worker 的 asyncio.sleep(300)
+        独立计时，彼此有几秒漂移；当 worker B 的定时器恰比 A 的刷新晚 300.0x 秒触发时，
+        严格 `< interval` 会判为过期 → B 也去打 provider（每小时 :33/:38 出现 3 次刷新而非 1 次）。
+        加 15s 容错后同一轮内只刷一次；下一轮间隔 300s 远大于容差，不会被吞掉。
 
         Returns:
             True 表示本轮已有 worker 刷新过，应直接采用而不必再打 provider
@@ -279,7 +286,8 @@ class TianxuClient:
             mtime_ms = int(os.stat(path).st_mtime * 1000)
         except OSError:
             return False
-        return self._now_ms() - mtime_ms < self._settings.token_force_refresh_sec * 1000
+        window_ms = (self._settings.token_force_refresh_sec + _FRESH_GRACE_SEC) * 1000
+        return self._now_ms() - mtime_ms < window_ms
 
     def invalidate_token(self) -> None:
         """作废当前 token（内存 + 共享文件），下次 get_access_token 强制刷新。"""

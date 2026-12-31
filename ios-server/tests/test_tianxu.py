@@ -483,3 +483,41 @@ async def test_token_refresher_calls_force_refresh_periodically(monkeypatch):
         await _token_refresher(fake, 300)
     assert fake.forced == 2  # 两轮都走 force_refresh（第一轮失败不退出）
     assert fake.gets == 0    # 从不走 get_access_token
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_tolerates_timer_drift(monkeypatch, tmp_path):
+    """共享文件 mtime 距今 = 间隔 + 5s（在 15s 容差内）→ 视为本轮已刷，采用而不打 provider。
+    背景：12-31 生产各 worker sleep 漂移导致每小时 :33/:38 三刷；mtime 恰为 300.0x 秒被判过期。"""
+    import dataclasses
+    import os
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    cache.write_text(json.dumps({"token": "TOK-DRIFT", "expires_at_ms": int(time.time() * 1000) + 86400000}))
+    drift = time.time() - (300 + 5)  # 间隔 300s + 5s 漂移
+    os.utime(cache, (drift, drift))
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
+    tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    assert await tx.force_refresh() == "TOK-DRIFT"  # 容差内：采用，不打 provider
+    assert calls.count("/api/accesstoken") == 0
+    await tx._http.aclose()
+
+
+@pytest.mark.asyncio
+async def test_force_refresh_tolerates_timer_drift(monkeypatch, tmp_path):
+    """共享文件 mtime 距今 = 间隔 + 5s（在 15s 容差内）→ 视为本轮已刷，采用而不打 provider。
+    背景：12-31 生产各 worker sleep 漂移导致每小时 :33/:38 三刷；mtime 恰为 300.0x 秒被判过期。"""
+    import dataclasses
+    import os
+
+    calls = []
+    cache = tmp_path / "tok.json"
+    cache.write_text(json.dumps({"token": "TOK-DRIFT", "expires_at_ms": int(time.time() * 1000) + 86400000}))
+    drift = time.time() - (300 + 5)  # 间隔 300s + 5s 漂移
+    os.utime(cache, (drift, drift))
+    base = dataclasses.replace(_settings(monkeypatch), token_cache_path=str(cache))
+    tx = TianxuClient(httpx.AsyncClient(transport=_rotating_token_transport(calls)), base)
+    assert await tx.force_refresh() == "TOK-DRIFT"  # 容差内：采用，不打 provider
+    assert calls.count("/api/accesstoken") == 0
+    await tx._http.aclose()
