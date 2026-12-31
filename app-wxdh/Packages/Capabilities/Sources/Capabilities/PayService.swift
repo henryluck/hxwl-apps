@@ -350,6 +350,13 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
         // 文档 8.5.2：用户发起购买前先服务端下单（拿 orderId；失败降级为无订单购买，不阻断）
         let orderId = await createServerOrder(productID: productID)
         pendingOrderID = orderId
+        // 【首装首次点击无响应修复 2026-12-31】ATT/通知权限弹窗是启动即申请（12-30 口径），
+        // 首装用户在引导末页订阅页点购买时，系统权限弹窗可能还在屏上（或正在收起）——
+        // 此时 StoreKit 支付确认框无法呈现，purchase() 不弹窗、不抛错，直接返回
+        // .userCancelled，表现为「按钮转圈一下→无响应→没报错」，再点一次（弹窗已消失）才正常。
+        // 复访用户不再弹 ATT/通知，故冷启/热启都复现不了。
+        // 对策：先等权限流程结束（有界 8s，流程未在跑时零开销），再发起支付。
+        await PermissionFlowController.waitUntilFlowFinished()
         let result: Product.PurchaseResult
         do {
             reportPurchaseEvent(state: 3, orderId: orderId ?? "", transactionId: "", sandbox: Self.isSandboxEnv, msg: "")

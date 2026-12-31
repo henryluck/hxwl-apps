@@ -140,6 +140,23 @@ public enum PermissionFlowController {
         UserDefaults.standard.bool(forKey: storageKey)
     }
 
+    /// 本会话 ATT/通知权限流程是否仍在进行中（runIfNeeded 已启动但尚未跑完）。
+    /// 系统权限弹窗在屏上时 StoreKit 支付确认框无法呈现、`purchase()` 直接返回
+    /// `.userCancelled`——购买路径据此决定是否等待后重试（见 PayService.purchase）。
+    public static private(set) var isFlowRunning = false
+
+    /// 等待权限流程结束（最多 timeout 秒；流程未在跑时立即返回）。
+    /// 结束后再等 App 真正回到 active（弹窗收起动画期间仍 inactive，此时发起
+    /// StoreKit 支付会被吞）。
+    @MainActor
+    public static func waitUntilFlowFinished(timeout: TimeInterval = 8) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while isFlowRunning, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        await waitForActiveScene()
+    }
+
     /// 重置（DEBUG / spec revision 变化重装时用）
     public static func reset() {
         UserDefaults.standard.removeObject(forKey: storageKey)
@@ -165,6 +182,10 @@ public enum PermissionFlowController {
         // 【Bug 修复·行7】iOS 15+ 要求 App 处于 active 状态才能弹 ATT；
         // 订阅页关闭动画期间可能仍在 inactive，先等回到前台，否则 requestTracking
         // 直接返回 notDetermined 且不再弹（本次启动 ATT 永远缺席）。
+        // isFlowRunning 必须在等 active **之前**置位：等待期（≤3s）内若用户点了购买，
+        // 置位太晚会让购买路径误以为流程没在跑而放行，随后 ATT 弹出吞掉支付框。
+        isFlowRunning = true
+        defer { isFlowRunning = false }
         await waitForActiveScene()
         // 1. ATT（系统一次只显示一个权限弹窗，await 串行保证不叠弹）
         await PermissionService.requestTracking()
