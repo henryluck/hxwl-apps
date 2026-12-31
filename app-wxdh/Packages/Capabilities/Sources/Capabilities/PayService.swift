@@ -426,6 +426,25 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             Self.logPurchaseResult(result, since: tRetry, prefix: "重试")
             PayDiag.append("重试结果=\(Self.resultName(result)) 耗时\(String(format: "%.2f", Date().timeIntervalSince(tRetry)))s")
         }
+        // 【首装首次点击无响应·根因修复 2027-01-01，build 25 诊断定案】StoreKit 对新装 App，
+        // 首次 purchase() 会先同步交易队列，把当前账号下**已过期的旧交易**（沙盒/旧订阅）
+        // 当作 .success 结果直接吐回（0.02s，不弹支付框）。isGrantable 因过期拒绝放权 →
+        // isPro=false → 订阅页静默无响应。第二次点击队列已同步完，才真正弹支付框。
+        // 对策：.success 但交易不可放权（过期/已撤销/非权益商品）→ 视为「StoreKit 吐回旧交易」，
+        // finish 掉它（防 Transaction.updates 反复重投）并重试一次 purchase()，拿真正的购买结果。
+        if case .success(let v0) = result {
+            let tx0 = try Self.checkVerified(v0)
+            if !isGrantable(tx0) {
+                Log.warn("[Pay] ⚠️ purchase 返回不可放权交易（旧交易 \(tx0.id) exp=\(tx0.expirationDate.map { String(describing: $0) } ?? "nil")），判定为队列同步吐回，finish 后自动重试一次")
+                PayDiag.append("⚠️ 返回不可放权旧交易 id=\(tx0.id) → finish + 自动重试 purchase()")
+                await tx0.finish()
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                let tRetry = Date()
+                result = try await product.purchase()
+                Self.logPurchaseResult(result, since: tRetry, prefix: "旧交易重试")
+                PayDiag.append("旧交易重试结果=\(Self.resultName(result)) 耗时\(String(format: "%.2f", Date().timeIntervalSince(tRetry)))s")
+            }
+        }
         if case .success(let verification) = result {
             let transaction = try Self.checkVerified(verification)
             // 已验证交易即放权凭证：立即置 isPro 解除订阅墙遮罩；
@@ -436,6 +455,13 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             if grantable {
                 isPro = true
                 if transaction.productID == lifetimeProductID { ownsLifetime = true }
+            } else {
+                // 不可放权（过期/撤销/非权益商品）：不是本次购买成功——不上报转化、不报成功态。
+                // finish 掉这笔已验证交易，避免它在 Transaction.updates 里反复重投。
+                Log.warn("[Pay] purchase 返回不可放权交易 \(transaction.id)，finish 后静默返回")
+                PayDiag.append("最终交易仍不可放权 → finish 后静默返回")
+                await transaction.finish()
+                return
             }
             let txid = String(transaction.id)
             // 文档 8.5.3：本地保存 transactionId↔orderId 关系（验单用）
