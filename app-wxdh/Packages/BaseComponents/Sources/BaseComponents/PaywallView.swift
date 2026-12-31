@@ -1,5 +1,6 @@
 import Capabilities
 import CoreKit
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -1091,6 +1092,18 @@ public struct PaywallView: View {
                 }
                 Log.info("[Paywall] purchase 调用返回 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s isPro=\(pay.isPro)")
                 if diagEnabled {
+                    if !pay.isPro {
+                        // 未放权：枚举 StoreKit 当前权益，看是「交易被拒」还是「权益为空」
+                        var ents: [String] = []
+                        for id in ["com.hxwl.wxdh.weekly", "com.hxwl.wxdh.unlimited", "com.hxwl.wxdh.weekly.deal", "com.hxwl.wxdh.weekly.offer", "com.hxwl.wxdh.weekly.sale"] {
+                            if let latest = await StoreKit.Transaction.latest(for: id) {
+                                if case .verified(let tx) = latest {
+                                    ents.append("\(id.replacingOccurrences(of: "com.hxwl.wxdh.", with: ""))↑id=\(tx.id) exp=\(tx.expirationDate.map { String(describing: $0) } ?? "nil") revoked=\(tx.revocationDate != nil)")
+                                } else { ents.append("\(id) 未验签") }
+                            }
+                        }
+                        PayDiag.append("isPro=false 时各商品 latest: \(ents.isEmpty ? "全部无交易" : ents.joined(separator: " | "))")
+                    }
                     PayDiag.append("返回 isPro=\(pay.isPro) 耗时\(String(format: "%.2f", Date().timeIntervalSince(t)))s")
                     diagText = PayDiag.consume()
                 }

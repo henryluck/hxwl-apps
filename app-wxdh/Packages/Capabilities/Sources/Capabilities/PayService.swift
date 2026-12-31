@@ -431,7 +431,9 @@ public final class StoreKitPayService: NSObject, ObservableObject, PayService {
             // 已验证交易即放权凭证：立即置 isPro 解除订阅墙遮罩；
             // finish()/权益重查/服务端验单挪后台，失败自愈（finish 未完成会在下次
             // 启动经 Transaction.updates 重投，由监听补 finish）
-            if isGrantable(transaction) {
+            let grantable = isGrantable(transaction)
+            PayDiag.append("交易 productID=\(transaction.productID) id=\(transaction.id) grantable=\(grantable) inEntitlements=\(entitlementIDs.contains(transaction.productID)) revoked=\(transaction.revocationDate != nil) expires=\(transaction.expirationDate.map { String(describing: $0) } ?? "nil") env=\(transaction.environment == .sandbox ? "sandbox" : "prod")")
+            if grantable {
                 isPro = true
                 if transaction.productID == lifetimeProductID { ownsLifetime = true }
             }
